@@ -38,13 +38,14 @@
 <p><b>このツールの仮定（出典の無い数字）。</b></p>
 <ul>
 <li><b>自分のサーブの速さ</b>　ファーストは時速135km、セカンドは時速105km。</li>
+<li><b>サーブの減速</b>　時速は打った瞬間の速さです。空気抵抗とバウンドで遅くなる分をまとめ、受け手に届くまでの平均の速さを8割としています。球の高さとネットの判定は、打った瞬間の速さで計算します。</li>
 <li><b>「レシーブから」の相手のサーブ</b>　4割がセカンドサーブ（時速100〜110km）、残りがファーストサーブ（時速120〜135km）。</li>
-<li><b>サーブを受ける打点の苦しさ</b>　移動の大きさに加えて、球が届くまでの時間が短いほど大きい（0.62秒以下で上限の0.85、1.0秒以上で影響なし）。リターンのミスとロブの出やすさ、前衛が前へ出るかどうかに効きます。</li>
+<li><b>サーブを受ける打点の苦しさ</b>　移動の大きさに加えて、球が届くまでの時間が短いほど大きい（約0.78秒以下で上限の0.85、1.25秒以上で影響なし）。リターンのミスとロブの出やすさ、前衛が前へ出るかどうかに効きます。</li>
 <li><b>相手のレシーバーの立ち位置</b>　ワイドとセンターのサーブの球筋のほぼ真ん中。ボタンの3コースには届き、サービスボックスの隅を狙ったときだけエースになります。</li>
 <li><b>AIがロブを選ぶ割合</b>　受ける側の前衛がネット近くにいるとき、苦しい打点（苦しさ0.65超）から26%、それ以外は9%。</li>
 <li><b>AIの返球ミス</b>　打点が苦しいほど増えます。余裕のある打点で約2%、苦しさ0.85で約18%。相手の強さが「練習」ならこれより多く、「挑戦」なら少なくなります。自分の打球は、サーブのフォールト以外ミスしません。</li>
 <li><b>球の速さ</b>　苦しい打点からの返球は最大13%遅くなります。球種の「速球」は1.26倍、「高く深く」は0.70倍で、滞空時間と着地点が変わります。ネットより低い打点からの球は、ネットを越す山なりが重力と釣り合う速さまで遅くしています（回転は扱わないため、実際より遅めに出ます）。</li>
-<li><b>移動の速さ</b>　最高で約4.9m/秒。相手は強さの設定で0.78〜1.14倍。加減速とバウンド後の減速は近似です。</li>
+<li><b>移動の速さ</b>　最高で約4.9m/秒。加速は球を追うとき約5.9m/秒²、陣形へ戻るとき約5.2m/秒²。相手はどちらも強さの設定で0.78〜1.14倍。加減速とバウンド後の減速は近似です。</li>
 <li><b>反応にかかる時間</b>　0.17〜0.25秒で、動いている最中ほど長くなります。スプリットの設定が「早い」「遅い」「なし」のときは、自分だけ0.09秒、0.18秒、0.26秒延びます。</li>
 <li><b>届く高さと打点の選び方</b>　届くのは約2.7mまで。打点は届く限界ではなく余裕のある点を選び、ボレーは最初に届いてから0.08秒以内、バウンド後は最後まで待てるとしています。</li>
 <li><b>前衛の前後の位置</b>　守るときはネットから約5.8m、ふつうは約3.2m、詰めるときは約2.2m。〔2〕の「前へ」「下がる」の量にあたります。</li>
@@ -72,12 +73,12 @@ const serving=()=>count===0, flip=y=>ad?500-y:y
 const receiving=()=>sample==='receive'&&serving()
 function service(){
  if(receiving()){
-  let end=mix(ball,landing,(70-ball[0])/(landing[0]-ball[0])),f=path(ball,end,serveV*32/3.6),r=(landing[0]-ball[0])/(70-ball[0]),g=157*(f.sec*r)**2
+  let end=mix(ball,landing,(70-ball[0])/(landing[0]-ball[0])),f=path(ball,end,serveV*.8*32/3.6),r=(landing[0]-ball[0])/(70-ball[0]),g=157*(f.sec*.8*r)**2
   f.z=u=>u<=r?(1-u/r)*(84+g*u/r):Math.max(0,144*(u-r)/.62*(1-(u-r)/.62))
   f.bounce=r;f.net=(450-ball[0])/(70-ball[0]);f.land=landing;f.limit=1;return f
  }
- let r=(landing[0]-ball[0])/(830-ball[0]),end=mix(ball,landing,1/r),f=path(ball,end,serveV*32/3.6),net=(450-ball[0])/(830-ball[0])
- let g=157*(f.sec*r)**2
+ let r=(landing[0]-ball[0])/(830-ball[0]),end=mix(ball,landing,1/r),f=path(ball,end,serveV*.8*32/3.6),net=(450-ball[0])/(830-ball[0])
+ let g=157*(f.sec*.8*r)**2
  f.z=u=>u<=r?Math.max(0,(1-u/r)*(84+g*u/r)):Math.max(0,4*36*(u-r)/.62*(1-(u-r)/.62))
  f.bounce=r;f.net=net;f.land=landing
  let y=flip(landing[1]),margin=f.z(net)-30-Math.abs(mix(ball,end,net)[1]-250)/41
@@ -173,12 +174,12 @@ function intercept(i,pos,f,wait=lag(i),manual=null){
   if(fwd(i,X[0])>443||ht>ceiling||ht<5||D(pos,X)>cap*t+36)continue
   let back=fwd(i,X[0])<fwd(i,pos[0])-20,retreat=f.lob&&back&&i%2
   let reach=ht>67?21:ht<16?23:32
-  let path=chase(pos,v,manual||X,wait+(retreat?.13:0),t,cap*(retreat?.61:back?.81:1),380*skill(i))
+  let path=chase(pos,v,manual||X,wait+(retreat?.13:0),t,cap*(retreat?.61:back?.81:1),190*skill(i))
   let at=zone(i,path.q),gap=D(at,X)
   if(gap>reach)continue
   let strain=cl(.46*gap/reach+.45*mag(path.v)/cap+.1*(ht<16||ht>65),0,1)
   // 動かずに打てるサーブは、移動だけで測ると速くても余裕のある打点になる。サーブは届くまでの時間が短いほど苦しいとして、下限を置く。
-  if(f.net){if(!best)rush=.85*cl((1-t)/.38,0,1);strain=Math.max(strain,rush)}
+  if(f.net){if(!best)rush=.85*cl((1-t*.8)/.38,0,1);strain=Math.max(strain,rush)}
   let hit={i,t,X,at,stress:strain,overhead:ht>60&&u<f.bounce,bounced:u>=f.bounce,height:ht,body:path}
   // 届く限界で飛びつくと基準の位置でも毎回苦しい打点になる。ボレーは最初に届いてから0.08秒以内、バウンド後は最後まで、余裕のある打点を選ぶ。サーブも同じで、最初に届いた点で打たせると、遅いサーブでも速いサーブと同じ苦しさになる。
   if(!best&&u<f.bounce)until=t+.08
@@ -207,7 +208,7 @@ function runPath(i,target,sec,receive=false){
  let hold=striking?(serving()?.08:attack?.14:action==='ブロックボレー'?.045:.095):0
  let settle=launch&&approach()?.065:receive?0:Math.min(.14,sec*.22),dir=direction(i)
  for(let n0=0;n0<n;n0++){
-  let t=n0*dt,remaining=sec-t,dx=target[0]-q[0],dy=target[1]-q[1],a=330*skill(i)
+  let t=n0*dt,remaining=sec-t,dx=target[0]-q[0],dy=target[1]-q[1],a=165*skill(i)
   if(serving()&&tactic==='フェイント'&&i===1&&t<sec*.43&&(auto||role!==1))dy=250-q[1]
   let dist=Math.hypot(dx,dy),cap=150*skill(i)*(dx*dir< -5?.76:1)
   let top=Math.min(cap,Math.sqrt(2*a*Math.max(0,dist-1)),a*Math.max(0,remaining-settle))
@@ -711,7 +712,7 @@ $('lob').onclick=()=>{if(phase==='ready'&&h<2){lob=!lob;aim=[830,lob?250+frontSi
 $('retry').onclick=()=>{if(phase!=='flight')drill(true)}
 let lastServe
 const feedY=[390,108,250,156]
-function drillSpots(){let s=[[90,335],[345,170],[810,145],[550,325]];if(mode==='並行陣')s[0]=[310,323];if(mode==='二人後ろ')s[1]=[90,165];return s}
+function drillSpots(){let s=[[90,335],[345,170],[810,145],[550,325]];if(mode==='並行陣')s[0]=[290,323],s[1]=[325,170];if(mode==='二人後ろ')s[1]=[90,165];return s}
 const creed={雁行陣:['後衛は前衛が届かないクロス側を受け持つ。二人の間の中央がこの陣形の弱点。〔11〕','前衛はサービスボックス中央、ネットとサービスラインの中間が基準。アレーに張らず、クロスと中央を優先する。〔1〕'],並行陣:'二人を真横に並べず、少しずらして立つ。最大の弱点はロブで、ネットに詰めるほど頭上が空く。〔5・11〕',二人後ろ:'守備の陣形。深い球は二人で拾えるが、攻めにくい。短い球が来たら前へ出る。〔5・11〕'}
 // 配球は事前に分かるので、選んだ1球の成否だけでは立ち位置の良し悪しが分からない。4配球すべてで計算し直す。項目の途中で折り返さないよう、区切りに記号を使わない。
 function inspect(spots=p){return ['クロス','ストレート','センター','ロブ'].map((name,k)=>[name,first(trajectory(ball,[70,feedY[k]],speed,k===3,'通常',contact),spots,0,false,true)])}
@@ -742,7 +743,7 @@ function drill(repeat=false){
  }
  if(sample==='receive'){
   $('back').className=role?'':'on';$('front').className=role?'on':'';start();h=2
-  p=[[80,flip(355)],[245,flip(186)],[835,flip(191)],[550,flip(316)]]
+  p=[[80,flip(355)],[245,flip(186)],[835,flip(191)],[550,flip(336)]]
   ball=p[2].slice();if(!repeat||!lastServe){let slow=rand()<.4;lastServe=[(slow?100:120)+5*Math.floor(rand()*(slow?3:4)),[267,318,362][Math.floor(rand()*3)],slow]}serveV=lastServe[0];landing=[280,flip(lastServe[1])];second=lastServe[2];prepare();return
  }
  start();role=0;$('back').className='on';$('front').className=''
