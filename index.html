@@ -16,11 +16,11 @@
 <aside><small id=turn></small><h2 id=title></h2>
 <label>場面 <select id=scenario aria-label="練習場面"><option value="formation">陣形練習</option><option value="match">サーブから</option><option value="receive">レシーブから</option><option value="short">短い球から前進</option><option value="wide">ワイドに走らされた</option><option value="deep">深い球に押された</option><option value="net">攻撃ボレー</option><option value="low">ローボレー</option></select></label><div class=pick>役割 <nav><button id=back>後衛</button><button id=front>前衛</button></nav></div><label>陣形 <select id=mode><option>雁行陣</option><option>並行陣</option><option>二人後ろ</option></select></label><label>相手の配球 <select id=feed aria-label="相手の配球"><option>クロス</option><option>ストレート</option><option>センター</option><option>ロブ</option></select></label>
 <div id=opts><p id=help></p><nav id=shots><button>クロス</button><button>センター</button><button>ストレート</button></nav>
-<label>球種 <select hidden id=tempo aria-label="球種"><option>通常</option><option>高く深く</option></select></label><button id=lob hidden>ロブ</button><label id=afterBox>サーブ後　<select id=after><option value="up">前へ詰める</option><option value="back">後ろで構える</option></select></label><nav><button id=follow>追従位置へ</button><button id=stay>その場に残る</button></nav></div>
+<label>球種 <select hidden id=tempo aria-label="球種"><option>通常</option><option>高く深く</option></select></label><nav><button id=angle hidden>アングル</button><button id=lob hidden>ロブ</button></nav><label id=afterBox>サーブ後　<select id=after><option value="up">前へ詰める</option><option value="back">後ろで構える</option></select></label><nav><button id=follow>追従位置へ</button><button id=stay>その場に残る</button></nav></div>
 <div id=act><button id=go></button><button id=skip>見送って味方に任せる</button><button id=retry hidden>同じ配球で再開</button></div></aside></section>
 
 <div id=info><div hidden><div id=meters></div><p id=readout></p><p id=coach></p><div id=lesson></div><p id=hint></p></div>
-<details><summary>ラリー記録</summary><p id=log></p></details><details><summary>操作とルール</summary><p>後衛なら自分でサーブ。前衛では味方の配球を指示できます。相手側で狙い、自陣で移動先を選びます。白は手動指定、緑の輪は目標、黄色は実際の到達予測です。場面を変更すると得点もリセットされます。試合に戻るには「リセット」。手動配置は自分の動きに優先し、打球ごとに自動に戻ります。ポーチは前衛があらかじめ中央に近い位置に構え、二人で交代するため手動配置を解除します。ロブを選ぶと相手前衛の頭上を狙います。味方が打つ時も配球指示が可能です。黄色は予定軌道、白い破線は前の球。AIの返球ミスは打点の高さと動きの余裕をもとに、ネット・サイドアウト・ロングアウトを確率で選びます。赤い輪はネットに当たった位置または着地点です。5点先取。「サーブから」は自分側、「レシーブから」は相手のサーブで始まります。相手のサーブはファーストかセカンドのどちらかで、題名に表示します。「短い球から前進」などの場面では、相手はラリー中と同じ計算で球に寄った位置から始まります。レシーブからの場面では、後衛ならリターンを打ち、前衛なら味方のリターンに合わせて動きます。どちらも白く囲んだ範囲で待機位置を調整できます。陣形練習では、立ち位置を変えるたびに4つの配球すべてを計算し直し、空くコースを下に表示します。最初の球に触れずに失点したときは、白い輪が立っていた位置、緑の輪が次に立つ位置です。真上の画面のロブは、高いほど球と軌跡の点が大きくなり、影が球から離れます。橙色のあいだは誰も届かない高さ（約2.7m超）です。得点したときは「取れた理由」を表示します。文中の「戻るべき位置」は、相手が打った後に戻る先としてこのツールが計算した位置です。相手がそこにいれば届いたかを計算し直し、相手の位置が原因か、打球そのものが原因かを分けます。余裕のある打点での相手のミスは、配球の成果とは書きません。</p></details><details><summary>戦術ノート ｜ 動きの根拠とモデルの限界</summary>
+<details><summary>ラリー記録</summary><p id=log></p></details><details><summary>操作とルール</summary><p>後衛なら自分でサーブ。前衛では味方の配球を指示できます。相手側で狙い、自陣で移動先を選びます。白は手動指定、緑の輪は目標、黄色は実際の到達予測です。場面を変更すると得点もリセットされます。試合に戻るには「リセット」。手動配置は自分の動きに優先し、打球ごとに自動に戻ります。ポーチは前衛があらかじめ中央に近い位置に構え、二人で交代するため手動配置を解除します。ラリー中は、相手コートの白枠の中を押すかドラッグすると、深さも選べます。外側の浅い所ならアングル、相手前衛の前なら足元を狙えます。枠の奥のほうを押すと、これまでどおりの深い球です。ロブか「高く深く」を選んでいるあいだは、深さは選べません。ロブを選ぶと相手前衛の頭上を狙います。味方が打つ時も配球指示が可能です。黄色は予定軌道、白い破線は前の球。AIの返球ミスは打点の高さと動きの余裕をもとに、ネット・サイドアウト・ロングアウトを確率で選びます。赤い輪はネットに当たった位置または着地点です。5点先取。「サーブから」は自分側、「レシーブから」は相手のサーブで始まります。相手のサーブはファーストかセカンドのどちらかで、題名に表示します。「短い球から前進」などの場面では、相手はラリー中と同じ計算で球に寄った位置から始まります。レシーブからの場面では、後衛ならリターンを打ち、前衛なら味方のリターンに合わせて動きます。どちらも白く囲んだ範囲で待機位置を調整できます。陣形練習では、立ち位置を変えるたびに4つの配球すべてを計算し直し、空くコースを下に表示します。最初の球に触れずに失点したときは、白い輪が立っていた位置、緑の輪が次に立つ位置です。真上の画面のロブは、高いほど球と軌跡の点が大きくなり、影が球から離れます。橙色のあいだは誰も届かない高さ（約2.7m超）です。得点したときは「取れた理由」を表示します。文中の「戻るべき位置」は、相手が打った後に戻る先としてこのツールが計算した位置です。相手がそこにいれば届いたかを計算し直し、相手の位置が原因か、打球そのものが原因かを分けます。余裕のある打点での相手のミスは、配球の成果とは書きません。</p></details><details><summary>戦術ノート ｜ 動きの根拠とモデルの限界</summary>
 <p><b>このノートの読み方。</b> 〔番号〕の各項目は、前半が出典に書いてあることです。「このツールの仮定」「解釈」「計算」と書いた部分は、このツール独自の決めごとです。出典の無い数字は、下の「このツールの仮定」にまとめてあります。〔12〕〔13〕〔14〕は、ページの要約で内容を確かめたものです。</p>
 <p>〔1〕<a href="https://www.tennis.com/news/articles/doubles-instruction-stand-and-follow" target="_blank">Tennis.com • Stand and Follow</a> ／ <a href="https://www.tennis.com/news/articles/tip-don-t-hog-the-alley" target="_blank">Don't Hog the Alley</a>　前衛はサービスボックス中央、ネットとサービスラインの中間から。ワイドならアレーへ、Tなら中央へ一歩。返球はクロスと中央が多いのでアレーに張り付かない。どちらもサーブ時の記事で、ラリー中への当てはめはこのツールの解釈。後衛の守備位置は、前衛が届く内側の端をベースラインに投影し、残る角度の中央を取る独自の近似。</p>
 <p>〔2〕<a href="https://www.ardor-ts.co.jp/column/toyota52/" target="_blank">アルドール • 前衛のポジション</a>　味方が優勢なら前へ、劣勢なら下がる。ここでは相手の打点、走らされた度合い、直前の打球の余裕で代用。出典は「少し下がる」とするだけで、下がる量はこのツールの仮定。相手の利き手・フォームは未評価。</p>
@@ -45,6 +45,7 @@
 <li><b>AIがロブを選ぶ割合</b>　受ける側の前衛がネット近くにいるとき、苦しい打点（苦しさ0.65超）から26%、それ以外は9%。</li>
 <li><b>AIの返球ミス</b>　打点が苦しいほど増えます。余裕のある打点で約2%、苦しさ0.85で約18%。相手の強さが「練習」ならこれより多く、「挑戦」なら少なくなります。自分の打球は、サーブのフォールト以外ミスしません。</li>
 <li><b>球の速さ</b>　苦しい打点からの返球は最大13%遅くなります。球種の「速球」は1.26倍、「高く深く」は0.70倍で、滞空時間と着地点が変わります。ネットより低い打点からの球は、ネットを越す山なりが重力と釣り合う速さまで遅くしています（回転は扱わないため、実際より遅めに出ます）。</li>
+<li><b>浅い球</b>　ネットから遠い打点ほど、ネットの上を高く通す（真上で約1.3〜2.0m）としています。浅く落とすほど山なりになり、球は遅くなります。着地までの時間が余裕のある打点で1.4秒、最も苦しい打点で0.9秒を超える所には落とせません。サービスラインの内側に落とせない打点では、アングルを選べません。相手は浅い球を打ってきません。</li>
 <li><b>移動の速さ</b>　最高で約4.9m/秒。加速は球を追うとき約5.9m/秒²、陣形へ戻るとき約5.2m/秒²。相手はどちらも強さの設定で0.78〜1.14倍。加減速とバウンド後の減速は近似です。</li>
 <li><b>自分を動かせる範囲</b>　コートに白く囲んで示します。陣形練習とレシーブの1球目の前は、最初の立ち位置から2mまで。ラリー中は、今の位置から次の打球までに走って止まれる所まで。相手が打つ前は、中央への深い球が届くまでの時間で見積もります。2mという距離に出典はありません。</li>
 <li><b>反応にかかる時間</b>　0.17〜0.25秒で、動いている最中ほど長くなります。スプリットの設定が「早い」「遅い」「なし」のときは、自分だけ0.09秒、0.18秒、0.26秒延びます。</li>
@@ -95,7 +96,7 @@ function serveReady(){
   $('state').textContent=(ad?'アド':'デュース')+'サイド ・ 相手の'+(second?'セカンド':'ファースト')+'サーブ 時速'+serveV+'km'
   $('lesson').textContent=(role?'サービスライン付近で、センターラインとシングルスのサイドラインの中間に立つ。味方のリターンは振り返らず、相手前衛のラケットを見る。相手前衛が打てば、球は自分に来る。〔14〕':'相手の打球に合わせてスプリット。前衛の位置を見てリターンを選びます。')+(second?'　セカンドサーブはファーストより遅く、打点に余裕ができます。':'')
   $('coach').textContent='設定からスプリットのタイミングを変更できます。'
-  for(let id of ['shots','lob','skip','follow','stay'])$(id).hidden=true
+  for(let id of ['shots','angle','lob','skip','follow','stay'])$(id).hidden=true
   $('tactic').disabled=true;$('go').textContent=role?'味方がサーブを受ける':'サーブを受ける';render();return
  }
  p[1]=tactic==='ポーチ'?[369,flip(218)]:[350,flip(184)]
@@ -103,7 +104,7 @@ function serveReady(){
  aim=landing
  predicted=z?.X||f.b;assign(predicted,z?.t??f.sec,z);cones=[];layer=''
  $('lesson').textContent=f.fault?'まずはサービスボックスに入れよう。':advice
- $('lob').hidden=true;$('tactic').disabled=false
+ $('angle').hidden=$('lob').hidden=true;$('tactic').disabled=false
   $('title').textContent=(second?'セカンド':'ファースト')+'サーブ'
  $('state').textContent=(ad?'アド':'デュース')+'サイド'
  $('help').textContent=role?'味方のサーブに合わせて、前衛の位置を決めよう。':'色のついた対角の枠を狙おう。相手側をタップして着地点を調整。'
@@ -150,7 +151,7 @@ const team=i=>i<2?0:2
 const fwd=(i,x)=>i<2?x:900-x
 const frontSign=i=>lanes[team(i)/2]
 const zero=()=>[0,0],mag=v=>Math.hypot(...v),direction=i=>i<2?1:-1
-let vel=[],readyV=[],paths=[],ideal=[],sample='match',contact=36,kind='通常',motion='',eta=0,air=0
+let vel=[],readyV=[],paths=[],ideal=[],sample='match',contact=36,drop=null,kind='通常',motion='',eta=0,air=0
 const splitDelay=()=>({early:.09,late:.18,none:.26}[$('split').value]||0)
 const ceiling=86
 function lag(i){return (i===role?splitDelay():0)+(.17+Math.min(.075,mag(vel[i]||zero())/2000))/skill(i)}
@@ -305,23 +306,45 @@ function first(f,positions,side,skip=false,actual=false){
  // Don't force a low, fully stretched interception when the partner is balanced.
  return net.stress>.73&&net.height<34&&rear.stress<.68?rear:net
 }
-function trajectory(a,b,v,isLob=false,type='通常',start=36){
- let deep=type==='高く深く',r=isLob?.92:deep?.90:.82
+// 浅く落とす球は、ネットから遠いほど上に余裕を見て高く通す。
+const overNet=a=>40+.06*(450-a[0])
+function trajectory(a,b,v,isLob=false,type='通常',start=36,shallow=0){
+ let deep=type==='高く深く',r=shallow||(isLob?.92:deep?.90:.82)
  let f=path(a,b,isLob?Math.min(v,D(a,b)/1.95):v)
  // Normalised time, with lower horizontal speed after the bounce.
  let ratio=.72,bt=r/(r+(1-r)/ratio)
  f.sec*=r+(1-r)/ratio
  let net=(450-a[0])/(b[0]-a[0]),k=net/r
  // ネットより低い打点から速い球を打つと、ネットを越す山なりは重力と合わずアウトになる。山なりに見合う滞空時間になるまで球を遅くする。
- let clear=(40-start*(1-k))/Math.max(.03,k*(1-k));f.sec*=Math.max(1,Math.sqrt(Math.max(0,clear)/(157*(f.sec*bt)**2)))
+ let clear=((shallow?overNet(a):40)-start*(1-k))/Math.max(.03,k*(1-k));f.sec*=Math.max(1,Math.sqrt(Math.max(0,clear)/(157*(f.sec*bt)**2)))
  let bend=Math.max(isLob?620:deep?248:0,157*(f.sec*bt)**2,clear)
  f.xy=u=>mix(a,b,u<bt?r*u/bt:r+(1-r)*(u-bt)/(1-bt))
  f.z=u=>u<bt?start*(1-u/bt)+bend*(u/bt)*(1-u/bt):Math.max(0,Math.min(68,(start+bend)*.62)*(u-bt)/(.23*bt)*Math.max(0,1-(u-bt)/(.53*bt)))
- f.land=mix(a,b,r);f.bounce=bt;f.lob=isLob
+ f.land=mix(a,b,r);f.bounce=bt;f.lob=isLob;f.shallow=!!shallow&&f.land[0]<655
  return f
 }
-function rally(){return trajectory(ball,aim,speed,lob,kind,contact)}
-function predict(){let f=rally();return first(f,p,2)||{X:aim,t:f.sec}}
+function rally(){
+ if(!drop)return trajectory(ball,aim,speed,lob,kind,contact)
+ // 浅い球はベースラインまで飛ばず、二度目のバウンドか、誰も届かないコートの外で終わる。
+ let dy=drop[1]-ball[1],side=dy?((dy<0?8:492)-ball[1])/dy:9,far=Math.min(1.38,(830-ball[0])/(drop[0]-ball[0]),side)
+ return trajectory(ball,mix(ball,drop,far),speed,false,'通常',contact,1/far)
+}
+function predict(){let f=rally();return first(f,p,2)||{X:f.b,t:f.sec}}
+// 狙える着地点の手前の限界と、通常の深い球の着地点。浅いほどネットを越す山なりが高くなり、球が遅くなる。苦しい打点では高い山なりを上げる余裕がない。
+const deepest=()=>ball[0]+.82*(830-ball[0]),flexible=()=>h<2&&!serving()&&!lob&&kind==='通常'
+function shallowest(){
+ let limit=157*(1.4-.5*pressure)**2,x=510
+ for(;x<deepest();x+=2){let k=(450-ball[0])/(x-ball[0]);if((overNet(ball)-contact*(1-k))/(k*(1-k))<=limit)break}
+ return x<655?Math.min(x,deepest()):deepest()
+}
+const canDrop=()=>flexible()&&shallowest()<deepest()
+// 通常の深い球より手前を押したら、そこに落とす。
+function aimAt(x,y){
+ drop=canDrop()&&x<deepest()?[Math.max(x,shallowest()),inside(y)]:null
+ if(!drop)aim=[830,inside(y)]
+}
+const hittable=()=>{let x=shallowest();return [[x,90],[830,90],[830,410],[x,410]]}
+const angleSpot=()=>[Math.max(580,shallowest()),ball[1]>250?96:404]
 function aiAim(){
  let side=h<2?2:0,base=side?830:70,net=p[side+1],back=p[side]
  let behind=250+frontSign(side)*128
@@ -352,7 +375,7 @@ function aiAim(){
 }
 function formation(side,T,opponent){
  let sign=frontSign(side),tx=fwd(side,T[0]),ty=T[1],serv=serving()&&!receiving(),r=serv?flip(landing[1]):0
- let near=tx<630, stretched=opponent?.stress>.72,wide=Math.abs(ty-250)>120
+ let near=tx<630&&!(side===0&&opponent?.i===2&&opponent.bounced), stretched=opponent?.stress>.72,wide=Math.abs(ty-250)>120
  let defensive=near||opponent?.overhead||pressure>.8&&!stretched
  let attack=!defensive&&(stretched||wide||heavy)
  let fx=defensive?264:attack?379:348
@@ -399,7 +422,7 @@ function partnerCover(i,z,f,sec){
  return runPath(i,i===role&&!auto?goal:target,sec,true)
 }
 function prepare(){
- phase='ready';kind='通常';speed=pace();lob=false;fake=false
+ phase='ready';kind='通常';speed=pace();lob=false;fake=false;drop=null
  aim=h===role?[830,ball[1]>250?112:388]:aiAim();auto=true;refresh()}
 function followInfo(){
  let text=i=>{let delta=teamPlan[i][1]-p[i][1]
@@ -428,10 +451,10 @@ function refresh(){
 
 $('redo').disabled=false;$('mode').disabled=false;$('split').disabled=false
 $('tempo').disabled=$('split').disabled=false;speed=pace();if(serving()){serveReady();$('tip').textContent=$('lesson').textContent;report();if(!receiving())$("brief").textContent=service().fault||(teamPlan[0][0]>p[0][0]?'イン予測 ・ サーバーは前へ'+((teamPlan[0][0]-p[0][0])/32).toFixed(1)+'m':'イン予測 ・ 手動配置');return}
-$('stay').disabled=false;$('tactic').disabled=true;$('lob').hidden=h>=2;$('lob').className=lob?'on':'';$('lob').textContent=lob?'ロブを解除':'前衛を越すロブ'
+$('stay').disabled=false;$('tactic').disabled=true;$('angle').hidden=$('lob').hidden=h>=2;$('angle').disabled=h<2&&shallowest()>=deepest();$('angle').className=drop&&D(drop,angleSpot())<1?'on':'';$('lob').className=lob?'on':'';$('lob').textContent=lob?'ロブを解除':'前衛を越すロブ'
 ;[...$('shots').children].forEach((b,i)=>b.textContent=['クロス','センター','ストレート'][i])
-let incoming=h>=2,z=incoming?{X:ball,t:0}:predict(),T=z.X
-if(!incoming){assign(T,z.t,z);if(count===1&&role)advice=mode==='二人後ろ'?'二人とも後ろで受ける形。強いファーストサーブを受けるときや、相手のサーブとボレーが優れているときに使う。〔14〕 味方のリターンの間に、自分もベースライン付近まで下がり、深い球を分担する。〔5・11〕':lob?(fwd(1,ideal[1][0])>300?'味方のロブは相手前衛を越える見込み。前へ詰めてネットを取る。〔14〕':'味方はロブでリターン。相手のスマッシュに備えて、サービスライン付近で下がる準備をする。ロブが相手前衛を越えたのを見てから前へ詰める。〔14〕'):T[0]<660?'味方のリターンは相手前衛に捕まる見込み。相手前衛が打てば、球は自分に来る。サービスライン付近で構え、相手前衛から離れた方向へ守って返す。〔14〕':pressure>.8?'味方は苦しい打点からのリターン。浮いた球は前で触られやすいので、サービスライン付近にとどまり、相手前衛のラケットを見て構える。〔14〕':'味方のリターンは相手前衛を抜ける見込み。相手のサーバーが後ろに残っているので、サービスラインとネットの中間まで前へ出る。〔14〕'
+let incoming=h>=2,z=incoming?{X:ball,t:0}:predict(),T=z.X,caught=incoming?T[0]<660:z.i===3
+if(!incoming){assign(T,z.t,z);if(count===1&&role)advice=mode==='二人後ろ'?'二人とも後ろで受ける形。強いファーストサーブを受けるときや、相手のサーブとボレーが優れているときに使う。〔14〕 味方のリターンの間に、自分もベースライン付近まで下がり、深い球を分担する。〔5・11〕':lob?(fwd(1,ideal[1][0])>300?'味方のロブは相手前衛を越える見込み。前へ詰めてネットを取る。〔14〕':'味方はロブでリターン。相手のスマッシュに備えて、サービスライン付近で下がる準備をする。ロブが相手前衛を越えたのを見てから前へ詰める。〔14〕'):caught?'味方のリターンは相手前衛に捕まる見込み。相手前衛が打てば、球は自分に来る。サービスライン付近で構え、相手前衛から離れた方向へ守って返す。〔14〕':pressure>.8?'味方は苦しい打点からのリターン。浮いた球は前で触られやすいので、サービスライン付近にとどまり、相手前衛のラケットを見て構える。〔14〕':'味方のリターンは相手前衛を抜ける見込み。相手のサーバーが後ろに残っているので、サービスラインとネットの中間まで前へ出る。〔14〕'
  else if(count===1)advice='リターンはクロスが第一候補。センターとストレートは相手前衛に捕まりやすい。相手前衛が中央へ動くなら、ストレートかロブに変える。〔7〕'}
 else {
 // どこへ打たれるかは打つまで分からないので、時間は中央への深い球で見積もる。
@@ -444,7 +467,7 @@ $('tip').textContent=$('lesson').textContent
 let future=incoming?p:[...teamPlan,p[2],p[3]]
 report();let bands=[],safe=0,block=0
 for(let j=0;j<88;j++){
-let y=76+j*4,f=trajectory(T,[70,y],T[0]<660?722:605);if(!incoming)f.vel=readyV;let hit=first(f,future,0)
+let y=76+j*4,f=trajectory(T,[70,y],caught?722:605);if(!incoming)f.vel=readyV;let hit=first(f,future,0)
 if(incoming)hit=first(f,future,0,false,true)
 let risk=!incoming&&intercept(3,p[3],trajectory(ball,[830,y],speed,lob,kind,contact))
 if(hit)safe++;if(risk)block++
@@ -456,16 +479,17 @@ let x=k?830:70,o=k?ball:T,l=74+j*4,r=74+n*4
 cones.push([o,[x,l],[x,r],c,k]);layer+='<polygon points="'+o+' '+x+','+l+' '+x+','+r+'" fill="'+c+'" opacity="'+(k?.085:.18)+'"/>'+line([k?845:55,l],[k?845:55,r],c,11);j=n}
 layer+=line(T,[70,74],'#fff9',2)+line(T,[70,426],'#fff9',2)
 if(!incoming)layer+=ring(T,14,'#ffbf91')
-$('coach').textContent=(incoming?(auto?'打球に反応して':'指定した動きで'):T[0]<660?'前衛に捕まる見込み。':'前衛を抜ける見込み。')+' 深い返球 '+safe+'/88 をカバー。'+(incoming?'': ' 相手打点まで約'+z.t.toFixed(2)+'秒。')
+$('coach').textContent=(incoming?(auto?'打球に反応して':'指定した動きで'):caught?'前衛に捕まる見込み。':'前衛を抜ける見込み。')+' 深い返球 '+safe+'/88 をカバー。'+(incoming?'': ' 相手打点まで約'+z.t.toFixed(2)+'秒。')
 if(!incoming)$('coach').textContent+=' '+followInfo();$('follow').textContent=incoming?'球を追う':'フォロー・ザ・ボール';$('title').textContent=h===role?'どこに打つ？':incoming?names(h)+'が打つ':'味方が打つ'
-$('help').textContent=h===role?'右で狙い、左で打った後の移動先を指定。':incoming?'左で守る位置を選択。届いたら自分で打ち返せます。':'味方のコースに合わせて左で移動先を選択。'
-if(view)$('help').textContent=h===role?'奥で狙いを選び、手前で打った後の位置を指定。':incoming?'手前で守備位置を選択。返球方向は打つまで非表示。':'水色の破線に合わせ、手前で移動先を指定。';$('go').textContent=h===role?(heavy&&!lob?'スマッシュ':'打つ'):incoming?'この位置で守る':'味方の打球に合わせる'
+$('help').textContent=h===role?'右の白枠の中を押すと、そこへ落とす。左で打った後の移動先を指定。':incoming?'左で守る位置を選択。届いたら自分で打ち返せます。':'味方のコースに合わせて左で移動先を選択。'
+if(view)$('help').textContent=h===role?'奥の白枠の中を押すと、そこへ落とす。手前で打った後の位置を指定。':incoming?'手前で守備位置を選択。返球方向は打つまで非表示。':'水色の破線に合わせ、手前で移動先を指定。';$('go').textContent=h===role?(heavy&&!lob?'スマッシュ':'打つ'):incoming?'この位置で守る':'味方の打球に合わせる'
+if(h===role&&$('angle').disabled)$('help').textContent='この打点からは、浅い球は打てません。狙えるのは左右だけです。'
 if(cramped())$('help').textContent='次の打球まで時間がなく、移動先はほとんど選べません。'
 $('state').textContent=auto?(incoming?'打球に反応':'フォロー・ザ・ボール'):'移動先を指定中'
 $('shots').hidden=incoming;$('shots').style.display=incoming?'none':'flex'
 $('skip').hidden=!incoming||role!==1
 $('follow').className=auto?'on':'';$('stay').className=!auto&&D(goal,p[role])<1?'on':''
-;[...$('shots').children].forEach((b,i)=>b.className=aim[1]===courses()[i]?'on':'')
+;[...$('shots').children].forEach((b,i)=>b.className=!drop&&aim[1]===courses()[i]?'on':'')
 if(sample==='formation'&&count===2){
  $('follow').hidden=$('stay').hidden=true; $('title').textContent='守備位置を決める'
  $('help').textContent='陣形と配球を変えて比較。白く囲んだ範囲で、自分の待機位置を変更できます。'
@@ -475,7 +499,7 @@ if(sample==='formation'&&count===2){
  $('go').textContent='この陣形で受ける'
 }
 if(sample==='receive'&&count===1&&h===0){$('title').textContent=role?'味方のリターン':'リターン';if(!role)$('go').textContent='打ち返す'}
-if(!incoming)$('brief').textContent=(T[0]<660?'前衛が届く予測':'前衛を抜ける予測')+' ・ '+z.t.toFixed(2)+' 秒'
+if(!incoming)$('brief').textContent=(caught?'前衛が届く予測':'前衛を抜ける予測')+' ・ '+z.t.toFixed(2)+' 秒'
 render()}
 function line(a,b,c,w=3,d=''){return '<path d="M'+a.join(' ')+'L'+b.join(' ')+'" stroke="'+c+'" stroke-width="'+w+'" stroke-dasharray="'+d+'"/>'}
 function ring(a,r,c,fill='none'){return '<circle cx="'+a[0]+'" cy="'+a[1]+'" r="'+r+'" stroke="'+c+'" stroke-width="3" fill="'+fill+'"/>'}
@@ -536,7 +560,8 @@ for(let [o,a,b,c,k] of cones)s+=poly([o,a,b],c,k?.12:.22)+seg(a,b,c,k?6:8)
 if(h<2)s+=oval(predicted,14,'#ffae81')}
 if(area)s+=poly(area,'#ffffff',.16)+area.map((a,k)=>seg(a,area[(k+1)%area.length],'#ffffffcc',2)).join('')
 s+=seg(p[role],goal,'white',3,'6 5')+oval(goal,17,'white')
-if(h<2&&!serving())s+=seg(ball,aim,color(h),3,'8 5')+oval(aim,15,color(h))}
+if(h<2&&!serving())s+=seg(ball,drop||aim,color(h),3,'8 5')+oval(drop||aim,15,color(h))}
+if(flexible()){let a=hittable();s+=a.map((q,k)=>seg(q,a[(k+1)%4],'#ffffffcc',2)).join('')}
 s+=arrows(true);let order=[0,1,2,3].sort((a,b)=>players[b][0]-players[a][0])
 for(let i of order)if(i>=2)s+=athlete(players[i],i)
 s+=poly([[450,46,0],[450,454,0],[450,454,34],[450,250,29],[450,46,34]],'#072732',.48)
@@ -561,7 +586,8 @@ if(phase==='ready'){
 if($('guide').checked)s+=layer
 if(area)s+='<polygon points="'+area.join(' ')+'" fill="#ffffff" fill-opacity=".16" stroke="#ffffffcc" stroke-width="2"/>'
 s+=line(p[role],goal,'white',3,'5 6')+ring(goal,19,'white')
-if(h<2&&!serving())s+=line(ball,aim,color(h),4,'11 7')+ring(aim,11,color(h))}
+if(h<2&&!serving())s+=line(ball,drop||aim,color(h),4,'11 7')+ring(drop||aim,11,color(h))
+if(flexible())s+='<polygon points="'+hittable().join(' ')+'" fill="none" stroke="#ffffffcc" stroke-width="2"/>'}
 s+=arrows(false);s+=line([455,52],[455,448],'#0b3538aa',12)+line([450,52],[450,448],'white',5)
 players.forEach((q,i)=>{s+=ring(q,23,'#123e39',color(i))+'<text text-anchor="middle" font-size="22" font-weight="bold" fill="#143630" x="'+q[0]+'" y="'+(q[1]+8)+'">'+(i===role?'自':i<2?'味':i===2?'後':'前')+'</text>'})
 if(!view)s+=trace(false);if(!view&&serving()&&phase==='ready'){s+=line(x,[x[0]+(h?-35:35),x[1]-24],'white',4);x=[x[0]+(h?-35:35),x[1]-24]}
@@ -572,8 +598,8 @@ if(up)s+='<text text-anchor="middle" font-size="28" font-weight="700" stroke="#0
 if(mark&&(phase==='point'||phase==='end'))s+=spot(false)
 frame=[players,phase==='ready'?ball:x];court.innerHTML=view?scene3(players,x):s;$('score').textContent=score.join(' : ');if(phase==='ready'||phase==='flight')$('turn').textContent=(role?'前衛':'後衛')+'　/　第 '+(count+1)+' 打';$('log').innerText=log.slice(-4).join('\n')||'プレーを始めると、ここに打球と結果が表示されます。'}
 function explainShot(f,z,side,skip,sec){
- const target=f.land[1],course=f.net?(Math.abs(target-250)<35?'センター':Math.abs(target-250)>95?'ワイド':'ボディ'):Math.abs(target-250)<40?'センター':(target-250)*(f.a[1]-250)<0?'クロス':'ストレート'
- const shot=names(h)+'の'+course+'への'+(f.net?'サーブ':f.lob?'ロブ':heavy?'スマッシュ':h%2?'ボレー':'打球')
+ const target=f.land[1],course=f.net?(Math.abs(target-250)<35?'センター':Math.abs(target-250)>95?'ワイド':'ボディ'):Math.abs(target-250)<40?'センター':(target-250)*(f.a[1]-250)<0?(f.shallow&&Math.abs(target-250)>95?'アングル':'クロス'):'ストレート'
+ const shot=names(h)+'の'+(f.shallow&&course!=='アングル'?'浅い':'')+course+'への'+(f.net?'サーブ':f.lob?'ロブ':heavy?'スマッシュ':h%2?'ボレー':'打球')
  if(z){
   const gap=D(z.at,z.X)/32,run=mag(z.body.v)/32
   let detail=gap>.8?'体から約'+gap.toFixed(1)+'m離れた球に手を伸ばしました。':z.height<16?'打点は地面から約'+Math.round(z.height/32*100)+'cmと低めでした。':run>3?'移動速度が約'+run.toFixed(1)+'m/sのまま打ちました。':'打点の高さは約'+(z.height/32).toFixed(1)+'mでした。'
@@ -681,7 +707,7 @@ function point(w,why,detail){
  $('tip').textContent=w?'次の一手　'+(prev?.miss?suggestion||'味方が余裕のない打点で打たされた。一つ前の打球で時間を作り、二人の間を締め直そう。':suggestion||cue):'取れた理由　'+credit
 
  $('redo').disabled=true
- for(let id of ['tempo','lob','follow','stay','skip','shots'])$(id).hidden=true
+ for(let id of ['tempo','angle','lob','follow','stay','skip','shots'])$(id).hidden=true
  score[w]++;phase=score[w]>=5?'end':'point'
  let result=w?'失点':'得点'
  $('title').textContent=phase==='end'?(w?'相手の勝利':'自分チームの勝利'):result
@@ -700,7 +726,7 @@ let drillBall=sample==='formation'&&count===2&&phase==='ready',before=p
 $('feed').disabled=true
 if(phase==='end'){score=[0,0];return drill()}
 if(phase==='point')return drill()
-$('mode').disabled=$('split').disabled=$('tactic').disabled=$('redo').disabled=true;$('lob').hidden=true;let sv=serving(),f=sv?service():rally(),side=h<2?2:0,z=sv?(f.fault?null:intercept(side,p[side],f,lag(side))):first(f,p,side,skip,true),end=z?z.X:mix(ball,f.b,f.limit??1),sec=z?z.t:f.sec*(f.limit??1),old=h
+$('mode').disabled=$('split').disabled=$('tactic').disabled=$('redo').disabled=true;$('angle').hidden=$('lob').hidden=true;let sv=serving(),f=sv?service():rally(),side=h<2?2:0,z=sv?(f.fault?null:intercept(side,p[side],f,lag(side))):first(f,p,side,skip,true),end=z?z.X:mix(ball,f.b,f.limit??1),sec=z?z.t:f.sec*(f.limit??1),old=h
 suggestion=f.fault?'':alternative(f,z,side,skip);credit=side&&!f.fault?earned(f,z,sec):''
 let explanation=f.fault?null:explainShot(f,z,side,skip,sec)
 travel=f;travel.stop=sec/f.sec;
@@ -744,12 +770,12 @@ if(z.i!==role&&rand()<slip(z))return miss(z,explanation,stamp,playRate)
 pressure=z.stress;heavy=z.overhead;h=z.i;prepare()}
 requestAnimationFrame(animate)}
 // 相手のレシーバーを中央寄りに立たせると、ワイドのボタンが必ずエースになる。ワイドとセンターの球筋のほぼ真ん中に立たせ、エースは枠の隅を狙ったときだけにする。
-function start(){version++;mark=null;chain=[];homes=null;vel=Array.from({length:4},zero);contact=36;lastCall='';pressure=0;heavy=lob=fake=false;$('shots').hidden=false;$('go').disabled=false;ad=!!((score[0]+score[1])%2);lanes=ad?[1,-1]:[-1,1];second=false;prev=null;serveV=135;landing=[620,flip(182)];p=[[65,flip(309)],[350,flip(184)],[821,flip(145)],[654,flip(314)]];h=0;ball=p[h].slice();count=0;log=[];if(sample!=='receive')prepare()}
+function start(){version++;mark=null;drop=null;chain=[];homes=null;vel=Array.from({length:4},zero);contact=36;lastCall='';pressure=0;heavy=lob=fake=false;$('shots').hidden=false;$('go').disabled=false;ad=!!((score[0]+score[1])%2);lanes=ad?[1,-1]:[-1,1];second=false;prev=null;serveV=135;landing=[620,flip(182)];p=[[65,flip(309)],[350,flip(184)],[821,flip(145)],[654,flip(314)]];h=0;ball=p[h].slice();count=0;log=[];if(sample!=='receive')prepare()}
 $('mode').onchange=()=>{mode=$('mode').value;if(sample==='formation'&&(count===2||phase!=='ready'))return drill();refresh()}
 $('tactic').onchange=()=>{tactic=$('tactic').value;auto=true;refresh()}
 $('rate').value='1'
 $('redo').onclick=()=>{if(phase==='ready')drill(true)}
-$('lob').onclick=()=>{if(phase==='ready'&&h<2){lob=!lob;aim=[830,lob?250+frontSign(2)*122:courses()[0]];refresh()}}
+$('lob').onclick=()=>{if(phase==='ready'&&h<2){lob=!lob;drop=null;aim=[830,lob?250+frontSign(2)*122:courses()[0]];refresh()}}
 $('retry').onclick=()=>{if(phase!=='flight')drill(true)}
 let lastServe
 const feedY=[390,108,250,156]
@@ -799,13 +825,14 @@ function drill(repeat=false){
  prepare()
 }
 $('scenario').onchange=()=>{sample=$('scenario').value;score=[0,0];drill()}
-$('tempo').onchange=()=>{if(phase==='ready'){kind=$('tempo').value;refresh()}}
+$('tempo').onchange=()=>{if(phase==='ready'){kind=$('tempo').value;drop=null;refresh()}}
 $('split').onchange=()=>{if(phase==='ready')refresh()}
 function reset(){$('retry').hidden=true;sample='match';$('scenario').value='match';score=[0,0];$('front').className=role?'on':'';$('back').className=role?'':'on';start()}
 // コートの外から打つとき、打点と同じ横位置や線の真上を狙うと着地が外に出る。自分の球にアウトの判定は無いので、狙いを内側に収める。
 const inside=y=>cl(y,90,410)
 function courses(){return [ball[1]>250?112:388,250,inside(ball[1])]}
-;[...$('shots').children].forEach((b,i)=>b.onclick=()=>{if(phase==='ready'&&h<2){if(serving())landing=[620,flip([135,182,238][i])];else aim=[830,courses()[i]];refresh()}})
+;[...$('shots').children].forEach((b,i)=>b.onclick=()=>{if(phase==='ready'&&h<2){if(serving())landing=[620,flip([135,182,238][i])];else{drop=null;aim=[830,courses()[i]]}refresh()}})
+$('angle').onclick=()=>{if(phase==='ready'&&h<2&&!serving()){lob=false;kind='通常';drop=angleSpot();refresh()}}
 function switchRole(i){role=i;if(sample!=='formation'&&sample!=='receive')return reset();$('front').className=i?'on':'';$('back').className=i?'':'on';drill()}
 $('feed').onchange=()=>drill()
 $('front').onclick=()=>switchRole(1);$('back').onclick=()=>switchRole(0);$('reset').onclick=reset
@@ -815,7 +842,7 @@ $('follow').onclick=()=>{if(phase==='ready'){auto=true;refresh()}}
 $('level').onchange=()=>{if(phase==='ready')refresh()};$('guide').onchange=()=>{if(phase==='ready')render()}
 function place(e){if(phase!=='ready')return
 let q=new DOMPoint(e.clientX,e.clientY).matrixTransform(court.getScreenCTM().inverse());if(view){let [x,y]=unproject(q.x,q.y);q={x,y}}let y=cl(q.y,74,426)
-if(sample==='formation'&&count===2){if(q.x<450){p[role]=within([q.x,y]);auto=true;refresh()}return}if(receiving()){if(q.x<450){p[role]=within([q.x,y]);refresh()}return}if(q.x<450){if(serving()&&tactic==='ポーチ')return;auto=false;goal=[cl(q.x,45,420),y]}else if(h<2){if(serving())landing=[cl(q.x,455,830),y];else aim=[830,inside(y)]};refresh()}
+if(sample==='formation'&&count===2){if(q.x<450){p[role]=within([q.x,y]);auto=true;refresh()}return}if(receiving()){if(q.x<450){p[role]=within([q.x,y]);refresh()}return}if(q.x<450){if(serving()&&tactic==='ポーチ')return;auto=false;goal=[cl(q.x,45,420),y]}else if(h<2){if(serving())landing=[cl(q.x,455,830),y];else aimAt(cl(q.x,455,830),y)};refresh()}
 $('trail').onchange=()=>render(...frame)
 court.onpointerdown=e=>{court.setPointerCapture(e.pointerId);place(e)}
 court.onpointermove=e=>{if(court.hasPointerCapture(e.pointerId))place(e)};reset();$('scenario').value='formation';$('scenario').onchange();['top','wide'].forEach((id,i)=>$(id).onclick=()=>setView(i));setView(1)
