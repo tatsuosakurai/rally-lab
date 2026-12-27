@@ -5,3 +5,11 @@
 **ブラウザで試す: https://tatsuosakurai.github.io/rally-lab/**
 
 `index.html` をダウンロードしてブラウザで直接開けば、オフラインでも使えます。
+
+## テスト
+
+Node.js があれば、追加のインストールなしで動きます。
+
+```sh
+npm test
+```

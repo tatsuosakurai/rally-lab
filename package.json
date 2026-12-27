@@ -1,0 +1,1 @@
+{"name":"rally-lab","private":true,"scripts":{"test":"node test/formations.cjs && node test/matches.cjs && node test/theory.cjs && node test/limits.cjs"}}
