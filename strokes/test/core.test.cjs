@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { STANCES, forehandFeet, volleyFeet, BASIS, SOURCES, STROKES, STAGES, stagesOf, volleyPose, volleyDemoPose, sideAt, advise, feedback, progress, duration, positionAt, poseAt, stageById } = require('../core.js');
+const { RETIRED_STAGES, STANCES, forehandFeet, volleyFeet, BASIS, SOURCES, STROKES, STAGES, stagesOf, volleyPose, volleyDemoPose, sideAt, advise, feedback, progress, duration, positionAt, poseAt, stageById } = require('../core.js');
 
 const set = (stage, tension, success, day = 1, spot = 'none') => ({
   stage, tension, success, spot, at: new Date(2026, 0, day, 10).getTime(),
@@ -12,7 +12,7 @@ test('初めて使う人には最初の段階を勧める', () => {
 
 test('力を抜いてできたセットが2回続くと次の段階を勧める', () => {
   assert.equal(advise([set('turn', 3, 2)], 'forehand').move, 'stay');
-  assert.deepEqual(advise([set('turn', 3, 2), set('turn', 4, 2)], 'forehand'), { move: 'next', stage: 'swish' });
+  assert.deepEqual(advise([set('turn', 3, 2), set('turn', 4, 2)], 'forehand'), { move: 'next', stage: 'drop' });
 });
 
 test('できていても力みが目安を超えていれば同じ段階を続ける', () => {
@@ -25,7 +25,7 @@ test('ラケットを落としそうなほど緩い握りでは次へ進まず�
 });
 
 test('難しいセットが2回続くと1つ前の段階を勧める', () => {
-  assert.deepEqual(advise([set('drop', 8, 1), set('drop', 5, 0)], 'forehand'), { move: 'back', stage: 'swish' });
+  assert.deepEqual(advise([set('drop', 8, 1), set('drop', 5, 0)], 'forehand'), { move: 'back', stage: 'turn' });
 });
 
 test('最初の段階で難しくても、同じ段階を続ける', () => {
@@ -33,12 +33,12 @@ test('最初の段階で難しくても、同じ段階を続ける', () => {
 });
 
 test('前の段階に戻った人は、昔の成績だけでは次へ進まない', () => {
-  const sets = [set('turn', 3, 2), set('turn', 3, 2), set('swish', 8, 0), set('turn', 3, 2)];
+  const sets = [set('turn', 3, 2), set('turn', 3, 2), set('drop', 8, 0), set('turn', 3, 2)];
   assert.equal(advise(sets, 'forehand').move, 'stay');
 });
 
 test('最後の段階を通ると、その種目の全段階の完了を知らせる', () => {
-  assert.equal(advise([set('rally', 4, 2), set('rally', 5, 2)], 'forehand').move, 'finish');
+  assert.equal(advise([set('drop', 4, 2), set('drop', 5, 2)], 'forehand').move, 'finish');
 });
 
 test('別の日にもできて初めて定着と表示する', () => {
@@ -103,7 +103,7 @@ test('種目ごとに最初の段階から始められる', () => {
 
 test('フォアハンドの合間にボレーを練習しても、それぞれの続きから進める', () => {
   const sets = [set('turn', 3, 2), set('volley-set', 3, 2), set('turn', 3, 2), set('volley-set', 9, 0)];
-  assert.deepEqual(advise(sets, 'forehand'), { move: 'next', stage: 'swish' });
+  assert.deepEqual(advise(sets, 'forehand'), { move: 'next', stage: 'drop' });
   assert.deepEqual(advise(sets, 'volley'), { move: 'stay', stage: 'volley-set' });
   assert.equal(progress(sets, 'turn'), 'passed');
   assert.equal(progress(sets, 'volley-set'), 'trying');
@@ -111,7 +111,7 @@ test('フォアハンドの合間にボレーを練習しても、それぞれ�
 
 test('ボレーの最初と最後の段階から、ほかの種目へ移ることはない', () => {
   assert.equal(advise([set('volley-set', 9, 0), set('volley-set', 9, 0)], 'volley').move, 'stay');
-  assert.equal(advise([set('volley-net', 4, 2), set('volley-net', 4, 2)], 'volley').move, 'finish');
+  assert.equal(advise([set('volley-catch', 4, 2), set('volley-catch', 4, 2)], 'volley').move, 'finish');
 });
 
 test('ボレーの素振りは、前半がフォア側、後半がバック側になる', () => {
@@ -183,5 +183,14 @@ test('どの足の置き方でも、足は飛ばずに動いて構えへ戻る',
       }
       assert.deepEqual(forehandFeet(2, stance)[key], forehandFeet(0, stance)[key]);
     }
+  }
+});
+
+test('やめた練習の記録が残っていても、今ある練習の続きから進める', () => {
+  for (const { id, stroke } of RETIRED_STAGES) {
+    const [first, second] = stagesOf(stroke);
+    assert.deepEqual(advise([set(id, 3, 2)], stroke), { move: 'stay', stage: first.id });
+    assert.deepEqual(advise([set(second.id, 3, 2), set(id, 9, 0)], stroke), { move: 'stay', stage: second.id });
+    assert.equal(progress([set(id, 3, 2)], second.id), 'new');
   }
 });

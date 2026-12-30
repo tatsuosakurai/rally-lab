@@ -2,7 +2,6 @@
   const SWING = {
     ready: { label: '構える', say: '構えて', level: 2, u: [0, 0] },
     back: { label: '引く', say: '引いて', level: 2, u: [0, 0.4] },
-    turn: { label: '体から回る', say: '回って', level: 3, u: [0.4, 0.6] },
     hit: { label: '前で鳴らす', say: null, level: 5, u: [0.4, 0.6], swish: true },
     through: { label: '振り抜く', say: null, level: 3, u: [0.6, 1] },
     release: { label: '抜く', say: '抜いて', level: 2, u: [1, 2] },
@@ -27,19 +26,19 @@
     {
       id: 'notice',
       stroke: 'forehand',
-      title: '握って、抜く',
+      title: '構えで抜く',
       place: '家でもできる',
       needs: 'ラケット',
-      goal: '力が入った手と、抜けた手の違いに気づく',
+      goal: '構えで力んでいることに気づき、抜けるようになる',
       steps: [
-        'ラケットを体の前に立てて持つ。振らない。',
+        '反対の手をラケットの首に添え、先を手より高くして構える。',
         '「握って」の声で、全力の7割くらいまで握る。',
-        '「抜いて」の声で、落とさずに支えられるところまで戻す。',
+        '「抜いて」の声で、ラケットの重さを反対の手に預ける。',
       ],
-      cue: '抜いたあと、ラケットの重みが手に乗るのを待つ',
-      question: '抜いたあとに、ラケットの重みを感じられましたか',
+      cue: 'ラケットの重みを、反対の手に渡す',
+      question: '抜いたとき、重みが反対の手に移りましたか',
       when: '抜いたあと',
-      basis: { level: 'trial', text: '構えの力を減らす考え方は、総説とコーチの解説にあります。わざと握ってから抜く練習の効果は、確かめた資料を見つけられませんでした。', sources: ['reid', 'feel'] },
+      basis: { level: 'trial', text: '構えで反対の手にラケットを支えさせる方法は、協会の指針とコーチの解説で一致しています。わざと握ってから抜く部分は、このアプリで加えたもので、効果を確かめた資料は見つけられませんでした。', sources: ['ta', 'ttt-wrist', 'reid'] },
       limit: 3,
       view: 'grip',
       reps: 6,
@@ -49,70 +48,25 @@
       ],
     },
     {
-      id: 'pendulum',
-      stroke: 'forehand',
-      title: '重みで揺らす',
-      place: '周りに2メートルの空き',
-      needs: 'ラケット',
-      goal: 'ラケットの重みに、腕がついていく感じをつかむ',
-      steps: [
-        '腕を下げ、ラケットの先を地面に向けてぶら下げる。',
-        '体を小さく左右に回し、その勢いで前後に揺らす。',
-        '腕で振り上げず、揺れが止まりかけたら体で足す。',
-      ],
-      cue: 'ラケットの先が、振り子のように行って戻る',
-      question: '体の回転だけで、ラケットが揺れましたか',
-      when: '構えてから振り始めるまで',
-      basis: { level: 'trial', text: 'ラケットの重みに腕を任せる感覚をつかむために、このアプリで考えた練習です。効果を確かめた資料はありません。', sources: [] },
-      limit: 4,
-      view: 'pendulum',
-      reps: 10,
-      phases: [
-        { label: '後ろへ', say: null, level: 2, seconds: 1.2, tick: true },
-        { label: '前へ', say: null, level: 2, seconds: 1.2, tick: true },
-      ],
-    },
-    {
       id: 'turn',
       stroke: 'forehand',
-      title: '体から回る',
+      title: '体から回って振る',
       place: '周りに3メートルの空き',
       needs: 'ラケット',
-      goal: '体が先、ラケットが後という順番を覚える',
+      goal: '腕の力ではなく、体の回転でラケットを走らせる',
       steps: [
-        '反対の手でラケットを支え、先を手より高くしたまま、体ごと横を向く。',
-        '「回って」の声で、へそを正面に向ける。ラケットは後からついてくる。',
-        '振り終えたら「抜いて」の声で構えに戻る。',
-      ],
-      cue: 'へそが先に正面を向き、ラケットが後から来る',
-      question: '体が先に回り、ラケットが後から来ましたか',
-      when: '構えてから振り始めるまで',
-      basis: { level: 'research', text: 'プロと上級ジュニアの比較で、腰と胴の回転のタイミングに差がありました。論文は、この回転の指導を勧めています。対象は13人で、初心者での効果を調べたものではありません。', sources: ['landlinger', 'ttt-loose'] },
-      limit: 4,
-      view: 'swing',
-      reps: 10,
-      phases: [swing('ready', 1.2), swing('back', 1.5), swing('turn', 0.9), swing('through', 1), swing('release', 2)],
-    },
-    {
-      id: 'swish',
-      stroke: 'forehand',
-      title: '音を前で鳴らす',
-      place: '周りに3メートルの空き',
-      needs: 'ラケット',
-      goal: '力を入れる場所を、打点のあたりだけに絞る',
-      steps: [
-        '「引いて」までは、ゆっくり静かに動き、後ろの足に乗る。',
-        '体の回転から振り、風を切る音を打点の前で鳴らす。',
-        '音が後ろで鳴ったら早く力んだ合図。次は静かに始める。',
+        '「引いて」の声で、反対の手を添えたまま体ごと横を向き、後ろの足に乗る。',
+        'へそを正面に向ける勢いで振る。ラケットは後からついてくる。',
+        '風を切る音が体の後ろで鳴ったら、早く力んだ合図。次は静かに始める。',
       ],
       cue: '「ビュッ」という音を、体の前で鳴らす',
       question: '風を切る音が、体の前で鳴りましたか',
       when: '構えてから振り始めるまで',
-      basis: { level: 'trial', text: '風を切る音を振りの速さの目安にするコーチはいます。音を体の前で鳴らす練習の効果は、確かめた資料を見つけられませんでした。', sources: ['aylex'] },
+      basis: { level: 'research', text: 'プロと上級ジュニアの比較で、腰と胴の回転のタイミングに差がありました。論文は、この回転の指導を勧めています。対象は13人で、初心者での効果を調べたものではありません。音を体の前で鳴らす合図は、このアプリで加えたものです。', sources: ['landlinger', 'ttt-loose', 'aylex'] },
       limit: 4,
       view: 'swing',
       reps: 10,
-      phases: [swing('ready', 1.2), swing('back', 1.3), swing('hit', 0.45), swing('through', 0.7), swing('release', 2.2)],
+      phases: [swing('ready', 1.2), swing('back', 1.4), swing('hit', 0.6), swing('through', 0.8), swing('release', 2)],
     },
     {
       id: 'drop',
@@ -120,11 +74,11 @@
       title: '落とした球を打つ',
       place: 'コート',
       needs: 'ラケットと球を10球',
-      goal: '球があっても、素振りと同じ順番で振る',
+      goal: '球があっても、素振りと同じように振る',
       steps: [
         'サービスラインから、球を1つ落として弾ませる。',
-        '全力の半分の速さで、ネットの高い所を通す。',
-        '1球ごとに構えへ戻り、息を吐いてから次を落とす。',
+        '全力の半分の速さで、ネットの高い所を通す。力まずできたら、少しずつ速くする。',
+        '1球ごとに反対の手をラケットに添えて構え、息を吐いてから次を落とす。',
       ],
       cue: 'ネットの1メートル上に、山なりの線を描く',
       question: '素振りと同じ感じで、狙った高さを通せましたか',
@@ -133,46 +87,6 @@
       limit: 5,
       view: 'timer',
       seconds: 90,
-    },
-    {
-      id: 'mini',
-      stroke: 'forehand',
-      title: 'ゆっくり続ける',
-      place: 'コートか壁',
-      needs: '相手、球出し、壁のどれか',
-      goal: '来る球に合わせても、早く握り込まない',
-      steps: [
-        'サービスラインどうしで、ゆっくりつなぐ。',
-        '打ち終えたら、反対の手でラケットの首を持って構える。',
-        '相手が打つのに合わせて、小さく跳んで体を回し始める。',
-      ],
-      cue: '球が弾む音を聞いてから、ラケットを前に出す',
-      question: '打つたびに、構えで力を抜けましたか',
-      when: '構えてから振り始めるまで',
-      basis: { level: 'coach', text: '構えで反対の手にラケットを支えさせる方法は、協会の指針とコーチの解説で一致しています。', sources: ['ta', 'ttt-wrist'] },
-      limit: 5,
-      view: 'timer',
-      seconds: 90,
-    },
-    {
-      id: 'rally',
-      stroke: 'forehand',
-      title: 'ラリーで抜く',
-      place: 'コート',
-      needs: '相手と球',
-      goal: '速さを上げても、打つ合間に力が抜ける',
-      steps: [
-        'ベースラインから、7割の速さで深く返す。',
-        '打つ合間に反対の手へラケットを預ける。',
-        '力んだと感じたら、次の1球は高くゆっくり返す。',
-      ],
-      cue: '相手のコートの深い所へ、高い弧で届ける',
-      question: 'ラリーの間も、打つ合間に力を抜けましたか',
-      when: '構えてから振り始めるまで',
-      basis: { level: 'coach', text: '構えで反対の手を使う点は、協会の指針とコーチの解説で一致しています。7割という速さは、このアプリの仮の目安です。', sources: ['ta', 'ttt-wrist'] },
-      limit: 5,
-      view: 'timer',
-      seconds: 120,
     },
     {
       id: 'volley-set',
@@ -203,7 +117,7 @@
       needs: 'ラケット',
       goal: '小さく跳んだ着地から、足で球へ近づく',
       steps: [
-        '「跳んで」の声で、両足で小さく跳ぶ。高さは要らない。',
+        '相手が打つ瞬間を思い浮かべ、「跳んで」の声で両足で小さく跳ぶ。高さは要らない。',
         '着地したら、球の来る側の足で向きを変えながら面を作る。',
         '反対側の足を踏み出して前で受け、すぐ構えへ戻る。',
       ],
@@ -225,7 +139,7 @@
       goal: '球の勢いを借りて、短い動きで返す',
       steps: [
         'ネットから2メートルほどに立ち、相手に下からゆっくり投げてもらう。',
-        '面で球をつかまえるつもりで、相手の手元へふわりと返す。',
+        '面で球をつかまえるつもりで、相手の手元へふわりと返す。続けて返せたら、距離を少しずつ広げる。',
         '45秒でフォア側とバック側を入れ替える。',
       ],
       cue: '球が当たる音を、体の前で短く鳴らす',
@@ -235,46 +149,6 @@
       limit: 5,
       view: 'timer',
       seconds: 90,
-    },
-    {
-      id: 'volley-deep',
-      stroke: 'volley',
-      title: '狙った所へ運ぶ',
-      place: 'コート',
-      needs: '相手と球',
-      goal: '力ではなく、面の向きと足で深く返す',
-      steps: [
-        'サービスラインとネットの中間に立ち、相手にゆっくり打ってもらう。',
-        '相手のサービスラインより奥を狙う。',
-        '相手が打つ瞬間に小さく浮き、直後に着地して動き出す。',
-      ],
-      cue: '相手のサービスラインの奥へ、低い弧で運ぶ',
-      question: '狙った深さへ運べましたか',
-      when: '構えてから面を作るまで',
-      basis: { level: 'coach', text: '相手との距離を少しずつ広げ、ラケットの動きは増やさない進め方を、コーチが紹介しています。', sources: ['essential'] },
-      limit: 5,
-      view: 'timer',
-      seconds: 90,
-    },
-    {
-      id: 'volley-net',
-      stroke: 'volley',
-      title: '前衛の位置で続ける',
-      place: 'コート',
-      needs: '相手と球',
-      goal: '実戦の位置でも、1球ごとに構え直す',
-      steps: [
-        '陣形練習で覚えた前衛の位置に立つ。',
-        '相手の後衛に、左右へ散らして打ってもらう。',
-        '届かない球は追わず、構え直して次の球を待つ。',
-      ],
-      cue: '相手が打つ瞬間に浮き、直後に着地する',
-      question: '1球ごとに、構えて力を抜けましたか',
-      when: '構えてから面を作るまで',
-      basis: { level: 'coach', text: '相手が打つ瞬間に浮き、直後に着地するタイミングを、コーチが解説しています。', sources: ['ttt-split', 'ttt-volley'] },
-      limit: 5,
-      view: 'timer',
-      seconds: 120,
     },
   ];
 
@@ -309,9 +183,19 @@
   const SUCCESS = ['ほとんどない', '半分くらい', 'ほとんどできた'];
   const LOOSEST_SAFE_GRIP = 2;
 
+  // 練習をやめた段階。付けた記録を見られるように、名前と目安だけ残す。
+  const RETIRED_STAGES = [
+    { id: 'pendulum', stroke: 'forehand', title: '重みで揺らす', limit: 4 },
+    { id: 'swish', stroke: 'forehand', title: '音を前で鳴らす', limit: 4 },
+    { id: 'mini', stroke: 'forehand', title: 'ゆっくり続ける', limit: 5 },
+    { id: 'rally', stroke: 'forehand', title: 'ラリーで抜く', limit: 5 },
+    { id: 'volley-deep', stroke: 'volley', title: '狙った所へ運ぶ', limit: 5 },
+    { id: 'volley-net', stroke: 'volley', title: '前衛の位置で続ける', limit: 5 },
+  ];
+
   const stageById = (id) => STAGES.find((stage) => stage.id === id);
   const stagesOf = (stroke) => STAGES.filter((stage) => stage.stroke === stroke);
-  const setsOf = (sets, stroke) => sets.filter((set) => stageById(set.stage).stroke === stroke);
+  const setsOf = (sets, stroke) => sets.filter((set) => stageById(set.stage)?.stroke === stroke);
 
   function isGood(set) {
     return set.success === 2 && set.tension >= LOOSEST_SAFE_GRIP && set.tension <= stageById(set.stage).limit;
@@ -472,7 +356,7 @@
   }
   const sideAt = (stage, rep) => (rep <= stage.reps / 2 ? 'fore' : 'back');
 
-  const core = { STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt };
+  const core = { STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt };
   if (typeof module !== 'undefined') module.exports = core;
   else root.Core = core;
 })(globalThis);

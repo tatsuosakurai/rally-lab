@@ -1,5 +1,5 @@
 (() => {
-  const { STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt } = Core;
+  const { STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt } = Core;
   // 前身の「ゆるフォア」で付けた記録を引き継ぐため、保存名は変えない。
   const KEY = 'loose-forehand';
   const SLOW = 1.3;
@@ -113,7 +113,7 @@
       <figcaption>${caption}</figcaption></figure>`;
   }
   function feetGuide(stage) {
-    if (stage.view === 'grip' || stage.view === 'pendulum') return '<p>両足を肩幅くらいに開き、楽に立ちます。</p>';
+    if (stage.view === 'grip') return '<p>両足を肩幅くらいに開き、楽に立ちます。</p>';
     if (stage.stroke === 'volley') {
       const row = (side) => [['構える', 'ready', 'ready'], ['面を作る', 'ready', 'set'], ['前で受ける', 'set', 'hit']].map(([caption, from, to]) => {
         const pose = volleyPose(from, to, 1, side);
@@ -141,17 +141,6 @@
         <ellipse cx="${j.head[0]}" cy="${j.head[1]}" rx="6" ry="22" transform="rotate(${pose.racket} ${j.head[0]} ${j.head[1]})" fill="#d8f036"/>
       </g></g></svg>`;
   }
-  function pendulumFigure(position) {
-    const from = position.index === 0 ? 38 : -38;
-    const angle = from * Math.cos(Math.PI * position.ratio);
-    return `<svg viewBox="0 0 320 300" role="img" aria-label="振り子のように揺れるラケット">
-      <path class="court-line" d="M20 285H300"/>
-      <g transform="rotate(${angle.toFixed(2)} 160 30)">
-        <path d="M160 30V130" stroke="#9fc4ec" stroke-width="14" stroke-linecap="round"/>
-        <path d="M160 130V185" stroke="#d8f036" stroke-width="7" stroke-linecap="round"/>
-        <ellipse cx="160" cy="220" rx="26" ry="36" fill="none" stroke="#d8f036" stroke-width="7"/>
-      </g><circle cx="160" cy="30" r="13" fill="#fff"/></svg>`;
-  }
   function gripFigure(position) {
     const settle = Math.min(1, position.ratio * 3);
     const eased = 1 - (1 - settle) ** 3;
@@ -162,7 +151,6 @@
   }
   function playFigure(stage, position) {
     if (stage.view === 'grip') return gripFigure(position);
-    if (stage.view === 'pendulum') return pendulumFigure(position);
     if (stage.view === 'volley') return volleyPlayFigure(stage, position);
     const [from, to] = position.phase.u;
     return swingFigure(from + (to - from) * position.ratio);
@@ -173,7 +161,7 @@
     const advice = advise(state.sets, state.stroke);
     const stage = stageById(advice.stage);
     const stages = stagesOf(state.stroke);
-    const started = state.sets.some((set) => stageById(set.stage).stroke === state.stroke);
+    const started = setsOf(state.sets, state.stroke).length > 0;
     app.innerHTML = `
       <section class="court"><div class="wrap stack">
         ${strokePicker()}
@@ -230,9 +218,9 @@
           <p class="cue">${stage.cue}</p>
           <p class="muted">場所：${stage.place}<br>用意する物：${stage.needs}</p>
           <h2>足の位置</h2>
-          ${stage.view !== 'grip' && stage.view !== 'pendulum' && stage.stroke === 'forehand' ? `<form id="stance">${stancePicker()}</form>` : ''}
+          ${stage.view !== 'grip' && stage.stroke === 'forehand' ? `<form id="stance">${stancePicker()}</form>` : ''}
           <div class="stack" id="feet">${feetGuide(stage)}</div>
-          <p class="small muted">上がネット側です。白い足に体重を乗せます。間隔と角度は、位置関係を伝えるためのおおよその図です。</p>
+          ${stage.view === 'grip' ? '' : '<p class="small muted">上がネット側です。白い足に体重を乗せます。間隔と角度は、位置関係を伝えるためのおおよその図です。</p>'}
           <details><summary>${BASIS[stage.basis.level]}</summary><p>${stage.basis.text}</p>${sourceList(stage.basis.sources)}</details>
           <p class="notice">周りに人や物がないことを確かめてください。手首、ひじ、肩に痛みがあるときは始めないでください。</p>
         </div>
@@ -522,12 +510,12 @@
       app.innerHTML = `<div class="wrap stack"><h1>記録はまだありません</h1><p>1セット練習すると、握りの強さの変化をここで見られます。</p><a class="primary wide" href="#home">練習を選ぶ</a></div>`;
       return;
     }
-    const used = STAGES.filter((stage) => state.sets.some((set) => set.stage === stage.id));
+    const used = [...STAGES, ...RETIRED_STAGES].filter((stage) => state.sets.some((set) => set.stage === stage.id));
     app.innerHTML = `
       <div class="wrap stack">
         <h1>握りの強さの変化</h1>
         <label for="pick">段階</label>
-        <select id="pick">${used.map((stage) => `<option value="${stage.id}" ${stage.id === state.sets.at(-1).stage ? 'selected' : ''}>${strokeName(stage.stroke)} ${numberOf(stage)}. ${stage.title}</option>`).join('')}</select>
+        <select id="pick">${used.map((stage) => `<option value="${stage.id}" ${stage.id === state.sets.at(-1).stage ? 'selected' : ''}>${strokeName(stage.stroke)} ${RETIRED_STAGES.includes(stage) ? '以前の練習：' : `${numberOf(stage)}. `}${stage.title}</option>`).join('')}</select>
         <div class="chart"><div id="plot"></div><output id="detail"></output></div>
         <h2>これまでのセット</h2>
         <div class="table"><table><thead><tr><th>日時</th><th>握り</th><th>力が残った所</th><th>できた割合</th></tr></thead><tbody id="rows"></tbody></table></div>
@@ -535,7 +523,7 @@
         <button class="plain wide" id="open-erase">記録をすべて消す</button>
       </div>`;
     const draw = () => {
-      const stage = stageById($('#pick').value);
+      const stage = used.find(({ id }) => id === $('#pick').value);
       const own = state.sets.filter((set) => set.stage === stage.id);
       const recent = own.slice(-20);
       const hint = `点線は目安の上限 ${stage.limit}。直近${recent.length}セットの自己採点です。`;
