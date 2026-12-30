@@ -108,7 +108,7 @@
   }
   function footFigure(caption, feet, trunk, step = 0) {
     const [a, b] = [polar(BODY, 90 + trunk, 34), polar(BODY, 270 + trunk, 34)];
-    return `<figure><svg viewBox="48 84 224 172" role="img" aria-label="${caption}ときの足の位置。上がネット側">
+    return `<figure><svg viewBox="48 84 224 172" role="img" aria-label="${caption}ときの足の位置。上が球の来る側">
       <g ${mirror()}><path transform="translate(0 ${-step})" d="M${at(a)}L${at(b)}" stroke="#9fc4ec" stroke-opacity=".45" stroke-width="14" stroke-linecap="round"/>${footprints(feet, 1.6)}</g></svg>
       <figcaption>${caption}</figcaption></figure>`;
   }
@@ -217,12 +217,13 @@
           <ol class="steps">${stage.steps.map((step) => `<li>${step}</li>`).join('')}</ol>
           <p class="cue">${stage.cue}</p>
           <p class="muted">場所：${stage.place}<br>用意する物：${stage.needs}</p>
+          ${stage.small ? `<p>${stage.small}</p>` : ''}
           <h2>足の位置</h2>
           ${stage.view !== 'grip' && stage.stroke === 'forehand' ? `<form id="stance">${stancePicker()}</form>` : ''}
           <div class="stack" id="feet">${feetGuide(stage)}</div>
-          ${stage.view === 'grip' ? '' : '<p class="small muted">上がネット側です。白い足に体重を乗せます。間隔と角度は、位置関係を伝えるためのおおよその図です。</p>'}
+          ${stage.view === 'grip' ? '' : '<p class="small muted">上が球の来る側（ネットや壁）です。白い足に体重を乗せます。間隔と角度は、位置関係を伝えるためのおおよその図です。</p>'}
           <details><summary>${BASIS[stage.basis.level]}</summary><p>${stage.basis.text}</p>${sourceList(stage.basis.sources)}</details>
-          <p class="notice">周りに人や物がないことを確かめてください。手首、ひじ、肩に痛みがあるときは始めないでください。</p>
+          <p class="notice">周りに人や物がないことを確かめてください。室内では、照明と天井にも当たらないか、先にゆっくり1回振って確かめます。壁打ちは、球を打ってよい場所で行ってください。手首、ひじ、肩に痛みがあるときは始めないでください。</p>
         </div>
         <form class="settings section">
           <h2>練習の設定</h2>

@@ -12,7 +12,7 @@ test('初めて使う人には最初の段階を勧める', () => {
 
 test('力を抜いてできたセットが2回続くと次の段階を勧める', () => {
   assert.equal(advise([set('turn', 3, 2)], 'forehand').move, 'stay');
-  assert.deepEqual(advise([set('turn', 3, 2), set('turn', 4, 2)], 'forehand'), { move: 'next', stage: 'drop' });
+  assert.deepEqual(advise([set('turn', 3, 2), set('turn', 4, 2)], 'forehand'), { move: 'next', stage: 'wall' });
 });
 
 test('できていても力みが目安を超えていれば同じ段階を続ける', () => {
@@ -25,7 +25,7 @@ test('ラケットを落としそうなほど緩い握りでは次へ進まず�
 });
 
 test('難しいセットが2回続くと1つ前の段階を勧める', () => {
-  assert.deepEqual(advise([set('drop', 8, 1), set('drop', 5, 0)], 'forehand'), { move: 'back', stage: 'turn' });
+  assert.deepEqual(advise([set('wall', 8, 1), set('wall', 5, 0)], 'forehand'), { move: 'back', stage: 'turn' });
 });
 
 test('最初の段階で難しくても、同じ段階を続ける', () => {
@@ -33,12 +33,12 @@ test('最初の段階で難しくても、同じ段階を続ける', () => {
 });
 
 test('前の段階に戻った人は、昔の成績だけでは次へ進まない', () => {
-  const sets = [set('turn', 3, 2), set('turn', 3, 2), set('drop', 8, 0), set('turn', 3, 2)];
+  const sets = [set('turn', 3, 2), set('turn', 3, 2), set('wall', 8, 0), set('turn', 3, 2)];
   assert.equal(advise(sets, 'forehand').move, 'stay');
 });
 
 test('最後の段階を通ると、その種目の全段階の完了を知らせる', () => {
-  assert.equal(advise([set('drop', 4, 2), set('drop', 5, 2)], 'forehand').move, 'finish');
+  assert.equal(advise([set('wall', 4, 2), set('wall', 5, 2)], 'forehand').move, 'finish');
 });
 
 test('別の日にもできて初めて定着と表示する', () => {
@@ -69,7 +69,7 @@ test('ゆっくりを選ぶと1セットの時間が延びる', () => {
 });
 
 test('球を打つ段階は残り時間を示して終わる', () => {
-  const stage = stageById('drop');
+  const stage = stageById('wall');
   assert.equal(positionAt(stage, 0).remaining, 90);
   assert.equal(positionAt(stage, 89.5).remaining, 1);
   assert.equal(positionAt(stage, 90).done, true);
@@ -103,7 +103,7 @@ test('種目ごとに最初の段階から始められる', () => {
 
 test('フォアハンドの合間にボレーを練習しても、それぞれの続きから進める', () => {
   const sets = [set('turn', 3, 2), set('volley-set', 3, 2), set('turn', 3, 2), set('volley-set', 9, 0)];
-  assert.deepEqual(advise(sets, 'forehand'), { move: 'next', stage: 'drop' });
+  assert.deepEqual(advise(sets, 'forehand'), { move: 'next', stage: 'wall' });
   assert.deepEqual(advise(sets, 'volley'), { move: 'stay', stage: 'volley-set' });
   assert.equal(progress(sets, 'turn'), 'passed');
   assert.equal(progress(sets, 'volley-set'), 'trying');
@@ -111,7 +111,7 @@ test('フォアハンドの合間にボレーを練習しても、それぞれ�
 
 test('ボレーの最初と最後の段階から、ほかの種目へ移ることはない', () => {
   assert.equal(advise([set('volley-set', 9, 0), set('volley-set', 9, 0)], 'volley').move, 'stay');
-  assert.equal(advise([set('volley-catch', 4, 2), set('volley-catch', 4, 2)], 'volley').move, 'finish');
+  assert.equal(advise([set('volley-wall', 4, 2), set('volley-wall', 4, 2)], 'volley').move, 'finish');
 });
 
 test('ボレーの素振りは、前半がフォア側、後半がバック側になる', () => {
