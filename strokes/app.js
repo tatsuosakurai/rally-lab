@@ -1,0 +1,585 @@
+(() => {
+  const { STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt } = Core;
+  // 前身の「ゆるフォア」で付けた記録を引き継ぐため、保存名は変えない。
+  const KEY = 'loose-forehand';
+  const SLOW = 1.3;
+  const PREPARE_SECONDS = 8;
+  const SIDES = { fore: 'フォア側', back: 'バック側' };
+  const PROGRESS = { new: '', trying: '練習中', passed: 'できた', kept: '定着' };
+
+  const app = document.getElementById('app');
+  const state = { sets: [], stroke: 'forehand', hand: 'right', stance: 'square', slow: false, voice: true, ...load() };
+  let canSave = true;
+  // 埋め込み表示や閲覧設定によっては保存が拒まれる。その場合も練習は続けられるようにする。
+  function load() {
+    try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; }
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { canSave = false; }
+  }
+  const $ = (selector) => app.querySelector(selector);
+  const numberOf = (stage) => stagesOf(stage.stroke).indexOf(stage) + 1;
+  const strokeName = (id) => STROKES.find((stroke) => stroke.id === id).name;
+  const slowness = () => (state.slow ? SLOW : 1);
+
+  let audio;
+  let stopScreen = () => {};
+
+  // ---- 音 ----
+  function tone(frequency, seconds = 0.12, volume = 0.25) {
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(volume, audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + seconds);
+    oscillator.connect(gain).connect(audio.destination);
+    oscillator.start();
+    oscillator.stop(audio.currentTime + seconds);
+  }
+  function swish(seconds) {
+    const buffer = audio.createBuffer(1, audio.sampleRate * seconds, audio.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
+    const source = audio.createBufferSource();
+    const filter = audio.createBiquadFilter();
+    const gain = audio.createGain();
+    const now = audio.currentTime;
+    source.buffer = buffer;
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(500, now);
+    filter.frequency.exponentialRampToValueAtTime(2600, now + seconds);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(0.7, now + seconds * 0.9);
+    gain.gain.linearRampToValueAtTime(0, now + seconds);
+    source.connect(filter).connect(gain).connect(audio.destination);
+    source.start();
+  }
+  function say(text) {
+    if (!state.voice || !window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    const speech = new SpeechSynthesisUtterance(text);
+    speech.lang = 'ja-JP';
+    speech.rate = 1.2;
+    speechSynthesis.speak(speech);
+  }
+  function announce(phase) {
+    if (phase.swish) swish(phase.seconds * slowness());
+    else tone(phase.level >= 5 ? 660 : 440);
+    if (phase.say) say(phase.say);
+  }
+
+  // ---- 図 ----
+  const polar = ([x, y], degrees, length) => {
+    const radians = (degrees * Math.PI) / 180;
+    return [x + Math.sin(radians) * length, y - Math.cos(radians) * length];
+  };
+  const BODY = [150, 185];
+  function joints(pose) {
+    const shoulder = polar(BODY, 90 + pose.trunk, 34);
+    const other = polar(BODY, 270 + pose.trunk, 34);
+    const hand = polar(shoulder, pose.arm, 52);
+    return { shoulder, other, hand, throat: polar(hand, pose.racket, 30), head: polar(hand, pose.racket, 52), tip: polar(hand, pose.racket, 74) };
+  }
+  const at = (point) => point.map((n) => n.toFixed(1)).join(' ');
+  function trail(poseOf, from, u) {
+    const points = [];
+    for (let v = from; v <= u; v += 0.01) points.push(at(joints(poseOf(v)).tip));
+    return `<polyline class="trail" points="${points.join(' ')}"/>`;
+  }
+  const swingFigure = (u, style = 'loose') => figure(poseAt(u, style), forehandFeet(u, state.stance), u > 1 ? '' : trail((v) => poseAt(v, style), 0.4, u), 'フォアハンド');
+  const volleyFigure = (u, style) => figure(volleyDemoPose(u, style), volleyDemoFeet(u, style), trail((v) => volleyDemoPose(v, style), 0, u), 'ボレー');
+  function volleyPlayFigure(stage, { phase, ratio, rep }) {
+    const hop = phase.hop ? Math.sin(Math.PI * ratio) : 0;
+    const shadow = `<circle class="court-line" cx="${BODY[0]}" cy="${BODY[1]}" r="${(52 + hop * 22).toFixed(1)}" opacity="${phase.hop ? 1 : 0}"/>`;
+    const side = sideAt(stage, rep);
+    return figure(volleyPose(phase.from, phase.to, ratio, side), volleyFeet(phase.from, phase.to, ratio, side), shadow, 'ボレー');
+  }
+  const mirror = () => (state.hand === 'left' ? 'transform="translate(320 0) scale(-1 1)"' : '');
+  function footprints(feet, scale = 1) {
+    const lefty = state.hand === 'left';
+    return ['left', 'right'].map((key) => {
+      const [x, y, angle] = feet[key];
+      const loaded = feet.weight === key || feet.weight === 'both';
+      const name = (key === 'left') !== lefty ? '左' : '右';
+      return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${scale})">
+        <path d="M0 -21C9 -21 12 -13 11 -5C10 2 8 5 8 12C8 18 4 21 0 21S-8 18 -8 12C-8 5 -10 2 -11 -5C-12 -13 -9 -21 0 -21Z" transform="rotate(${angle.toFixed(1)})" fill="${loaded ? '#fff' : '#174a86'}" stroke="#fff" stroke-width="2"/>
+        <text y="5" text-anchor="middle" font-size="14" font-weight="700" fill="${loaded ? '#11233a' : '#fff'}" ${lefty ? 'transform="scale(-1 1)"' : ''}>${name}</text></g>`;
+    }).join('');
+  }
+  function footFigure(caption, feet, trunk, step = 0) {
+    const [a, b] = [polar(BODY, 90 + trunk, 34), polar(BODY, 270 + trunk, 34)];
+    return `<figure><svg viewBox="48 84 224 172" role="img" aria-label="${caption}ときの足の位置。上がネット側">
+      <g ${mirror()}><path transform="translate(0 ${-step})" d="M${at(a)}L${at(b)}" stroke="#9fc4ec" stroke-opacity=".45" stroke-width="14" stroke-linecap="round"/>${footprints(feet, 1.6)}</g></svg>
+      <figcaption>${caption}</figcaption></figure>`;
+  }
+  function feetGuide(stage) {
+    if (stage.view === 'grip' || stage.view === 'pendulum') return '<p>両足を肩幅くらいに開き、楽に立ちます。</p>';
+    if (stage.stroke === 'volley') {
+      const row = (side) => [['構える', 'ready', 'ready'], ['面を作る', 'ready', 'set'], ['前で受ける', 'set', 'hit']].map(([caption, from, to]) => {
+        const pose = volleyPose(from, to, 1, side);
+        return footFigure(caption, volleyFeet(from, to, 1, side), pose.trunk, pose.step);
+      }).join('');
+      return `<p>球の来る側の足で向きを変え、反対の足を踏み出します。</p><h3>フォア側</h3><div class="feet">${row('fore')}</div><h3>バック側</h3><div class="feet">${row('back')}</div>`;
+    }
+    return `<p>${STANCES[state.stance].text}</p><div class="feet">${[['構える', 0], ['引く', 0.4], ['打つ', 0.6]].map(([caption, u]) => footFigure(caption, forehandFeet(u, state.stance), poseAt(u).trunk)).join('')}</div>`;
+  }
+  const stancePicker = () => `<fieldset><legend>足の置き方</legend>${radios('stance', Object.entries(STANCES).map(([key, { name }]) => [key, name]), state.stance)}</fieldset>`;
+
+  function figure(pose, feet, extra, name) {
+    const j = joints(pose);
+    const flip = mirror();
+    return `<svg viewBox="-15 0 350 350" role="img" aria-label="真上から見た${name}の動き。上がネット側">
+      <g ${flip}>
+        <path class="court-line" d="M-15 20H335M160 20V50"/>
+        ${extra}
+        ${footprints(feet)}
+        <g transform="translate(0 ${-(pose.step || 0)})">
+        <line x1="${j.other[0]}" y1="${j.other[1]}" x2="${j.shoulder[0]}" y2="${j.shoulder[1]}" stroke="#6f9fd3" stroke-width="22" stroke-linecap="round"/>
+        <circle cx="${BODY[0]}" cy="${BODY[1]}" r="15" fill="#0f3566"/>
+        <path d="M${at(j.shoulder)}L${at(j.hand)}" stroke="#9fc4ec" stroke-width="13" stroke-linecap="round"/>
+        <path d="M${at(j.hand)}L${at(j.throat)}" stroke="#d8f036" stroke-width="6" stroke-linecap="round"/>
+        <ellipse cx="${j.head[0]}" cy="${j.head[1]}" rx="6" ry="22" transform="rotate(${pose.racket} ${j.head[0]} ${j.head[1]})" fill="#d8f036"/>
+      </g></g></svg>`;
+  }
+  function pendulumFigure(position) {
+    const from = position.index === 0 ? 38 : -38;
+    const angle = from * Math.cos(Math.PI * position.ratio);
+    return `<svg viewBox="0 0 320 300" role="img" aria-label="振り子のように揺れるラケット">
+      <path class="court-line" d="M20 285H300"/>
+      <g transform="rotate(${angle.toFixed(2)} 160 30)">
+        <path d="M160 30V130" stroke="#9fc4ec" stroke-width="14" stroke-linecap="round"/>
+        <path d="M160 130V185" stroke="#d8f036" stroke-width="7" stroke-linecap="round"/>
+        <ellipse cx="160" cy="220" rx="26" ry="36" fill="none" stroke="#d8f036" stroke-width="7"/>
+      </g><circle cx="160" cy="30" r="13" fill="#fff"/></svg>`;
+  }
+  function gripFigure(position) {
+    const settle = Math.min(1, position.ratio * 3);
+    const eased = 1 - (1 - settle) ** 3;
+    const radius = position.index === 0 ? 120 - 65 * eased : 55 + 65 * eased;
+    return `<svg viewBox="0 0 320 300" role="img" aria-label="${position.phase.label}">
+      <circle class="court-line" cx="160" cy="150" r="120"/>
+      <circle cx="160" cy="150" r="${radius.toFixed(1)}" fill="#d8f036"/></svg>`;
+  }
+  function playFigure(stage, position) {
+    if (stage.view === 'grip') return gripFigure(position);
+    if (stage.view === 'pendulum') return pendulumFigure(position);
+    if (stage.view === 'volley') return volleyPlayFigure(stage, position);
+    const [from, to] = position.phase.u;
+    return swingFigure(from + (to - from) * position.ratio);
+  }
+
+  // ---- 画面 ----
+  function home() {
+    const advice = advise(state.sets, state.stroke);
+    const stage = stageById(advice.stage);
+    const stages = stagesOf(state.stroke);
+    const started = state.sets.some((set) => stageById(set.stage).stroke === state.stroke);
+    app.innerHTML = `
+      <section class="court"><div class="wrap stack">
+        ${strokePicker()}
+        <h1>${advice.move === 'finish' ? '全段階をやり切りました' : stage.title}</h1>
+        <p>${stage.goal}</p>
+        <a class="primary wide" href="#stage-${stage.id}">${started ? '今日の練習へ' : '最初の練習へ'}</a>
+      </div></section>
+      <div class="wrap stack">
+        <h2>${strokeName(state.stroke)}の${stages.length}段階</h2>
+        <ol class="stages">${stages.map((item) => {
+          const status = progress(state.sets, item.id);
+          return `<li data-progress="${status}"><a href="#stage-${item.id}">
+            <span class="num">${numberOf(item)}</span>
+            <span><strong>${item.title}</strong><br><span class="small muted">${item.place}</span></span>
+            <span class="small">${PROGRESS[status]}</span></a></li>`;
+        }).join('')}</ol>
+        <p class="small muted">2セット続けてできたら「できた」、別の日にもできたら「定着」です。どの段階からでも始められます。</p>
+      </div>`;
+    onStrokeChange(home);
+  }
+
+  const strokePicker = () => `<form id="stroke"><fieldset><legend>種目</legend>${radios('stroke', STROKES.map(({ id, name }) => [id, name]), state.stroke)}</fieldset></form>`;
+  function onStrokeChange(redraw) {
+    $('#stroke').addEventListener('change', (event) => {
+      state.stroke = event.target.value;
+      save();
+      stopScreen();
+      redraw();
+      $('#stroke :checked').focus();
+    });
+  }
+
+  function radios(name, options, checked) {
+    return `<div class="choices">${options.map(([value, label]) => `
+      <label><input type="radio" name="${name}" value="${value}" ${value === checked ? 'checked' : ''} required>${label}</label>`).join('')}</div>`;
+  }
+
+  const sourceList = (ids) => (ids.length ? `<ul>${ids.map((id) => `<li><a href="${SOURCES[id].url}" target="_blank" rel="noopener">${SOURCES[id].title}</a></li>`).join('')}</ul>` : '');
+
+  function stagePage(stage) {
+    state.stroke = stage.stroke;
+    save();
+    const seconds = Math.round(duration(stage, slowness()));
+    app.innerHTML = `
+      <section class="court"><div class="wrap stack">
+        <h1>${stage.title}</h1>
+        <p>${stage.goal}</p>
+        <button class="primary wide" id="start">1セット始める（約${seconds}秒）</button>
+      </div></section>
+      <div class="wrap">
+        <div class="stack">
+          <h2>やり方</h2>
+          <ol class="steps">${stage.steps.map((step) => `<li>${step}</li>`).join('')}</ol>
+          <p class="cue">${stage.cue}</p>
+          <p class="muted">場所：${stage.place}<br>用意する物：${stage.needs}</p>
+          <h2>足の位置</h2>
+          ${stage.view !== 'grip' && stage.view !== 'pendulum' && stage.stroke === 'forehand' ? `<form id="stance">${stancePicker()}</form>` : ''}
+          <div class="stack" id="feet">${feetGuide(stage)}</div>
+          <p class="small muted">上がネット側です。白い足に体重を乗せます。間隔と角度は、位置関係を伝えるためのおおよその図です。</p>
+          <details><summary>${BASIS[stage.basis.level]}</summary><p>${stage.basis.text}</p>${sourceList(stage.basis.sources)}</details>
+          <p class="notice">周りに人や物がないことを確かめてください。手首、ひじ、肩に痛みがあるときは始めないでください。</p>
+        </div>
+        <form class="settings section">
+          <h2>練習の設定</h2>
+          <fieldset><legend>利き手</legend>${radios('hand', [['right', '右'], ['left', '左']], state.hand)}</fieldset>
+          ${stage.phases ? `<fieldset><legend>速さ</legend>${radios('slow', [['yes', 'ゆっくり'], ['no', 'ふつう']], state.slow ? 'yes' : 'no')}</fieldset>` : ''}
+          <label class="toggle"><input type="checkbox" name="voice" ${state.voice ? 'checked' : ''}>声でも案内する</label>
+        </form>
+      </div>`;
+    $('#stance')?.addEventListener('change', (event) => {
+      state.stance = event.target.value;
+      save();
+      $('#feet').innerHTML = feetGuide(stage);
+    });
+    $('.settings').addEventListener('change', (event) => {
+      const { name, value, checked } = event.target;
+      if (name === 'hand') {
+        state.hand = value;
+        $('#feet').innerHTML = feetGuide(stage);
+      }
+      if (name === 'slow') state.slow = value === 'yes';
+      if (name === 'voice') state.voice = checked;
+      save();
+      $('#start').textContent = `1セット始める（約${Math.round(duration(stage, slowness()))}秒）`;
+    });
+    $('#start').addEventListener('click', () => {
+      audio ||= new AudioContext();
+      audio.resume();
+      say('準備してください');
+      location.hash = `#play-${stage.id}`;
+    });
+  }
+
+  function play(stage) {
+    // 音はボタン操作の後にしか鳴らせないため、再読み込みで直接開いたときは開始前へ戻す。
+    if (!audio) return location.replace(`#stage-${stage.id}`);
+    document.body.classList.add('playing');
+    app.innerHTML = `
+      <section class="court play">
+        <p class="count" id="count"></p>
+        <div class="center"><div class="word" id="word"></div><div id="figure" style="width:100%"></div><p id="cue"></p></div>
+        <div class="row">
+          <button class="plain" id="pause">一時停止</button>
+          <button class="plain" id="quit">やめる</button>
+          <button class="plain" id="pain">痛みが出た</button>
+        </div>
+      </section>`;
+    $('#cue').textContent = stage.cue;
+    let elapsed = -PREPARE_SECONDS;
+    let previous = performance.now();
+    let paused = false;
+    let mark = '';
+    let frame;
+    let wakeLock;
+    // 画面を消さない機能は https でしか使えない。使えなくても練習は進められる。
+    navigator.wakeLock?.request('screen').then((lock) => { wakeLock = lock; }, () => {});
+
+    const once = (key, action) => { if (mark !== key) { mark = key; action(); } };
+    function setPaused(value) {
+      paused = value;
+      $('#pause').textContent = paused ? '続ける' : '一時停止';
+      if (paused) window.speechSynthesis?.cancel();
+    }
+    function draw(now) {
+      if (!paused) elapsed += (now - previous) / 1000;
+      previous = now;
+      if (elapsed < 0) {
+        const left = Math.ceil(-elapsed);
+        $('#count').textContent = 'スマホを置いて、構えましょう';
+        $('#word').textContent = left;
+        once(`ready-${left}`, () => { if (left <= 3) tone(520); });
+      } else {
+        const position = positionAt(stage, elapsed, slowness());
+        if (position.done) {
+          tone(880, 0.6);
+          say('終わりです');
+          location.replace(`#check-${stage.id}`);
+          return;
+        }
+        if (stage.view === 'timer') {
+          $('#count').textContent = '残り時間（秒）';
+          $('#word').textContent = position.remaining;
+          once('begin', () => { tone(880, 0.4); say('始めましょう'); });
+        } else {
+          const side = stage.view === 'volley' ? sideAt(stage, position.rep) : null;
+          $('#count').textContent = `${position.rep} / ${stage.reps} 回${side ? `　${SIDES[side]}` : ''}`;
+          $('#word').textContent = position.phase.label;
+          $('#figure').innerHTML = playFigure(stage, position);
+          once(`${position.rep}-${position.index}`, () => {
+            announce(position.phase);
+            const switched = side === 'back' && sideAt(stage, position.rep - 1) === 'fore';
+            if (switched && position.index === 0) say('次は、バック側');
+          });
+        }
+      }
+      frame = requestAnimationFrame(draw);
+    }
+    const onHide = () => { if (document.hidden) setPaused(true); };
+    document.addEventListener('visibilitychange', onHide);
+    $('#pause').addEventListener('click', () => setPaused(!paused));
+    $('#quit').addEventListener('click', () => location.replace(`#stage-${stage.id}`));
+    $('#pain').addEventListener('click', () => location.replace('#pain'));
+    frame = requestAnimationFrame(draw);
+    stopScreen = () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener('visibilitychange', onHide);
+      document.body.classList.remove('playing');
+      wakeLock?.release();
+    };
+  }
+
+  function check(stage) {
+    app.innerHTML = `
+      <form class="wrap stack">
+        <h1>今のセットを振り返る</h1>
+        <fieldset><legend>${stage.when}の、握りの強さ</legend>
+          ${radios('tension', Array.from({ length: 10 }, (_, i) => [String(i + 1), i + 1]))}
+          <div class="scale small muted"><span>1 落としそう</span><span>2 支えられる</span><span>10 全力</span></div></fieldset>
+        <fieldset><legend>いちばん力が残っていた所</legend>${radios('spot', Object.entries(SPOTS).map(([key, spot]) => [key, spot.label]))}</fieldset>
+        <fieldset><legend>${stage.question}</legend>${radios('success', SUCCESS.map((label, i) => [String(i), label]))}</fieldset>
+        <button class="primary wide">記録する</button>
+        <a href="#pain">痛みが出た</a>
+      </form>`;
+    $('form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const form = new FormData(event.target);
+      state.sets.push({ at: Date.now(), stage: stage.id, tension: Number(form.get('tension')), spot: form.get('spot'), success: Number(form.get('success')) });
+      save();
+      location.replace('#result');
+    });
+  }
+
+  function result() {
+    const last = state.sets.at(-1);
+    if (!last) return location.replace('#home');
+    const advice = advise(state.sets, stageById(last.stage).stroke);
+    const target = stageById(advice.stage);
+    const heading = {
+      next: '次の段階へ進めます',
+      back: '一つ前で感覚を取り戻しましょう',
+      finish: '全段階をやり切りました',
+      stay: isGood(last) ? '力を抜いて動けました' : 'もう1セット試しましょう',
+    }[advice.move];
+    const detail = advice.move === 'finish'
+      ? 'ここからは、いくつかの段階を混ぜて練習しましょう。慣れた人には、同じ練習の繰り返しより混ぜた練習が役立つという報告があります。'
+      : advice.move === 'stay' && isGood(last)
+        ? 'もう1セット続けてできたら、次の段階へ進めます。'
+        : feedback(last);
+    app.innerHTML = `
+      <section class="court"><div class="wrap stack">
+        <h1>${heading}</h1>
+        <p>${detail}</p>
+        <a class="primary wide" href="#stage-${target.id}">「${target.title}」${advice.move === 'stay' || advice.move === 'finish' ? 'をもう1セット' : 'へ'}</a>
+      </div></section>
+      <div class="wrap stack">
+        <p>今の握りの強さは <strong>${last.tension}</strong>、この段階の目安は <strong>2〜${stageById(last.stage).limit}</strong> です。目安はこのアプリの仮の値なので、自分の変化を見るために使ってください。</p>
+        <p class="muted">疲れると力みやすくなります。続ける前に1分ほど休みましょう。</p>
+        <p><a href="#home">今日はここまでにする</a></p>
+      </div>`;
+  }
+
+  function pain() {
+    app.innerHTML = `
+      <div class="wrap stack">
+        <h1>今日の練習はここで止めましょう</h1>
+        <p>このセットは記録していません。痛みがある間は、軽い素振りも控えてください。</p>
+        <p>強い痛み、しびれ、腫れがあるとき、または休んでも痛みが続くときは、医療機関に相談してください。</p>
+        <a class="primary wide" href="#home">練習一覧へ戻る</a>
+      </div>`;
+  }
+
+  const LESSONS = {
+    forehand: {
+      title: '体が先、ラケットは後',
+      figure: swingFigure,
+      start: 0.55,
+      styles: [['loose', '脱力した振り'], ['tense', '力んだ振り']],
+      explain: {
+        loose: '体が先に回り、腕とラケットが順に追いかけます。ラケットの先は大きな弧を描きます。',
+        tense: '体があまり回らず、腕とラケットが一枚の板のように動きます。弧が小さくなり、腕の力に頼ります。',
+      },
+      points: [
+        ['脱力は、ずっと緩めることではありません', 'ラケットを支える力はいつも必要です。握る力は、打つ直前のごく短い間に強まることが測定されています。減らしたいのは、構えや引くときの余分な力です。'],
+        ['振っている間は、体の外に意識を向けます', '「腕の力を抜こう」と考えるより、ラケットの重み、音、球の軌道を思い浮かべます。力みを振り返るのは、セットが終わってからです。'],
+        ['足は、横向きで踏み出す形から覚えます', 'テニスオーストラリアの指針は、横を向いて前へ踏み出すスクエアから始め、慣れたらセミオープンとオープンも使います。どれがいちばん良いかは、研究でも決まっていません。'],
+        ['手首は、自分で作って遅らせません', '体から回り始めた結果として、ラケットが遅れて来ます。手首を無理に反らすと痛める原因になります。'],
+        ['緩く握るほど球が速くなる、とは言えません', '握りの強さと球の速さの関係は、研究の結果が分かれています。トップ選手1人の実験では、強く握ったほうがラケットは速く動きました。ここでは速さのためではなく、余分な力に気づくために握りを見ます。'],
+      ],
+      sources: ['reid', 'landlinger', 'chua', 'christensen', 'feel', 'ttt-loose', 'ttt-wrist', 'aylex'],
+    },
+    volley: {
+      title: '大きく振らずに、前で受ける',
+      figure: volleyFigure,
+      start: 0.9,
+      styles: [['loose', '前で受けるボレー'], ['tense', '振り回すボレー']],
+      explain: {
+        loose: '体の横より前に面を作り、足を踏み出しながら受けます。面を保ったまま、体と一緒に短く前へ動きます。',
+        tense: 'ラケットを後ろまで引いて振ります。面が球を向いている時間が短く、当てるのが難しくなります。',
+      },
+      points: [
+        ['フォア側とバック側で、握りを替えません', '包丁を持つように上から握るコンチネンタルグリップなら、両側を同じ握りで打てます。ネットの近くでは、握り替える時間がほとんどありません。'],
+        ['手を伸ばす前に、足で近づきます', '相手が打つ瞬間に小さく浮き、直後に着地します。球の来る側の足で向きを変え、反対の足を踏み出します。'],
+        ['当たる瞬間は、面がぶれない程度に支えます', '構えでは軽く持ちます。球が速いほど前腕の筋肉は強く働くので、速い球ではしっかり支えます。やわらかく落とすボレーでも、力を完全に抜いているわけではありません。'],
+        ['どれくらい強く握るかは、コーチでも意見が分かれます', '多くのボレーは緩い握りでよいとするコーチも、遅い球で3、とても速い球で7から8とするコーチもいます。ここでは、球を待つ間の力だけを採点します。'],
+      ],
+      sources: ['ta', 'furuya', 'feel', 'ttt-volley', 'ttt-split', 'essential', 'essential-grip'],
+    },
+  };
+
+  function learn() {
+    const lesson = LESSONS[state.stroke];
+    app.innerHTML = `
+      <div class="wrap">
+        <div class="stack">
+          ${strokePicker()}
+          <h1>${lesson.title}</h1>
+          <p>真上から見た動きです。上がネット側です。2つの打ち方で、ラケットの通り道を比べてください。白い足に体重が乗っています。</p>
+          <form id="style">${radios('style', lesson.styles, 'loose')}</form>
+          ${state.stroke === 'forehand' ? `<form id="stance">${stancePicker()}</form>` : ''}
+          <div class="figure" id="demo"></div>
+          <label for="scrub">指で動かして確かめる</label>
+          <input id="scrub" type="range" min="0" max="1" step="0.01" value="${lesson.start}">
+          <button class="primary wide" id="replay">見本を再生</button>
+          <p id="explain"></p>
+          <p class="small muted">動きの順番を伝えるための簡単な図です。実測した動きではありません。</p>
+        </div>
+        <div class="section stack">
+          ${lesson.points.map(([heading, text]) => `<h2>${heading}</h2><p>${text}</p>`).join('')}
+          <h2>参考にした資料</h2>
+          <p>論文と指針は本文の該当箇所、動画は字幕で確かめました。動画の映像の動きは分析していません。各練習の根拠の強さは、練習のページに書いています。</p>
+          ${sourceList(lesson.sources)}
+        </div>
+      </div>`;
+    const style = () => $('#style :checked').value;
+    const scrub = $('#scrub');
+    let frame;
+    const draw = () => {
+      $('#demo').innerHTML = lesson.figure(Number(scrub.value), style());
+      $('#explain').textContent = lesson.explain[style()];
+    };
+    function replay() {
+      cancelAnimationFrame(frame);
+      const start = performance.now();
+      const step = (now) => {
+        const u = Math.min(1, Math.max(0, (now - start) / 2600));
+        scrub.value = u;
+        draw();
+        if (u < 1) frame = requestAnimationFrame(step);
+      };
+      frame = requestAnimationFrame(step);
+    }
+    scrub.addEventListener('input', () => { cancelAnimationFrame(frame); draw(); });
+    $('#style').addEventListener('change', replay);
+    $('#replay').addEventListener('click', replay);
+    $('#stance')?.addEventListener('change', (event) => {
+      state.stance = event.target.value;
+      save();
+      replay();
+    });
+    draw();
+    stopScreen = () => cancelAnimationFrame(frame);
+    onStrokeChange(learn);
+  }
+
+  const dateText = (time) => new Date(time).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+  function chart(sets, stage) {
+    const [left, right, top, bottom] = [30, 330, 14, 170];
+    const x = (i) => (sets.length === 1 ? (left + right) / 2 : left + 10 + (i * (right - left - 20)) / (sets.length - 1));
+    const y = (value) => bottom - ((value - 1) * (bottom - top)) / 9;
+    const slot = (right - left) / sets.length;
+    const last = sets.at(-1);
+    return `<svg viewBox="0 0 360 196" role="img" aria-label="「${stage.title}」の握りの強さ。最新は${last.tension}">
+      ${[1, 4, 7, 10].map((n) => `<line class="grid" x1="${left}" x2="${right}" y1="${y(n)}" y2="${y(n)}"/><text x="${left - 8}" y="${y(n) + 4}" text-anchor="end">${n}</text>`).join('')}
+      <line class="limit" x1="${left}" x2="${right}" y1="${y(stage.limit)}" y2="${y(stage.limit)}"/>
+      <polyline fill="none" stroke="var(--series)" stroke-width="2" stroke-linejoin="round" points="${sets.map((set, i) => `${x(i)},${y(set.tension)}`).join(' ')}"/>
+      ${sets.map((set, i) => `<circle cx="${x(i)}" cy="${y(set.tension)}" r="4.5" fill="var(--series)" stroke="#fff" stroke-width="2"/>`).join('')}
+      <text x="${x(sets.length - 1) + 10}" y="${y(last.tension) + 4}">${last.tension}</text>
+      <text x="${left}" y="192">古い</text><text x="${right}" y="192" text-anchor="end">新しい</text>
+      ${sets.map((set, i) => `<rect class="hit" data-index="${i}" x="${x(i) - slot / 2}" y="0" width="${slot}" height="${bottom}"/>`).join('')}
+    </svg>`;
+  }
+
+  function log() {
+    if (state.sets.length === 0) {
+      app.innerHTML = `<div class="wrap stack"><h1>記録はまだありません</h1><p>1セット練習すると、握りの強さの変化をここで見られます。</p><a class="primary wide" href="#home">練習を選ぶ</a></div>`;
+      return;
+    }
+    const used = STAGES.filter((stage) => state.sets.some((set) => set.stage === stage.id));
+    app.innerHTML = `
+      <div class="wrap stack">
+        <h1>握りの強さの変化</h1>
+        <label for="pick">段階</label>
+        <select id="pick">${used.map((stage) => `<option value="${stage.id}" ${stage.id === state.sets.at(-1).stage ? 'selected' : ''}>${strokeName(stage.stroke)} ${numberOf(stage)}. ${stage.title}</option>`).join('')}</select>
+        <div class="chart"><div id="plot"></div><output id="detail"></output></div>
+        <h2>これまでのセット</h2>
+        <div class="table"><table><thead><tr><th>日時</th><th>握り</th><th>力が残った所</th><th>できた割合</th></tr></thead><tbody id="rows"></tbody></table></div>
+        <p class="small muted">${canSave ? '記録はこのブラウザの中だけに保存されます。閲覧データを消すと記録も消えます。' : 'この画面では記録を保存できません。閉じると消えます。'}</p>
+        <button class="plain wide" id="open-erase">記録をすべて消す</button>
+      </div>`;
+    const draw = () => {
+      const stage = stageById($('#pick').value);
+      const own = state.sets.filter((set) => set.stage === stage.id);
+      const recent = own.slice(-20);
+      const hint = `点線は目安の上限 ${stage.limit}。直近${recent.length}セットの自己採点です。`;
+      $('#plot').innerHTML = chart(recent, stage);
+      $('#detail').textContent = hint;
+      $('#rows').innerHTML = own.toReversed().map((set) => `<tr><td>${dateText(set.at)}</td><td>${set.tension}</td><td>${SPOTS[set.spot].label}</td><td>${SUCCESS[set.success]}</td></tr>`).join('');
+      const show = (event) => {
+        const set = recent[event.target.dataset.index];
+        if (set) $('#detail').textContent = `${dateText(set.at)}　握り ${set.tension}（目安の上限 ${stage.limit}）`;
+      };
+      $('#plot').onpointerover = show;
+      $('#plot').onclick = show;
+      $('#plot').onpointerleave = (event) => { if (event.pointerType === 'mouse') $('#detail').textContent = hint; };
+    };
+    $('#pick').addEventListener('change', draw);
+    $('#open-erase').addEventListener('click', () => document.getElementById('erase').showModal());
+    draw();
+  }
+
+  document.getElementById('erase').addEventListener('close', (event) => {
+    if (event.target.returnValue !== 'erase') return;
+    event.target.returnValue = '';
+    state.sets = [];
+    save();
+    route();
+  });
+
+  function route() {
+    stopScreen();
+    stopScreen = () => {};
+    const [, name, id] = location.hash.match(/^#([a-z]+)-?(.*)$/) || ['', ''];
+    const stage = stageById(id);
+    const screens = { learn, log, result, pain };
+    const stageScreens = { stage: stagePage, play, check };
+    document.querySelectorAll('[data-nav]').forEach((link) => {
+      const current = link.dataset.nav === (name === 'learn' || name === 'log' ? name : 'home');
+      if (current) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+    if (stageScreens[name] && stage) stageScreens[name](stage);
+    else (screens[name] || home)();
+    scrollTo(0, 0);
+    app.focus({ preventScroll: true });
+  }
+  addEventListener('hashchange', route);
+  route();
+})();

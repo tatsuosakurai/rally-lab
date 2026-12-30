@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#174a86">
+<title>Rally Lab | 技術練習</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23d8f036'/%3E%3Cpath d='M5 6q9 10 0 20M27 6q-9 10 0 20' fill='none' stroke='%23fff' stroke-width='2.5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="#home">技術練習</a>
+  <nav aria-label="メイン">
+    <a href="#home" data-nav="home">練習</a>
+    <a href="#learn" data-nav="learn">見本</a>
+    <a href="#log" data-nav="log">記録</a>
+    <a href="../index.html">陣形練習</a>
+  </nav>
+</header>
+<main id="app" tabindex="-1"></main>
+<dialog id="erase">
+  <form method="dialog">
+    <h2>記録をすべて消しますか</h2>
+    <p>消した記録は元に戻せません。</p>
+    <div class="row">
+      <button class="plain" value="cancel">残す</button>
+      <button class="danger" value="erase">すべて消す</button>
+    </div>
+  </form>
+</dialog>
+<noscript>このアプリを使うには JavaScript を有効にしてください。</noscript>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
