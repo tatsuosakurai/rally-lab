@@ -8,7 +8,7 @@
 
 ## 技術練習
 
-[strokes/](https://tatsuosakurai.github.io/rally-lab/strokes/) では、フォアハンドとボレーを段階に分けて練習できます。
+[strokes/](https://tatsuosakurai.github.io/rally-lab/strokes/) では、フォアハンド、ボレー、サーブを段階に分けて練習できます。
 スマホをベンチなどに置き、音と声の案内に合わせて動きます。1セットごとに握りの強さを自己採点すると、次に練習する段階を勧めます。
 
 記録は使っているブラウザの中だけに保存します。オフラインで使うときは、`strokes` フォルダごとダウンロードして `strokes/index.html` を開きます。

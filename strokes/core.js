@@ -17,9 +17,21 @@
   };
   const volley = (key, seconds) => ({ ...VOLLEY[key], seconds });
 
+  const SERVE = {
+    ready: { label: '構える', say: '構えて', level: 2, u: [0, 0] },
+    lift: { label: '上げる', say: '上げて', level: 2, u: [0, 0.5] },
+    catch: { label: '捕る', say: null, level: 2, u: [0.5, 1] },
+    lower: { label: '下ろす', say: '下ろして', level: 2, u: [1, 2] },
+    hit: { label: '上で鳴らす', say: null, level: 5, u: [0.5, 0.76], swish: true },
+    through: { label: '振り切る', say: null, level: 3, u: [0.76, 1] },
+    release: { label: '抜く', say: '抜いて', level: 2, u: [1, 2] },
+  };
+  const serve = (key, seconds) => ({ ...SERVE[key], seconds });
+
   const STROKES = [
     { id: 'forehand', name: 'フォアハンド' },
     { id: 'volley', name: 'ボレー' },
+    { id: 'serve', name: 'サーブ' },
   ];
 
   const STAGES = [
@@ -154,6 +166,74 @@
       view: 'timer',
       seconds: 90,
     },
+    {
+      id: 'serve-toss',
+      stroke: 'serve',
+      title: '球をそろえて上げる',
+      place: '家（球が天井に当たらない所）',
+      small: '天井が低いときは、球を放さず、腕をまっすぐ上げて止めるところまでにします。',
+      needs: 'ラケットと球1つ',
+      goal: '利き手の力を抜いたまま、同じ所へ球を上げる',
+      steps: [
+        '横を向いて立ち、利き手のラケットはだらりと下げる。反対の手に球を持つ。',
+        '「上げて」の声で、ひじを曲げずに腕を上げ、目の高さで球を放す。',
+        '頭の真上ではなく、少し前の利き手寄りへ上げる。腕は上げたまま、同じ手で捕る。',
+      ],
+      cue: '高い棚の上に、球をそっと置く',
+      question: '腕を伸ばした所へ、球が戻ってきましたか',
+      when: '球を上げている間',
+      basis: { level: 'coach', text: '目の高さで放すことは豪州の指針、腕を曲げずに肩から上げることはコーチの解説にあります。総説では、球が頭に近すぎると腕が上がりすぎ、肩を痛めやすくなると説明しています。同じ手で捕る部分は、このアプリで加えたものです。', sources: ['ta', 'pyc', 'kovacs'] },
+      limit: 3,
+      view: 'serve',
+      motion: 'toss',
+      reps: 10,
+      phases: [serve('ready', 1.6), serve('lift', 1), serve('catch', 1), serve('lower', 2.4)],
+    },
+    {
+      id: 'serve-throw',
+      stroke: 'serve',
+      title: '投げるように振る',
+      place: '家（腕を上げて振れる広さ）',
+      small: 'タオルが天井や照明に当たるときは、クッションにひざをついて振ります。ラケットは室内では使いません。',
+      needs: 'タオル',
+      goal: '腕で押さずに、球を投げる動きで上へ振る',
+      steps: [
+        '半分に折ったタオルの端を利き手で持ち、横を向く。',
+        '「上げて」の声で両腕を上げ、後ろの足に乗る。ひじを曲げ、タオルを背中側へ垂らす。',
+        '前の足へ乗りながら、頭より少し前の高い所へ投げるように振る。',
+        '腕を途中で止めず、反対側の腰まで振り切る。',
+      ],
+      cue: '「ビュッ」という音を、頭の少し前の高い所で鳴らす',
+      question: '風を切る音が、高い所で鳴りましたか',
+      when: '構えてから振り始めるまで',
+      basis: { level: 'coach', text: '英国の協会は、サーブは球を投げる動きと同じだと説明し、上から投げる練習から始めるよう勧めています。豪州の指針も、投げる動きを基本にしています。タオルと音を使う部分は、このアプリで加えたものです。', sources: ['lta-serve', 'ta'] },
+      limit: 4,
+      view: 'serve',
+      motion: 'loose',
+      reps: 10,
+      phases: [serve('ready', 1.2), serve('lift', 1.6), serve('hit', 0.5), serve('through', 0.7), serve('release', 2.2)],
+    },
+    {
+      id: 'serve-wall',
+      stroke: 'serve',
+      title: '壁に投げるように打つ',
+      place: '壁打ちができる場所',
+      needs: 'ラケットと球',
+      goal: '球があっても、投げる動きのまま打つ',
+      steps: [
+        '壁から6メートルほど離れて横を向き、目の高さあたりに的を決める。',
+        '半分の速さで打ち、返ってきた球は打たずに止める。上げた球がずれたら、打たずに捕る。',
+        '1球ごとにラケットをだらりと下げ、息を吐く。1セットは10球までにする。',
+        '続けて的に届いたら、12メートルまで少しずつ下がり、的をネットの高さ（約1メートル）のすぐ上へ下げる。',
+      ],
+      cue: '的の向こうへ、ラケットの先を投げるように振る',
+      question: '投げる動きのまま、的の近くへ打てましたか',
+      when: '構えてから振り始めるまで',
+      basis: { level: 'coach', text: '壁にネットの線と的を描き、約12メートル離れて打つ方法を、テニスの専門サイトが紹介しています。6メートルから始めることと10球までという区切りは、このアプリの仮の目安です。', sources: ['tcom', 'lta-serve', 'kovacs'] },
+      limit: 5,
+      view: 'timer',
+      seconds: 90,
+    },
   ];
 
   const BASIS = {
@@ -162,6 +242,10 @@
     trial: 'このアプリ独自の試み',
   };
   const SOURCES = {
+    kovacs: { title: 'サーブの動きと肩の負担の総説（Kovacs・Ellenbecker 2011）', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3445225' },
+    'lta-serve': { title: '英国テニス協会：1人でできるサーブ練習', url: 'https://www.lta.org.uk/advantage-home/content/how-to-practice-your-serve-without-a-partner/' },
+    tcom: { title: 'Tennis.com：壁に向かって打つサーブ練習', url: 'https://tennis.com/news/articles/tip-quick-service' },
+    pyc: { title: 'PlayYourCourt：初心者のサーブの手順', url: 'https://www.playyourcourt.com/news/how-to-hit-a-beginner-serve/' },
     chua: { title: '外へ意識を向ける効果のメタ分析（Chua ほか 2021）', url: 'https://digitalscholarship.unlv.edu/kns_fac_articles/428' },
     reid: { title: 'フォアハンドの動きと練習法の総説（Reid ほか 2013）', url: 'https://jssm.org/jssm-12-225.xml-Fulltext' },
     landlinger: { title: 'プロと上級ジュニアのフォアハンド比較（Landlinger ほか 2010）', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3761808' },
@@ -286,6 +370,64 @@
     return { trunk: angle(joints.trunk), arm: angle(joints.arm), racket: angle(joints.racket) };
   }
 
+  // サーブは縦の動きが要点なので、横から見た図にする。右がネット側。角度は0度が真上、時計回りが正。
+  // u は 0=構え、0.5=球を上げ終わり、0.76=打点、1=振り終わり、2=構えに戻る。ball は手の中、ラケットの面、または図の上の位置。
+  const SERVE_KEYS = {
+    loose: [
+      { u: 0, lean: 0, toss: 130, upper: 140, fore: 110, racket: 80, ball: 'hand', weight: 'both' },
+      { u: 0.2, lean: 0, toss: 160, upper: 185, fore: 185, racket: 185, ball: 'hand', weight: 'both' },
+      { u: 0.36, lean: -8, toss: 65, upper: 230, fore: 250, racket: 270, ball: 'hand', weight: 'back' },
+      { u: 0.5, lean: -8, toss: 10, upper: 270, fore: 350, racket: 375, ball: [190, 28], weight: 'back' },
+      { u: 0.64, lean: 6, toss: 60, upper: 305, fore: 255, racket: 190, ball: [189, 36], weight: 'front' },
+      { u: 0.76, lean: 16, toss: 125, upper: 372, fore: 372, racket: 374, ball: 'racket', weight: 'front' },
+      { u: 1, lean: 22, toss: 160, upper: 490, fore: 530, racket: 560, ball: [370, 110], weight: 'front' },
+      { u: 2, lean: 0, toss: 130, upper: 500, fore: 470, racket: 440, ball: null, weight: 'both' },
+    ],
+    tense: [
+      { u: 0, lean: 0, toss: 130, upper: 140, fore: 110, racket: 80, ball: 'hand', weight: 'both' },
+      { u: 0.2, lean: 0, toss: 110, upper: 140, fore: 60, racket: 40, ball: 'hand', weight: 'both' },
+      { u: 0.36, lean: 0, toss: 65, upper: 120, fore: 0, racket: -10, ball: 'hand', weight: 'both' },
+      { u: 0.5, lean: 0, toss: 20, upper: 60, fore: -30, racket: -40, ball: [172, 28], weight: 'both' },
+      { u: 0.64, lean: 0, toss: 70, upper: 45, fore: -25, racket: -40, ball: [172, 38], weight: 'both' },
+      { u: 0.76, lean: 0, toss: 120, upper: 25, fore: 8, racket: 10, ball: 'racket', weight: 'both' },
+      { u: 1, lean: 0, toss: 140, upper: 70, fore: 75, racket: 80, ball: [370, 150], weight: 'both' },
+      { u: 2, lean: 0, toss: 130, upper: 140, fore: 110, racket: 80, ball: null, weight: 'both' },
+    ],
+    toss: [
+      { u: 0, lean: 0, toss: 160, upper: 185, fore: 182, racket: 185, ball: 'hand', weight: 'both' },
+      { u: 0.3, lean: 0, toss: 65, upper: 185, fore: 182, racket: 185, ball: 'hand', weight: 'both' },
+      { u: 0.5, lean: 0, toss: 18, upper: 185, fore: 182, racket: 185, ball: [176, 42], weight: 'both' },
+      { u: 1, lean: 0, toss: 18, upper: 185, fore: 182, racket: 185, ball: 'hand', weight: 'both' },
+      { u: 2, lean: 0, toss: 160, upper: 185, fore: 182, racket: 185, ball: 'hand', weight: 'both' },
+    ],
+  };
+  const polar = ([x, y], degrees, length) => {
+    const radians = (degrees * Math.PI) / 180;
+    return [x + Math.sin(radians) * length, y - Math.cos(radians) * length];
+  };
+  function serveJoints(key) {
+    const hip = [147 + key.lean * 0.6, 238];
+    const shoulder = [147 + key.lean, 165];
+    const elbow = polar(shoulder, key.upper, 34);
+    const hand = polar(elbow, key.fore, 34);
+    return { hip, shoulder, elbow, hand, tossHand: polar(shoulder, key.toss, 68), throat: polar(hand, key.racket, 27), head: polar(hand, key.racket, 46), tip: polar(hand, key.racket, 66) };
+  }
+  function serveBall(key, joints = serveJoints(key)) {
+    if (key.ball === 'hand') return joints.tossHand;
+    return key.ball === 'racket' ? joints.head : key.ball;
+  }
+  function servePose(u, style = 'loose') {
+    const keys = SERVE_KEYS[style];
+    const next = Math.max(1, keys.findIndex((key) => key.u >= u));
+    const [a, b] = [keys[next - 1], keys[next]];
+    const t = (u - a.u) / (b.u - a.u);
+    const joints = serveJoints(Object.fromEntries(['lean', 'toss', 'upper', 'fore', 'racket'].map((name) => [name, mix(a[name], b[name], t)])));
+    const held = a.ball === 'hand' && b.ball === 'hand';
+    const [from, to] = [serveBall(a), serveBall(b)];
+    const ball = held ? joints.tossHand : to && from.map((value, i) => mix(value, to[i], t));
+    return { ...joints, racket: mix(a.racket, b.racket, t), ball, weight: t < 0.5 ? a.weight : b.weight };
+  }
+
   // ボレーの見本。バック側は、同じ手のまま体の反対側に面を作る。
   const VOLLEY_POSES = {
     fore: {
@@ -328,6 +470,11 @@
       hit: { left: [92, 188, 5], right: [214, 190, 25], weight: 'right' },
       end: { left: [92, 188, -5], right: [208, 186, -5], weight: 'left' },
     },
+    serve: {
+      ready: { left: [150, 146, 45], right: [150, 216, 90], weight: 'both' },
+      lift: { left: [150, 146, 45], right: [150, 216, 90], weight: 'right' },
+      hit: { left: [150, 146, 45], right: [150, 216, 70], weight: 'left' },
+    },
     fore: {
       set: { left: [92, 188, 15], right: [214, 216, 45], weight: 'right' },
       hit: { left: [158, 126, 20], right: [214, 216, 45], weight: 'left' },
@@ -365,7 +512,7 @@
   }
   const sideAt = (stage, rep) => (rep <= stage.reps / 2 ? 'fore' : 'back');
 
-  const core = { STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt };
+  const core = { polar, servePose, serveFeet: FEET.serve, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt };
   if (typeof module !== 'undefined') module.exports = core;
   else root.Core = core;
 })(globalThis);

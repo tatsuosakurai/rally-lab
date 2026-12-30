@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { RETIRED_STAGES, STANCES, forehandFeet, volleyFeet, BASIS, SOURCES, STROKES, STAGES, stagesOf, volleyPose, volleyDemoPose, sideAt, advise, feedback, progress, duration, positionAt, poseAt, stageById } = require('../core.js');
+const { servePose, RETIRED_STAGES, STANCES, forehandFeet, volleyFeet, BASIS, SOURCES, STROKES, STAGES, stagesOf, volleyPose, volleyDemoPose, sideAt, advise, feedback, progress, duration, positionAt, poseAt, stageById } = require('../core.js');
 
 const set = (stage, tension, success, day = 1, spot = 'none') => ({
   stage, tension, success, spot, at: new Date(2026, 0, day, 10).getTime(),
@@ -98,7 +98,7 @@ test('見本は振り終わりから構えまで飛ばずにつながる', () =>
 });
 
 test('種目ごとに最初の段階から始められる', () => {
-  assert.deepEqual(STROKES.map(({ id }) => advise([], id).stage), ['notice', 'volley-set']);
+  assert.deepEqual(STROKES.map(({ id }) => advise([], id).stage), ['notice', 'volley-set', 'serve-toss']);
 });
 
 test('フォアハンドの合間にボレーを練習しても、それぞれの続きから進める', () => {
@@ -193,4 +193,43 @@ test('やめた練習の記録が残っていても、今ある練習の続き�
     assert.deepEqual(advise([set(second.id, 3, 2), set(id, 9, 0)], stroke), { move: 'stay', stage: second.id });
     assert.equal(progress([set(id, 3, 2)], second.id), 'new');
   }
+});
+
+const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+test('サーブの見本では、頭より前の高い所で球とラケットの面が出会う', () => {
+  for (const style of ['loose', 'tense']) {
+    const { ball, head, shoulder } = servePose(0.76, style);
+    assert.ok(distance(ball, head) < 0.01, style);
+    assert.ok(ball[0] > shoulder[0] + 10 && ball[1] < shoulder[1] - 80, style);
+  }
+});
+
+test('投げるように振る見本だけ、打つ前にラケットの先が手より下へ落ちる', () => {
+  const drops = (style) => { const { tip, hand } = servePose(0.64, style); return tip[1] > hand[1]; };
+  assert.equal(drops('loose'), true);
+  assert.equal(drops('tense'), false);
+});
+
+test('球を上げる練習では、球が手を離れて上がり、伸ばした手へ戻る', () => {
+  const top = servePose(0.5, 'toss');
+  assert.ok(top.ball[1] < top.tossHand[1] - 40);
+  const caught = servePose(1, 'toss');
+  assert.ok(distance(caught.ball, caught.tossHand) < 0.01);
+  assert.ok(caught.tossHand[1] < caught.shoulder[1] - 50);
+});
+
+test('サーブの見本は、どの動きも飛ばずにつながって構えへ戻る', () => {
+  for (const style of ['loose', 'tense', 'toss']) {
+    for (let u = 0.005; u <= 2; u += 0.005) {
+      const [a, b] = [servePose(u - 0.005, style), servePose(u, style)];
+      for (const part of ['hand', 'tip', 'tossHand']) assert.ok(distance(a[part], b[part]) < 16, `${style} ${part} ${u}`);
+    }
+    for (const part of ['hand', 'tip', 'tossHand']) assert.ok(distance(servePose(2, style)[part], servePose(0, style)[part]) < 0.1, `${style} ${part}`);
+  }
+});
+
+test('サーブでは球を上げるとき後ろの足に、打つとき前の足に乗る', () => {
+  assert.equal(servePose(0.45).weight, 'back');
+  assert.equal(servePose(0.76).weight, 'front');
 });

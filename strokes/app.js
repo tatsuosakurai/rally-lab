@@ -1,5 +1,5 @@
 (() => {
-  const { STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt } = Core;
+  const { polar, servePose, serveFeet, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt } = Core;
   // 前身の「ゆるフォア」で付けた記録を引き継ぐため、保存名は変えない。
   const KEY = 'loose-forehand';
   const SLOW = 1.3;
@@ -69,10 +69,6 @@
   }
 
   // ---- 図 ----
-  const polar = ([x, y], degrees, length) => {
-    const radians = (degrees * Math.PI) / 180;
-    return [x + Math.sin(radians) * length, y - Math.cos(radians) * length];
-  };
   const BODY = [150, 185];
   function joints(pose) {
     const shoulder = polar(BODY, 90 + pose.trunk, 34);
@@ -95,6 +91,29 @@
     return figure(volleyPose(phase.from, phase.to, ratio, side), volleyFeet(phase.from, phase.to, ratio, side), shadow, 'ボレー');
   }
   const mirror = () => (state.hand === 'left' ? 'transform="translate(320 0) scale(-1 1)"' : '');
+  // 横から見た図は、左利きなら反対側から見た姿になるので反転しない。
+  function serveFigure(u, style = 'loose') {
+    const pose = servePose(u, style);
+    const points = [];
+    if (style !== 'toss' && u <= 1) for (let v = 0.5; v <= u; v += 0.01) points.push(at(servePose(v, style).tip));
+    const foot = (x, key, name) => {
+      const loaded = pose.weight === key || pose.weight === 'both';
+      return `<rect x="${x - 14}" y="308" width="34" height="14" rx="7" fill="${loaded ? '#fff' : '#174a86'}" stroke="#fff" stroke-width="2"/><text x="${x + 3}" y="341" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">${name}</text>`;
+    };
+    const limb = (from, to, color, width) => `<path d="M${at(from)}L${at(to)}" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>`;
+    return `<svg viewBox="-15 0 350 350" role="img" aria-label="横から見たサーブの動き。右がネット側">
+      <path class="court-line" d="M-15 323H335"/>
+      <polyline class="trail" points="${points.join(' ')}"/>
+      ${limb(pose.hip, [112, 306], '#6f9fd3', 15)}${limb(pose.hip, [180, 306], '#6f9fd3', 15)}
+      ${foot(112, 'back', '後ろ')}${foot(180, 'front', '前')}
+      ${limb(pose.shoulder, pose.tossHand, '#6f9fd3', 11)}
+      ${limb(pose.hip, pose.shoulder, '#6f9fd3', 24)}
+      <circle cx="${pose.shoulder[0].toFixed(1)}" cy="${pose.shoulder[1] - 34}" r="16" fill="#9fc4ec"/>
+      ${limb(pose.hand, pose.throat, '#d8f036', 6)}
+      <ellipse cx="${pose.head[0].toFixed(1)}" cy="${pose.head[1].toFixed(1)}" rx="8" ry="20" transform="rotate(${pose.racket.toFixed(1)} ${at(pose.head)})" fill="#d8f036"/>
+      ${limb(pose.shoulder, pose.elbow, '#9fc4ec', 13)}${limb(pose.elbow, pose.hand, '#9fc4ec', 13)}
+      ${pose.ball ? `<circle cx="${pose.ball[0].toFixed(1)}" cy="${pose.ball[1].toFixed(1)}" r="7" fill="#fff" stroke="#11233a" stroke-width="2"/>` : ''}</svg>`;
+  }
   function footprints(feet, scale = 1) {
     const lefty = state.hand === 'left';
     return ['left', 'right'].map((key) => {
@@ -108,7 +127,7 @@
   }
   function footFigure(caption, feet, trunk, step = 0) {
     const [a, b] = [polar(BODY, 90 + trunk, 34), polar(BODY, 270 + trunk, 34)];
-    return `<figure><svg viewBox="48 84 224 172" role="img" aria-label="${caption}ときの足の位置。上が球の来る側">
+    return `<figure><svg viewBox="48 84 224 172" role="img" aria-label="${caption}ときの足の位置。上がネットや壁の側">
       <g ${mirror()}><path transform="translate(0 ${-step})" d="M${at(a)}L${at(b)}" stroke="#9fc4ec" stroke-opacity=".45" stroke-width="14" stroke-linecap="round"/>${footprints(feet, 1.6)}</g></svg>
       <figcaption>${caption}</figcaption></figure>`;
   }
@@ -120,6 +139,10 @@
         return footFigure(caption, volleyFeet(from, to, 1, side), pose.trunk, pose.step);
       }).join('');
       return `<p>球の来る側の足で向きを変え、反対の足を踏み出します。</p><h3>フォア側</h3><div class="feet">${row('fore')}</div><h3>バック側</h3><div class="feet">${row('back')}</div>`;
+    }
+    if (stage.stroke === 'serve') {
+      const row = [['構える', 'ready', 80], ['上げる', 'lift', 95], ['打つ', 'hit', 10]];
+      return `<p>横を向き、前の足のつま先を斜め前に、後ろの足を壁と平行に置きます。${stage.motion === 'toss' ? 'この練習では「構える」の形のまま、両足に均等に乗ります。' : '球を上げるときは後ろの足、打つときは前の足に乗ります。'}</p><div class="feet">${(stage.motion === 'toss' ? row.slice(0, 1) : row).map(([caption, key, trunk]) => footFigure(caption, serveFeet[key], trunk)).join('')}</div>`;
     }
     return `<p>${STANCES[state.stance].text}</p><div class="feet">${[['構える', 0], ['引く', 0.4], ['打つ', 0.6]].map(([caption, u]) => footFigure(caption, forehandFeet(u, state.stance), poseAt(u).trunk)).join('')}</div>`;
   }
@@ -153,7 +176,8 @@
     if (stage.view === 'grip') return gripFigure(position);
     if (stage.view === 'volley') return volleyPlayFigure(stage, position);
     const [from, to] = position.phase.u;
-    return swingFigure(from + (to - from) * position.ratio);
+    const u = from + (to - from) * position.ratio;
+    return stage.view === 'serve' ? serveFigure(u, stage.motion) : swingFigure(u);
   }
 
   // ---- 画面 ----
@@ -221,9 +245,9 @@
           <h2>足の位置</h2>
           ${stage.view !== 'grip' && stage.stroke === 'forehand' ? `<form id="stance">${stancePicker()}</form>` : ''}
           <div class="stack" id="feet">${feetGuide(stage)}</div>
-          ${stage.view === 'grip' ? '' : '<p class="small muted">上が球の来る側（ネットや壁）です。白い足に体重を乗せます。間隔と角度は、位置関係を伝えるためのおおよその図です。</p>'}
+          ${stage.view === 'grip' ? '' : '<p class="small muted">上がネットや壁の側です。白い足に体重を乗せます。間隔と角度は、位置関係を伝えるためのおおよその図です。</p>'}
           <details><summary>${BASIS[stage.basis.level]}</summary><p>${stage.basis.text}</p>${sourceList(stage.basis.sources)}</details>
-          <p class="notice">周りに人や物がないことを確かめてください。室内では、照明と天井にも当たらないか、先にゆっくり1回振って確かめます。壁打ちは、球を打ってよい場所で行ってください。手首、ひじ、肩に痛みがあるときは始めないでください。</p>
+          <p class="notice">周りに人や物がないことを確かめてください。室内では、照明と天井にも当たらないか、先にゆっくり1回振って確かめます。壁打ちは、球を打ってよい場所で行ってください。手首、ひじ、肩に痛みがあるときは始めないでください。${stage.stroke === 'serve' ? 'サーブは肩を多く使うので、肩が重くなったらその日は終わりにします。' : ''}</p>
         </div>
         <form class="settings section">
           <h2>練習の設定</h2>
@@ -430,6 +454,25 @@
       ],
       sources: ['ta', 'furuya', 'feel', 'ttt-volley', 'ttt-split', 'essential', 'essential-grip'],
     },
+    serve: {
+      title: '投げるように振る',
+      view: '横から見た動きです。右がネット側です。',
+      figure: serveFigure,
+      start: 0.64,
+      styles: [['loose', '投げるように振る'], ['tense', '腕で押す']],
+      explain: {
+        loose: '後ろの足から前の足へ乗り、ひじが先に上がります。ラケットの先は一度背中側へ落ち、大きな弧を描いて高い所で球に届きます。',
+        tense: 'ラケットを体の前に構えたまま、腕だけで押し出します。弧が小さく、ラケットの速さを腕の力で作ることになります。',
+      },
+      points: [
+        ['サーブは、球を投げる動きと同じです', '英国の協会は、足の体重移動から腕の使い方まで投げる動きと似ていると説明し、上から投げる練習を最初に勧めています。'],
+        ['球は、頭の真上ではなく少し前へ上げます', '打つ腕の側へ少しずらします。頭に近すぎると腕が上がりすぎて、肩の中で組織が挟まれやすくなると総説で説明されています。ずれた球は無理に打たず、捕ってやり直します。'],
+        ['ひざを軽く曲げ、足からも力を伝えます', 'トップ選手では、前の足をうまく使う人ほど、肩とひじの負担が小さかったと報告されています。腕だけで速くしようとしないでください。'],
+        ['握りは、包丁を持つコンチネンタルを目指します', '豪州の指針は、始めたばかりの子どもにはフォアハンドに近い握りも認め、次の段階でコンチネンタルにしています。打ちにくければ、慣れてから替えます。'],
+        ['構えは緩く、当たる瞬間だけ自然に強まります', 'あるコーチは、速いサーブでも握りの強さ2で始め、当たる瞬間に4から6になると説明しています。ここでは、振り始めるまでの力だけを採点します。'],
+      ],
+      sources: ['kovacs', 'ta', 'lta-serve', 'tcom', 'pyc', 'feel'],
+    },
   };
 
   function learn() {
@@ -439,7 +482,7 @@
         <div class="stack">
           ${strokePicker()}
           <h1>${lesson.title}</h1>
-          <p>真上から見た動きです。上がネット側です。2つの打ち方で、ラケットの通り道を比べてください。白い足に体重が乗っています。</p>
+          <p>${lesson.view || '真上から見た動きです。上がネット側です。'}2つの打ち方で、ラケットの通り道を比べてください。白い足に体重が乗っています。</p>
           <form id="style">${radios('style', lesson.styles, 'loose')}</form>
           ${state.stroke === 'forehand' ? `<form id="stance">${stancePicker()}</form>` : ''}
           <div class="figure" id="demo"></div>
