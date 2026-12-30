@@ -5,6 +5,8 @@
     hit: { label: '前で鳴らす', say: null, level: 5, u: [0.4, 0.6], swish: true },
     through: { label: '振り抜く', say: null, level: 3, u: [0.6, 1] },
     release: { label: '抜く', say: '抜いて', level: 2, u: [1, 2] },
+    carry: { label: '前へ運ぶ', say: '運んで', level: 3, u: [0.4, 0.6] },
+    hold: { label: '止める', say: null, level: 2, u: [0.6, 1] },
   };
   const swing = (key, seconds) => ({ ...SWING[key], seconds });
 
@@ -30,6 +32,7 @@
 
   const STROKES = [
     { id: 'forehand', name: 'フォアハンド' },
+    { id: 'backhand', name: 'バックハンド' },
     { id: 'volley', name: 'ボレー' },
     { id: 'serve', name: 'サーブ' },
   ];
@@ -101,6 +104,112 @@
       limit: 5,
       view: 'timer',
       seconds: 90,
+    },
+    {
+      id: 'back-ready',
+      stroke: 'backhand',
+      title: '反対の手で準備する',
+      place: '家（ラケットを前に出せる広さ）',
+      needs: 'ラケット',
+      goal: '反対の手を使い、利き手で引っ張らない',
+      when: '構えてから止めるまで',
+      limit: 3,
+      view: 'swing',
+      motion: 'carry',
+      reps: 8,
+      phases: [swing('ready', 1.4), swing('back', 1.6), swing('carry', 1.4), swing('hold', 1), swing('release', 2)],
+      variants: {
+        two: {
+          steps: [
+            '利き手を下、反対の手を上にして、すき間なく握る。利き手は、親指と人差し指を輪にして添えるだけにする。',
+            '「引いて」の声で、体ごと反対の手の側へ横を向く。',
+            '「運んで」の声で、反対の手でゆっくり押し、体の前で止める。',
+          ],
+          cue: 'ラケットの面を、反対の手のひらで前へ押す',
+          question: '反対の手で、ラケットを前へ運べましたか',
+          basis: { level: 'coach', text: '両手打ちは反対の手が主に動かすと、米国の協会とテニスの専門サイトが説明しています。利き手を指2本にする方法も、専門サイトが紹介しています。ゆっくり運んで止める部分は、このアプリで加えたものです。', sources: ['usta-back', 'tcom-back', 'ta'] },
+        },
+        one: {
+          steps: [
+            '反対の手でラケットの首を持ち、重みを預ける。利き手は軽く添える。',
+            '「引いて」の声で、反対の手でラケットを引きながら、体ごと横を向く。',
+            '「運んで」の声で反対の手を離し、横を向いたままゆっくり前へ運んで止める。',
+          ],
+          cue: 'ラケットの重みを、反対の手で後ろへ運ぶ',
+          question: '反対の手で、ラケットを引けましたか',
+          basis: { level: 'coach', text: '片手打ちでは、反対の手でラケットの首を支えて準備することを、豪州の指針が示しています。ゆっくり運んで止める部分は、このアプリで加えたものです。', sources: ['ta'] },
+        },
+      },
+    },
+    {
+      id: 'back-swing',
+      stroke: 'backhand',
+      title: '横から振り抜く',
+      place: '家（ラケットを振れる広さ）',
+      small: '部屋が狭いときは、ラケットの代わりに、半分に折ったタオルの端を持って振ります。',
+      needs: 'ラケット',
+      goal: '横を向いた体から、腕で引っ張らずに振る',
+      question: '風を切る音が、体の前で鳴りましたか',
+      when: '構えてから振り始めるまで',
+      limit: 4,
+      view: 'swing',
+      motion: 'loose',
+      reps: 10,
+      phases: [swing('ready', 1.2), swing('back', 1.4), swing('hit', 0.6), swing('through', 0.8), swing('release', 2)],
+      variants: {
+        two: {
+          steps: [
+            '「引いて」の声で、両手のまま体ごと横を向き、後ろの足に乗る。',
+            '前の足を踏み出し、へそを正面に向ける勢いで振る。',
+            '利き手側の肩の上まで振り抜き、「抜いて」の声で構えに戻る。',
+          ],
+          cue: '「ビュッ」という音を、踏み出した足の前で鳴らす',
+          basis: { level: 'research', text: '総説では、両手打ちは片手打ちより体の回転を多く使うとまとめています。この練習の効果を調べたものではありません。音の合図は、このアプリで加えたものです。', sources: ['genevois', 'ta', 'lta-back'] },
+        },
+        one: {
+          steps: [
+            '「引いて」の声で、反対の手でラケットの首を持ったまま横を向き、後ろの足に乗る。',
+            '前の足を踏み出し、反対の手を離して振る。手首は手のひら側へ折らない。',
+            '体は横向きのまま、両腕を前と後ろへ開く。「抜いて」の声で構えに戻る。',
+          ],
+          cue: '「ビュッ」という音を、踏み出した足より前で鳴らす',
+          basis: { level: 'research', text: '総説では、片手打ちは肩やひじなど腕の動きを多く使うとまとめています。手首が手のひら側へ折れる打ち方では、テニス肘が多いという報告もあります。横向きのまま腕を開く形は、豪州の指針によります。音の合図は、このアプリで加えたものです。', sources: ['genevois', 'ta'] },
+        },
+      },
+    },
+    {
+      id: 'back-wall',
+      stroke: 'backhand',
+      title: '壁に返して、抜く',
+      place: '壁打ちができる場所',
+      needs: 'ラケットと球',
+      goal: '球が返ってくる間に、構えで力を抜く',
+      question: '次の球を打つ前に、構えで力を抜けましたか',
+      when: '構えてから振り始めるまで',
+      basis: { level: 'coach', text: '壁にネットと的の印を付けて狙う練習を英国の協会が、5〜6メートルほど離れてゆっくり打つ方法を初心者向けの記事が紹介しています。1球ごとに止めて力を抜く部分は、このアプリで加えたものです。', sources: ['lta', 'teachme', 'lta-back'] },
+      limit: 5,
+      view: 'timer',
+      seconds: 90,
+      variants: {
+        two: {
+          steps: [
+            '壁から5〜6メートル離れて横を向き、ネットの高さ（約1メートル）より上に的を決める。',
+            '利き手で球を落とし、弾む間に両手で握る。半分の速さで的へ打ち、返ってきた球は打たずに止める。',
+            '反対の手にラケットの重みを預け、息を吐いてから次を打つ。',
+            '3球続けて力まず打てたら、止めずに続ける。間に合わないときは2回弾ませる。',
+          ],
+          cue: '打ったら、ラケットの重みを反対の手に渡す',
+        },
+        one: {
+          steps: [
+            '壁から5〜6メートル離れて横を向き、ネットの高さ（約1メートル）より上に的を決める。',
+            '反対の手で、踏み出す足より前に球を落とす。半分の速さで的へ打ち、返ってきた球は打たずに止める。',
+            '反対の手でラケットの首を持って重みを預け、息を吐いてから次を打つ。',
+            '3球続けて力まず打てたら、止めずに続ける。間に合わないときは2回弾ませる。',
+          ],
+          cue: '打ったら、ラケットの首を反対の手に渡す',
+        },
+      },
     },
     {
       id: 'volley-set',
@@ -242,6 +351,10 @@
     trial: 'このアプリ独自の試み',
   };
   const SOURCES = {
+    genevois: { title: '両手打ちと片手打ちのバックハンドの総説（Genevois ほか 2015）', url: 'https://www.jssm.org/jssm-14-194.xml-Fulltext' },
+    'lta-back': { title: '英国テニス協会：初心者のバックハンド', url: 'https://www.lta.org.uk/play/tennis-tips-and-techniques/how-to-hit-a-tennis-backhand' },
+    'usta-back': { title: '米国テニス協会：両手打ちを動かす手', url: 'https://www.usta.com/en/home/improve/tips-and-instruction/national/improve-your-tennis-game--the-driving-force-in-your-two-handed-b.html' },
+    'tcom-back': { title: 'Tennis.com：両手打ちの反対の手', url: 'https://tennis.com/news/articles/tip-remember-the-other-hand' },
     kovacs: { title: 'サーブの動きと肩の負担の総説（Kovacs・Ellenbecker 2011）', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3445225' },
     'lta-serve': { title: '英国テニス協会：1人でできるサーブ練習', url: 'https://www.lta.org.uk/advantage-home/content/how-to-practice-your-serve-without-a-partner/' },
     tcom: { title: 'Tennis.com：壁に向かって打つサーブ練習', url: 'https://tennis.com/news/articles/tip-quick-service' },
@@ -287,6 +400,11 @@
   ];
 
   const stageById = (id) => STAGES.find((stage) => stage.id === id);
+  const BACKHANDS = {
+    two: { name: '両手打ち', text: '始めたばかりの人に、英国の協会が勧めている打ち方です。' },
+    one: { name: '片手打ち', text: '身につくまでに時間がかかります。きつく握ったまま悪い形で打つと、テニス肘につながりやすくなります。' },
+  };
+  const stageFor = (stage, backhand) => (stage.variants ? { ...stage, ...stage.variants[backhand] } : stage);
   const stagesOf = (stroke) => STAGES.filter((stage) => stage.stroke === stroke);
   const setsOf = (sets, stroke) => sets.filter((set) => stageById(set.stage)?.stroke === stroke);
 
@@ -355,6 +473,12 @@
   const ease = (x) => { const t = clamp(x); return t * t * (3 - 2 * t); };
   const mix = (a, b, t) => a + (b - a) * t;
 
+  const BODY = [150, 185];
+  const polar = ([x, y], degrees, length) => {
+    const radians = (degrees * Math.PI) / 180;
+    return [x + Math.sin(radians) * length, y - Math.cos(radians) * length];
+  };
+
   // 真上から見た角度。0度がネット方向、時計回りが正。u は 0=構え、0.4=引き終わり、0.6=打点、1=振り終わり、2=構えに戻る。
   const JOINTS = {
     loose: { trunk: [0, 70, -50, 0], arm: [20, 140, -70, 0.028], racket: [-20, 170, -130, 0.068] },
@@ -368,6 +492,37 @@
     };
     const joints = JOINTS[style];
     return { trunk: angle(joints.trunk), arm: angle(joints.arm), racket: angle(joints.racket) };
+  }
+
+  // バックハンドの見本。角度は poseAt と同じ。reach は肩から手までの見かけの長さ。
+  // free は反対の腕の向きで、ラケットを支えている間は null にする。u はフォアハンドと同じ区切り。
+  const BACK_READY = { trunk: 0, arm: -45, reach: 48, racket: -15, free: null };
+  const BACK_KEYS = {
+    two: {
+      loose: [[0.4, { trunk: -80, arm: -100, reach: 52, racket: -170, free: null }], [0.5, { trunk: -45, arm: -82, reach: 52, racket: -150, free: null }], [0.6, { trunk: -20, arm: -50, reach: 52, racket: -90, free: null }], [1, { trunk: 25, arm: 10, reach: 35, racket: 120, free: null }]],
+      tense: [[0.4, { trunk: -20, arm: -95, reach: 50, racket: -150, free: null }], [0.6, { trunk: -12, arm: -62, reach: 50, racket: -90, free: null }], [1, { trunk: 0, arm: -30, reach: 50, racket: -30, free: null }]],
+    },
+    one: {
+      loose: [[0.4, { trunk: -95, arm: -115, reach: 52, racket: -170, free: null }], [0.5, { trunk: -84, arm: -88, reach: 52, racket: -150, free: 215 }], [0.6, { trunk: -70, arm: -45, reach: 52, racket: -90, free: 190 }], [1, { trunk: -45, arm: 50, reach: 52, racket: 40, free: 230 }]],
+      tense: [[0.4, { trunk: -30, arm: -95, reach: 50, racket: -150, free: null }], [0.6, { trunk: -20, arm: -68, reach: 50, racket: -90, free: 190 }], [1, { trunk: 5, arm: -20, reach: 50, racket: -10, free: 200 }]],
+    },
+  };
+  // 見本では打点を越えて振り抜き、運ぶ練習では打点で止める。
+  function backhandPose(u, style = 'loose', hands = 'two') {
+    const swingKeys = BACK_KEYS[hands][style === 'carry' ? 'loose' : style];
+    const moves = style === 'carry' ? [...swingKeys.slice(0, -1), [1, swingKeys.at(-2)[1]]] : swingKeys;
+    const keys = [[0, BACK_READY], ...moves, [2, BACK_READY]];
+    const next = Math.max(1, keys.findIndex(([at]) => at >= u));
+    const [[start, a], [end, b]] = [keys[next - 1], keys[next]];
+    const t = (u - start) / (end - start);
+    const pose = Object.fromEntries(['trunk', 'arm', 'reach', 'racket'].map((name) => [name, mix(a[name], b[name], t)]));
+    const shoulder = polar(BODY, 90 + pose.trunk, 34);
+    const other = polar(BODY, 270 + pose.trunk, 34);
+    const hand = polar(shoulder, pose.arm, pose.reach);
+    const held = polar(hand, pose.racket, hands === 'two' ? 10 : 28);
+    const rest = (free) => (free === null ? held : polar(other, free, 52));
+    const [from, to] = [rest(a.free), rest(b.free)];
+    return { ...pose, shoulder, other, hand, support: from.map((value, i) => mix(value, to[i], t)), throat: polar(hand, pose.racket, 30), head: polar(hand, pose.racket, 52), tip: polar(hand, pose.racket, 74) };
   }
 
   // サーブは縦の動きが要点なので、横から見た図にする。右がネット側。角度は0度が真上、時計回りが正。
@@ -400,10 +555,6 @@
       { u: 1, lean: 0, toss: 18, upper: 185, fore: 182, racket: 185, ball: 'hand', weight: 'both' },
       { u: 2, lean: 0, toss: 160, upper: 185, fore: 182, racket: 185, ball: 'hand', weight: 'both' },
     ],
-  };
-  const polar = ([x, y], degrees, length) => {
-    const radians = (degrees * Math.PI) / 180;
-    return [x + Math.sin(radians) * length, y - Math.cos(radians) * length];
   };
   function serveJoints(key) {
     const hip = [147 + key.lean * 0.6, 238];
@@ -470,6 +621,12 @@
       hit: { left: [92, 188, 5], right: [214, 190, 25], weight: 'right' },
       end: { left: [92, 188, -5], right: [208, 186, -5], weight: 'left' },
     },
+    backhand: {
+      back: { left: [110, 216, -80], right: [192, 182, -40], weight: 'left' },
+      hit: { left: [110, 216, -70], right: [164, 138, -40], weight: 'right' },
+      two: { left: [114, 208, -30], right: [164, 138, -40], weight: 'right' },
+      one: { left: [110, 216, -70], right: [164, 138, -40], weight: 'right' },
+    },
     serve: {
       ready: { left: [150, 146, 45], right: [150, 216, 90], weight: 'both' },
       lift: { left: [150, 146, 45], right: [150, 216, 90], weight: 'right' },
@@ -494,8 +651,12 @@
     return { left: foot('left'), right: foot('right'), weight: ratio < 0.5 ? a.weight : b.weight };
   }
   // 踏み出しは振り始めと同時に始め、打点より前に着地させる。
-  function forehandFeet(u, stance = 'square') {
-    const { back, hit, end } = FEET[stance];
+  const forehandFeet = (u, stance = 'square') => groundstrokeFeet(u, FEET[stance]);
+  function backhandFeet(u, hands = 'two', style = 'loose') {
+    const { back, hit } = FEET.backhand;
+    return groundstrokeFeet(u, { back, hit, end: style === 'carry' ? hit : FEET.backhand[hands] });
+  }
+  function groundstrokeFeet(u, { back, hit, end }) {
     if (u <= 0.4) return mixFeet(FEET.ready, back, u / 0.3);
     if (u <= 0.6) return mixFeet(back, hit, (u - 0.4) / 0.12);
     if (u <= 1) return mixFeet(hit, end, (u - 0.6) / 0.4);
@@ -512,7 +673,7 @@
   }
   const sideAt = (stage, rep) => (rep <= stage.reps / 2 ? 'fore' : 'back');
 
-  const core = { polar, servePose, serveFeet: FEET.serve, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt };
+  const core = { BODY, BACKHANDS, stageFor, backhandPose, backhandFeet, polar, servePose, serveFeet: FEET.serve, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt };
   if (typeof module !== 'undefined') module.exports = core;
   else root.Core = core;
 })(globalThis);

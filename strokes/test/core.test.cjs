@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { servePose, RETIRED_STAGES, STANCES, forehandFeet, volleyFeet, BASIS, SOURCES, STROKES, STAGES, stagesOf, volleyPose, volleyDemoPose, sideAt, advise, feedback, progress, duration, positionAt, poseAt, stageById } = require('../core.js');
+const { BACKHANDS, stageFor, backhandPose, backhandFeet, servePose, RETIRED_STAGES, STANCES, forehandFeet, volleyFeet, BASIS, SOURCES, STROKES, STAGES, stagesOf, volleyPose, volleyDemoPose, sideAt, advise, feedback, progress, duration, positionAt, poseAt, stageById } = require('../core.js');
 
 const set = (stage, tension, success, day = 1, spot = 'none') => ({
   stage, tension, success, spot, at: new Date(2026, 0, day, 10).getTime(),
@@ -98,7 +98,7 @@ test('見本は振り終わりから構えまで飛ばずにつながる', () =>
 });
 
 test('種目ごとに最初の段階から始められる', () => {
-  assert.deepEqual(STROKES.map(({ id }) => advise([], id).stage), ['notice', 'volley-set', 'serve-toss']);
+  assert.deepEqual(STROKES.map(({ id }) => advise([], id).stage), ['notice', 'back-ready', 'volley-set', 'serve-toss']);
 });
 
 test('フォアハンドの合間にボレーを練習しても、それぞれの続きから進める', () => {
@@ -139,7 +139,7 @@ test('前で受けるボレーの見本は、振り回すボレーよりラケ�
 });
 
 test('どの練習でも根拠の強さが分かり、資料があると言うなら出典をたどれる', () => {
-  for (const stage of STAGES) {
+  for (const stage of STAGES.flatMap((s) => Object.keys(BACKHANDS).map((hands) => stageFor(s, hands)))) {
     assert.ok(BASIS[stage.basis.level], stage.title);
     if (stage.basis.level !== 'trial') assert.ok(stage.basis.sources.length > 0, stage.title);
     for (const id of stage.basis.sources) assert.match(SOURCES[id].url, /^https:/, `${stage.title} ${id}`);
@@ -232,4 +232,56 @@ test('サーブの見本は、どの動きも飛ばずにつながって構え�
 test('サーブでは球を上げるとき後ろの足に、打つとき前の足に乗る', () => {
   assert.equal(servePose(0.45).weight, 'back');
   assert.equal(servePose(0.76).weight, 'front');
+});
+
+test('両手打ちでも片手打ちでも、練習に必要な説明がそろう', () => {
+  for (const stage of STAGES) {
+    for (const hands of Object.keys(BACKHANDS)) {
+      const shown = stageFor(stage, hands);
+      for (const key of ['title', 'place', 'needs', 'goal', 'steps', 'cue', 'question', 'when', 'basis', 'limit']) assert.ok(shown[key], `${stage.title} ${hands} ${key}`);
+    }
+  }
+  assert.notDeepEqual(stageFor(stageById('back-swing'), 'two').steps, stageFor(stageById('back-swing'), 'one').steps);
+});
+
+test('バックハンドの打点では、面がネットを向き、片手打ちのほうが前で当たる', () => {
+  const [two, one] = ['two', 'one'].map((hands) => backhandPose(0.6, 'loose', hands));
+  for (const pose of [two, one]) assert.equal(Math.abs(pose.racket), 90);
+  assert.ok(forward(one.head) > forward(two.head) + 10);
+});
+
+test('打つ瞬間、両手打ちは体が正面へ回り、片手打ちは横を向いたまま', () => {
+  assert.ok(Math.abs(backhandPose(0.6, 'loose', 'two').trunk) < 30);
+  assert.ok(Math.abs(backhandPose(0.6, 'loose', 'one').trunk) > 60);
+});
+
+test('両手打ちでは手が最後まで離れず、片手打ちでは打つ前に離れる', () => {
+  const gap = (hands, u) => { const { support, hand } = backhandPose(u, 'loose', hands); return distance(support, hand); };
+  for (let u = 0; u <= 2; u += 0.05) assert.ok(gap('two', u) < 12, String(u));
+  assert.ok(gap('one', 0.4) < 30);
+  assert.ok(gap('one', 0.6) > 80);
+});
+
+test('バックハンドの見本は、腕が伸びすぎず、飛ばずに構えへ戻る', () => {
+  for (const hands of Object.keys(BACKHANDS)) {
+    for (const style of ['loose', 'tense', 'carry']) {
+      for (let u = 0.005; u <= 2; u += 0.005) {
+        const [a, b] = [backhandPose(u - 0.005, style, hands), backhandPose(u, style, hands)];
+        for (const part of ['hand', 'tip', 'support']) assert.ok(distance(a[part], b[part]) < 9, `${hands} ${style} ${part} ${u}`);
+        assert.ok(distance(b.other, b.support) < 80, `${hands} ${style} ${u} ${distance(b.other, b.support)}`);
+      }
+      assert.ok(distance(backhandPose(2, style, hands).tip, backhandPose(0, style, hands).tip) < 0.1);
+    }
+  }
+});
+
+test('運ぶ練習では、打点で止まる', () => {
+  for (const hands of Object.keys(BACKHANDS)) assert.deepEqual(backhandPose(1, 'carry', hands).tip, backhandPose(0.6, 'carry', hands).tip);
+});
+
+test('バックハンドでは後ろの足に乗ってから、利き手側の足を踏み出す', () => {
+  const [back, hit] = [backhandFeet(0.4), backhandFeet(0.6)];
+  assert.equal(back.weight, 'left');
+  assert.equal(hit.weight, 'right');
+  assert.ok(forward(hit.right) > forward(back.right) + 30);
 });

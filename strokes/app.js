@@ -1,5 +1,5 @@
 (() => {
-  const { polar, servePose, serveFeet, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt } = Core;
+  const { BODY, BACKHANDS, stageFor, backhandPose, backhandFeet, polar, servePose, serveFeet, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt } = Core;
   // 前身の「ゆるフォア」で付けた記録を引き継ぐため、保存名は変えない。
   const KEY = 'loose-forehand';
   const SLOW = 1.3;
@@ -8,7 +8,7 @@
   const PROGRESS = { new: '', trying: '練習中', passed: 'できた', kept: '定着' };
 
   const app = document.getElementById('app');
-  const state = { sets: [], stroke: 'forehand', hand: 'right', stance: 'square', slow: false, voice: true, ...load() };
+  const state = { sets: [], stroke: 'forehand', hand: 'right', stance: 'square', backhand: 'two', slow: false, voice: true, ...load() };
   let canSave = true;
   // 埋め込み表示や閲覧設定によっては保存が拒まれる。その場合も練習は続けられるようにする。
   function load() {
@@ -69,8 +69,8 @@
   }
 
   // ---- 図 ----
-  const BODY = [150, 185];
   function joints(pose) {
+    if (pose.shoulder) return pose;
     const shoulder = polar(BODY, 90 + pose.trunk, 34);
     const other = polar(BODY, 270 + pose.trunk, 34);
     const hand = polar(shoulder, pose.arm, 52);
@@ -83,6 +83,10 @@
     return `<polyline class="trail" points="${points.join(' ')}"/>`;
   }
   const swingFigure = (u, style = 'loose') => figure(poseAt(u, style), forehandFeet(u, state.stance), u > 1 ? '' : trail((v) => poseAt(v, style), 0.4, u), 'フォアハンド');
+  const backhandFigure = (u, style = 'loose') => {
+    const pose = (v) => backhandPose(v, style, state.backhand);
+    return figure(pose(u), backhandFeet(u, state.backhand, style), u > 1 ? '' : trail(pose, 0.4, u), 'バックハンド');
+  };
   const volleyFigure = (u, style) => figure(volleyDemoPose(u, style), volleyDemoFeet(u, style), trail((v) => volleyDemoPose(v, style), 0, u), 'ボレー');
   function volleyPlayFigure(stage, { phase, ratio, rep }) {
     const hop = phase.hop ? Math.sin(Math.PI * ratio) : 0;
@@ -140,11 +144,26 @@
       }).join('');
       return `<p>球の来る側の足で向きを変え、反対の足を踏み出します。</p><h3>フォア側</h3><div class="feet">${row('fore')}</div><h3>バック側</h3><div class="feet">${row('back')}</div>`;
     }
+    if (stage.stroke === 'backhand') {
+      const turn = state.backhand === 'two' ? '両手打ちは、打つときに腰と肩を正面へ回します。' : '片手打ちは、打つときも腰と肩を横に向けたままにします。';
+      return `<p>横を向いて後ろの足に乗り、利き手側の足を前へ踏み出します。${turn}</p><div class="feet">${[['構える', 0], ['引く', 0.4], ['打つ', 0.6]].map(([caption, u]) => footFigure(caption, backhandFeet(u, state.backhand), backhandPose(u, 'loose', state.backhand).trunk)).join('')}</div>`;
+    }
     if (stage.stroke === 'serve') {
       const row = [['構える', 'ready', 80], ['上げる', 'lift', 95], ['打つ', 'hit', 10]];
       return `<p>横を向き、前の足のつま先を斜め前に、後ろの足を壁と平行に置きます。${stage.motion === 'toss' ? 'この練習では「構える」の形のまま、両足に均等に乗ります。' : '球を上げるときは後ろの足、打つときは前の足に乗ります。'}</p><div class="feet">${(stage.motion === 'toss' ? row.slice(0, 1) : row).map(([caption, key, trunk]) => footFigure(caption, serveFeet[key], trunk)).join('')}</div>`;
     }
     return `<p>${STANCES[state.stance].text}</p><div class="feet">${[['構える', 0], ['引く', 0.4], ['打つ', 0.6]].map(([caption, u]) => footFigure(caption, forehandFeet(u, state.stance), poseAt(u).trunk)).join('')}</div>`;
+  }
+  const handsPicker = () => `<form id="hands"><fieldset><legend>打ち方</legend>${radios('hands', Object.entries(BACKHANDS).map(([key, { name }]) => [key, name]), state.backhand)}</fieldset></form>
+    <p class="small muted">${BACKHANDS[state.backhand].text}</p>`;
+  function onHandsChange(redraw) {
+    $('#hands')?.addEventListener('change', (event) => {
+      state.backhand = event.target.value;
+      save();
+      stopScreen();
+      redraw();
+      $('#hands :checked').focus({ preventScroll: true });
+    });
   }
   const stancePicker = () => `<fieldset><legend>足の置き方</legend>${radios('stance', Object.entries(STANCES).map(([key, { name }]) => [key, name]), state.stance)}</fieldset>`;
 
@@ -159,6 +178,7 @@
         <g transform="translate(0 ${-(pose.step || 0)})">
         <line x1="${j.other[0]}" y1="${j.other[1]}" x2="${j.shoulder[0]}" y2="${j.shoulder[1]}" stroke="#6f9fd3" stroke-width="22" stroke-linecap="round"/>
         <circle cx="${BODY[0]}" cy="${BODY[1]}" r="15" fill="#0f3566"/>
+        ${j.support ? `<path d="M${at(j.other)}L${at(j.support)}" stroke="#6f9fd3" stroke-width="11" stroke-linecap="round"/>` : ''}
         <path d="M${at(j.shoulder)}L${at(j.hand)}" stroke="#9fc4ec" stroke-width="13" stroke-linecap="round"/>
         <path d="M${at(j.hand)}L${at(j.throat)}" stroke="#d8f036" stroke-width="6" stroke-linecap="round"/>
         <ellipse cx="${j.head[0]}" cy="${j.head[1]}" rx="6" ry="22" transform="rotate(${pose.racket} ${j.head[0]} ${j.head[1]})" fill="#d8f036"/>
@@ -177,7 +197,8 @@
     if (stage.view === 'volley') return volleyPlayFigure(stage, position);
     const [from, to] = position.phase.u;
     const u = from + (to - from) * position.ratio;
-    return stage.view === 'serve' ? serveFigure(u, stage.motion) : swingFigure(u);
+    if (stage.view === 'serve') return serveFigure(u, stage.motion);
+    return stage.stroke === 'backhand' ? backhandFigure(u, stage.motion) : swingFigure(u);
   }
 
   // ---- 画面 ----
@@ -225,7 +246,8 @@
 
   const sourceList = (ids) => (ids.length ? `<ul>${ids.map((id) => `<li><a href="${SOURCES[id].url}" target="_blank" rel="noopener">${SOURCES[id].title}</a></li>`).join('')}</ul>` : '');
 
-  function stagePage(stage) {
+  function stagePage(base) {
+    const stage = stageFor(base, state.backhand);
     state.stroke = stage.stroke;
     save();
     const seconds = Math.round(duration(stage, slowness()));
@@ -237,6 +259,7 @@
       </div></section>
       <div class="wrap">
         <div class="stack">
+          ${stage.stroke === 'backhand' ? handsPicker() : ''}
           <h2>やり方</h2>
           <ol class="steps">${stage.steps.map((step) => `<li>${step}</li>`).join('')}</ol>
           <p class="cue">${stage.cue}</p>
@@ -256,6 +279,7 @@
           <label class="toggle"><input type="checkbox" name="voice" ${state.voice ? 'checked' : ''}>声でも案内する</label>
         </form>
       </div>`;
+    onHandsChange(() => stagePage(base));
     $('#stance')?.addEventListener('change', (event) => {
       state.stance = event.target.value;
       save();
@@ -437,6 +461,30 @@
       ],
       sources: ['reid', 'landlinger', 'chua', 'christensen', 'feel', 'ttt-loose', 'ttt-wrist', 'aylex'],
     },
+    backhand: {
+      title: '横を向いて、前で打つ',
+      figure: backhandFigure,
+      start: 0.55,
+      styles: [['loose', '脱力した振り'], ['tense', '腕で引っ張る振り']],
+      explain: {
+        loose: {
+          two: '体ごと横を向き、反対の手で前へ押しながら、腰と肩を正面まで回します。最後は利き手側の肩の上まで振り抜きます。',
+          one: '反対の手でラケットを引き、横を向いたまま前で打ちます。両腕が前と後ろへ離れていきます。',
+        },
+        tense: {
+          two: '体があまり横を向かず、腕でラケットを引っ張ります。弧が小さく、打つ場所が体に近くなります。',
+          one: '体を横に向けず、腕だけで振ります。打つ場所が体に近くなり、腕の力に頼ります。',
+        },
+      },
+      points: [
+        ['両手打ちは、反対の手が主役です', '右利きなら左手でフォアハンドを打つつもりで動かすと、米国の協会とテニスの専門サイトが説明しています。利き手で引っ張ると、面を前へ押し出しにくくなります。'],
+        ['両手と片手では、体の使い方が違います', '総説では、両手打ちは体の回転を、片手打ちは肩やひじなど腕の動きを、より多く使うとまとめています。打つ瞬間、両手打ちは体が正面へ回り、片手打ちは横を向いたままです。'],
+        ['どちらも、体の前で打ちます', '準備が遅れると、球が体に近づきすぎます。球が弾む前に横を向き終えます。片手打ちの打つ場所は、両手打ちよりさらに前です。'],
+        ['ひじを守るためにも、握りしめません', '片手打ちの悪い動きは、テニス肘の大きな原因だと総説にあります。面の下側に外れて当たったときは、きつく握っているほど負担が増えます。ひじの外側が痛むときは練習を止めてください。'],
+        ['迷ったら、両手打ちから始めます', '英国の協会は、始めたばかりの人には安定しやすい両手打ちを勧めています。速さや正確さでは、どちらが優れているとは決まっていません。'],
+      ],
+      sources: ['genevois', 'ta', 'lta-back', 'usta-back', 'tcom-back'],
+    },
     volley: {
       title: '大きく振らずに、前で受ける',
       figure: volleyFigure,
@@ -485,6 +533,7 @@
           <p>${lesson.view || '真上から見た動きです。上がネット側です。'}2つの打ち方で、ラケットの通り道を比べてください。白い足に体重が乗っています。</p>
           <form id="style">${radios('style', lesson.styles, 'loose')}</form>
           ${state.stroke === 'forehand' ? `<form id="stance">${stancePicker()}</form>` : ''}
+          ${state.stroke === 'backhand' ? handsPicker() : ''}
           <div class="figure" id="demo"></div>
           <label for="scrub">指で動かして確かめる</label>
           <input id="scrub" type="range" min="0" max="1" step="0.01" value="${lesson.start}">
@@ -504,7 +553,8 @@
     let frame;
     const draw = () => {
       $('#demo').innerHTML = lesson.figure(Number(scrub.value), style());
-      $('#explain').textContent = lesson.explain[style()];
+      const explain = lesson.explain[style()];
+      $('#explain').textContent = explain[state.backhand] || explain;
     };
     function replay() {
       cancelAnimationFrame(frame);
@@ -528,6 +578,7 @@
     draw();
     stopScreen = () => cancelAnimationFrame(frame);
     onStrokeChange(learn);
+    onHandsChange(learn);
   }
 
   const dateText = (time) => new Date(time).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -599,7 +650,8 @@
     stopScreen();
     stopScreen = () => {};
     const [, name, id] = location.hash.match(/^#([a-z]+)-?(.*)$/) || ['', ''];
-    const stage = stageById(id);
+    const found = stageById(id);
+    const stage = found && name !== 'stage' ? stageFor(found, state.backhand) : found;
     const screens = { learn, log, result, pain };
     const stageScreens = { stage: stagePage, play, check };
     document.querySelectorAll('[data-nav]').forEach((link) => {
