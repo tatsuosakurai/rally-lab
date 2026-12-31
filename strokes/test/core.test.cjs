@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { BACKHANDS, stageFor, backhandPose, backhandFeet, servePose, RETIRED_STAGES, STANCES, forehandFeet, volleyFeet, BASIS, SOURCES, STROKES, STAGES, stagesOf, volleyPose, volleyDemoPose, sideAt, advise, feedback, progress, duration, positionAt, poseAt, stageById } = require('../core.js');
+const { PHASES, TESTS, monthsSince, phaseAt, targetOf, weakestStroke, menuFor, BACKHANDS, stageFor, backhandPose, backhandFeet, servePose, RETIRED_STAGES, STANCES, forehandFeet, volleyFeet, BASIS, SOURCES, STROKES, STAGES, stagesOf, volleyPose, volleyDemoPose, sideAt, advise, feedback, progress, duration, positionAt, poseAt, stageById } = require('../core.js');
 
 const set = (stage, tension, success, day = 1, spot = 'none') => ({
   stage, tension, success, spot, at: new Date(2026, 0, day, 10).getTime(),
@@ -98,7 +98,7 @@ test('見本は振り終わりから構えまで飛ばずにつながる', () =>
 });
 
 test('種目ごとに最初の段階から始められる', () => {
-  assert.deepEqual(STROKES.map(({ id }) => advise([], id).stage), ['notice', 'back-ready', 'volley-set', 'serve-toss']);
+  assert.deepEqual(STROKES.map(({ id }) => advise([], id).stage), ['notice', 'back-ready', 'volley-set', 'serve-toss', 'smash-point']);
 });
 
 test('フォアハンドの合間にボレーを練習しても、それぞれの続きから進める', () => {
@@ -284,4 +284,89 @@ test('バックハンドでは後ろの足に乗ってから、利き手側の�
   assert.equal(back.weight, 'left');
   assert.equal(hit.weight, 'right');
   assert.ok(forward(hit.right) > forward(back.right) + 30);
+});
+
+test('スマッシュの見本では、横を向いて下がってから、前の高い所で打つ', () => {
+  const [ready, back, hit] = [0, 0.5, 0.76].map((u) => servePose(u, 'smash'));
+  assert.ok(back.shift < ready.shift - 30);
+  assert.ok(back.tossHand[1] < back.shoulder[1] - 50);
+  assert.ok(distance(hit.ball, hit.head) < 0.01);
+  assert.ok(hit.ball[0] > hit.shoulder[0] + 10 && hit.weight === 'front');
+});
+
+test('スマッシュの見本は、どの動きも飛ばずにつながって構えへ戻る', () => {
+  for (const style of ['smash', 'smash-late', 'point']) {
+    for (let u = 0.005; u <= 2; u += 0.005) {
+      const [a, b] = [servePose(u - 0.005, style), servePose(u, style)];
+      for (const part of ['hand', 'tip', 'tossHand']) assert.ok(distance(a[part], b[part]) < 16, `${style} ${part} ${u}`);
+    }
+    for (const part of ['hand', 'tip', 'tossHand']) assert.ok(distance(servePose(2, style)[part], servePose(0, style)[part]) < 0.1, `${style} ${part}`);
+  }
+});
+
+const at = (text) => new Date(`${text}T12:00:00`).getTime();
+const start = '2026-12-31';
+
+test('計画は3か月ごとに次の時期へ進み、2年を過ぎても最後の時期に留まる', () => {
+  assert.deepEqual(['2026-12-31', '2027-03-30', '2027-03-31', '2027-12-31', '2028-12-31', '2030-01-01'].map((day) => phaseAt(start, at(day))), [0, 0, 1, 4, 7, 7]);
+  assert.equal(monthsSince(start, at('2026-12-01')), 0);
+});
+
+test('測定の目標は6か月ごとに上がり、下がることはない', () => {
+  for (const test of TESTS) {
+    assert.deepEqual(['2027-01-01', '2027-07-01', '2028-01-01', '2028-07-01', '2030-01-01'].map((day) => targetOf(test, start, at(day))), [...test.targets, test.targets[3]]);
+    assert.ok(test.targets.every((value, i) => i === 0 || value > test.targets[i - 1]) && test.targets[3] <= test.max);
+  }
+});
+
+test('測った中で目標からいちばん遠い種目を選び、未測定や達成済みは選ばない', () => {
+  const now = at('2027-01-05');
+  assert.equal(weakestStroke([], start, now), undefined);
+  const results = [{ id: 'overhead', value: 0 }, { id: 'overhead', value: 3 }, { id: 'net', value: 9 }, { id: 'second', value: 2 }];
+  assert.equal(weakestStroke(results, start, now), 'serve');
+  assert.equal(weakestStroke([{ id: 'net', value: 10 }], start, now), undefined);
+});
+
+test('家のメニューは2種目を交互に2回ずつ、壁では壁打ちの練習を出す', () => {
+  const now = at('2027-01-05');
+  const names = (place, results = []) => menuFor(place, { start, sets: [], results }, now).map(({ stage }) => stage.id);
+  assert.deepEqual(names('home'), ['notice', 'back-ready', 'notice', 'back-ready']);
+  assert.deepEqual(names('wall'), ['wall', 'back-wall']);
+  assert.deepEqual(names('home', [{ id: 'overhead', value: 1 }]), ['notice', 'smash-point', 'notice', 'smash-point']);
+  assert.deepEqual(names('home', [{ id: 'rally', value: 1 }]), ['notice', 'back-ready', 'notice', 'back-ready']);
+});
+
+test('家のメニューに、壁打ちの段階は出さない', () => {
+  const now = at('2027-01-05');
+  const sets = [set('turn', 3, 2), set('turn', 3, 2)];
+  assert.equal(advise(sets, 'forehand').stage, 'wall');
+  assert.equal(menuFor('home', { start, sets, results: [] }, now)[0].stage.id, 'turn');
+});
+
+test('今日練習した回数だけ、メニューが済みになる', () => {
+  const now = at('2027-01-05');
+  const done = (sets) => menuFor('home', { start, sets, results: [] }, now).map((item) => item.done);
+  assert.deepEqual(done([{ ...set('notice', 5, 1), at: now }]), [true, false, false, false]);
+  assert.deepEqual(done([{ ...set('notice', 5, 1), at: at('2027-01-04') }]), [false, false, false, false]);
+});
+
+test('どの時期も、違う2種目と、壁とコートの課題がある', () => {
+  const ids = STROKES.map(({ id }) => id);
+  for (const phase of PHASES) {
+    assert.ok(phase.focus.length === 2 && phase.focus[0] !== phase.focus[1] && phase.focus.every((id) => ids.includes(id)), phase.title);
+    assert.ok(phase.wall && phase.court);
+  }
+  assert.deepEqual([...new Set(PHASES.flatMap(({ focus }) => focus))].sort(), [...ids].sort());
+});
+
+test('壁打ちの日に、肩を多く使うサーブとスマッシュを並べない', () => {
+  const low = TESTS.map(({ id }) => ({ id, value: 0 }));
+  for (let month = 0; month < 24; month += 3) {
+    const now = new Date(2027, month, 5).getTime();
+    for (const results of [[], ...low.map((result) => [result])]) {
+      const strokes = menuFor('wall', { start: '2027-01-01', sets: [], results }, now).map(({ stage }) => stage.stroke);
+      assert.ok(!(strokes.includes('serve') && strokes.includes('smash')), `${month} ${strokes}`);
+      assert.notEqual(strokes[0], strokes[1]);
+    }
+  }
 });

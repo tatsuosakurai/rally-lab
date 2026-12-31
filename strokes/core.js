@@ -28,6 +28,18 @@
     through: { label: '振り切る', say: null, level: 3, u: [0.76, 1] },
     release: { label: '抜く', say: '抜いて', level: 2, u: [1, 2] },
   };
+  const SMASH = {
+    ready: { label: '構える', say: '構えて', level: 2, u: [0, 0] },
+    point: { label: '横を向く', say: '向いて', level: 2, u: [0, 0.5] },
+    hold: { label: '指さす', say: null, level: 2, u: [0.5, 1] },
+    lower: { label: '下ろす', say: '下ろして', level: 2, u: [1, 2] },
+    turn: { label: '横を向く', say: '向いて', level: 2, u: [0, 0.3] },
+    back: { label: '下がる', say: '下がって', level: 2, u: [0.3, 0.5] },
+    hit: { label: '上で鳴らす', say: null, level: 5, u: [0.5, 0.76], swish: true },
+    through: { label: '振り切る', say: null, level: 3, u: [0.76, 1] },
+    release: { label: '抜く', say: '抜いて', level: 2, u: [1, 2] },
+  };
+  const smash = (key, seconds) => ({ ...SMASH[key], seconds });
   const serve = (key, seconds) => ({ ...SERVE[key], seconds });
 
   const STROKES = [
@@ -35,6 +47,7 @@
     { id: 'backhand', name: 'バックハンド' },
     { id: 'volley', name: 'ボレー' },
     { id: 'serve', name: 'サーブ' },
+    { id: 'smash', name: 'スマッシュ' },
   ];
 
   const STAGES = [
@@ -343,6 +356,74 @@
       view: 'timer',
       seconds: 90,
     },
+    {
+      id: 'smash-point',
+      stroke: 'smash',
+      title: '横を向いて、指さす',
+      place: '家（腕を上げられる広さ）',
+      small: '腕が天井や照明に当たるときは、クッションにひざをついて行います。',
+      needs: 'タオル',
+      goal: '高い球を見たら、すぐ体ごと横を向く',
+      steps: [
+        '半分に折ったタオルの端を利き手で持ち、胸の前で構える。',
+        '「向いて」の声で利き手側の足を引き、体ごと横を向く。同時に両腕を上げる。',
+        '反対の手で、落ちてくる球を思い浮かべて指さす。利き手のひじは肩の高さまで上げて待つ。',
+      ],
+      cue: '落ちてくる球を、指でさし続ける',
+      question: '腕だけでなく、体ごと横を向けましたか',
+      when: '横を向いて待っている間',
+      basis: { level: 'coach', text: '横を向き、反対の手で球を追うことを、豪州の指針が示しています。タオルを使って形だけを練習する部分は、このアプリで加えたものです。', sources: ['ta'] },
+      limit: 3,
+      view: 'serve',
+      motion: 'point',
+      reps: 10,
+      phases: [smash('ready', 1.6), smash('point', 0.8), smash('hold', 1.6), smash('lower', 2)],
+    },
+    {
+      id: 'smash-step',
+      stroke: 'smash',
+      title: '下がって、上で振る',
+      place: '家（横向きに2歩下がれる広さ）',
+      small: '下がれないときは、その場で足踏みします。タオルが天井や照明に当たるときは、腕を振らず、下がるところまでにします。',
+      needs: 'タオル',
+      goal: '球の下へ先に入り、止まってから振る',
+      steps: [
+        '「向いて」の声で横を向き、反対の手で球を指さす。',
+        '「下がって」の声で、横向きのまま小さく2歩下がる。後ろ向きには走らない。',
+        '止まって前の足へ乗りながら、頭より少し前の高い所へタオルを振る。',
+        '振り切ったら、「抜いて」の声で元の位置へ戻る。',
+      ],
+      cue: '「ビュッ」という音を、頭の少し前の高い所で鳴らす',
+      question: '足を止めてから振れましたか',
+      when: '構えてから振り始めるまで',
+      basis: { level: 'coach', text: '球が落ちる所へ早く入り、細かく足を合わせてから振ることを、コーチが勧めています。投げる動きで前に打つ点は、豪州の指針によります。タオルと2歩という数は、このアプリで加えたものです。', sources: ['tcom-wall', 'ta'] },
+      limit: 4,
+      view: 'serve',
+      motion: 'smash',
+      reps: 8,
+      phases: [smash('ready', 1.4), smash('turn', 0.8), smash('back', 1.2), smash('hit', 0.5), smash('through', 0.7), smash('release', 2.6)],
+    },
+    {
+      id: 'smash-wall',
+      stroke: 'smash',
+      title: '弾ませて、続けて打つ',
+      place: '壁打ちができる場所（地面が平らな所）',
+      needs: 'ラケットと球',
+      goal: '高く返った球の下へ入り、力まずに打つ',
+      steps: [
+        '壁から5メートルほど離れる。球を軽く上げ、壁の1メートルほど手前の地面へ、半分の速さで打つ。',
+        '地面、壁の順に当たって高く返る。すぐ横を向いて指さし、小さな足で下へ入る。',
+        '最初は、返ってきた球を手で捕る。3回続けてできたら、捕らずに同じ地面へ打つ。',
+        '1セットは10球まで。頭より後ろへ飛んだ球は、追わずに見送る。',
+      ],
+      cue: '壁の手前の同じ地面へ、球を落とし続ける',
+      question: '球の下へ入ってから打てましたか',
+      when: '構えてから振り始めるまで',
+      basis: { level: 'coach', text: '壁の手前の地面へ打ち、浮いた球をまた打つ練習を、コーチが紹介しています。ゆっくり始めて10回続けることが目標です。距離と、最初は捕ること、1セット10球までという区切りは、このアプリの仮の目安です。', sources: ['tcom-wall', 'snap'] },
+      limit: 5,
+      view: 'timer',
+      seconds: 90,
+    },
   ];
 
   const BASIS = {
@@ -351,6 +432,10 @@
     trial: 'このアプリ独自の試み',
   };
   const SOURCES = {
+    'tcom-wall': { title: 'Tennis.com：コーチが勧める壁打ちの練習', url: 'https://www.tennis.com/news/articles/bouncing-off-the-walls-an-ode-to-the-backboard-and-5-practice-tips' },
+    snap: { title: 'Sportplan：壁を使うスマッシュ練習', url: 'https://www.sportplan.net/drills/Tennis/Smash-Drills/Snap-It-Down-TTH2705144.jsp' },
+    bear: { title: 'テニスベア：レベル一覧', url: 'https://www.tennisbear.net/level' },
+    ntrp: { title: '米国テニス協会の級の説明（NTRP、Active.com 掲載）', url: 'https://www.active.com/tennis/articles/ntrp-guidelines-what-level-of-player-are-you?page=2' },
     genevois: { title: '両手打ちと片手打ちのバックハンドの総説（Genevois ほか 2015）', url: 'https://www.jssm.org/jssm-14-194.xml-Fulltext' },
     'lta-back': { title: '英国テニス協会：初心者のバックハンド', url: 'https://www.lta.org.uk/play/tennis-tips-and-techniques/how-to-hit-a-tennis-backhand' },
     'usta-back': { title: '米国テニス協会：両手打ちを動かす手', url: 'https://www.usta.com/en/home/improve/tips-and-instruction/national/improve-your-tennis-game--the-driving-force-in-your-two-handed-b.html' },
@@ -450,6 +535,62 @@
     return new Set(own.filter(isGood).map((set) => localDay(set.at))).size >= 2 ? 'kept' : 'passed';
   }
 
+  // ---- 2年の計画 ----
+  // 3か月ずつ8つの時期。focus は重点の種目で、2つ目は測定で遅れている種目があれば入れ替わる。
+  const PHASES = [
+    { title: '続ける', aim: 'ミスで終わらず、同じ調子で打ち続ける', focus: ['forehand', 'backhand'], wall: 'フォアとバックを交互に、1バウンドで続ける。2歩より多く動かされたら、止めて最初からやり直す。', court: 'ラリーは10往復を目標にして、先に決めにいかない。' },
+    { title: '深く返す', aim: '相手を後ろに下げる長さで打つ', focus: ['backhand', 'forehand'], wall: '壁から8メートルに下がり、高さ2メートル前後に当てて、山なりの球で返す。', court: 'ラリーの球を、サービスラインより後ろへ落とす。' },
+    { title: 'コースを打ち分ける', aim: '同じ構えから左右に打つ', focus: ['serve', 'forehand'], wall: '左右に3メートル離して的を2つ決め、同じ構えから交互に狙う。', court: '打つ前にコースを決める。セカンドサーブも、狙う側を決めてから打つ。' },
+    { title: '苦手を減らす', aim: '一通りのショットを、試合で逃げずに使う', focus: ['volley', 'smash'], wall: '前半はフォアとバックのボレーを交互に、後半はスマッシュを続ける。', court: 'ゲームで苦手なショットを避けずに打つ。終わったら、失点の理由を1つ書き残す。' },
+    { title: '回転を使い分ける', aim: '攻める球と、時間を作る球を持つ', focus: ['backhand', 'serve'], wall: '下から上へ振る山なりの球と、切るように打つ低い球を、交互に打つ。', court: '攻められたら、スライスか高い球で時間を作って戻る。' },
+    { title: 'サーブとリターンを固める', aim: '最初の2球で崩れない', focus: ['serve', 'volley'], wall: '12メートルからセカンドサーブを10球打つ。そのあと壁から4メートルに立ち、小さく引いて早い返球を返す。', court: 'サーブやリターンの次の1球を、どこへ打つか決めてから始める。' },
+    { title: '得意な形を作る', aim: '点を取れるショットを1つ持つ', focus: ['forehand', 'volley'], wall: '得意なショットを1つ決める。2球は7割で返し、3球目だけ強く狙う。', court: '得意な形に持ち込めた回数を数える。決まったかどうかより、形を作れたかを見る。' },
+    { title: '試合で出す', aim: '陣形と守りも含めて、点の取り方を選ぶ', focus: ['smash', 'backhand'], wall: '試合前のつもりで、測定の5種目を1回ずつ行う。', court: '市民大会か草トーナメントに出る。苦手な所を突かれたら、まず深く返して守る。' },
+  ];
+  const PLAN_MONTHS = PHASES.length * 3;
+  // targets は開始から6、12、18、24か月後の目標。級の公式な基準ではなく、このアプリの仮の値。
+  const TESTS = [
+    { id: 'rally', stroke: 'forehand', title: 'フォアとバックの交互打ち', how: '壁から6メートル、1バウンド。高さ1〜2メートルの間に当てて、続いた回数を数える。', unit: '回', max: 999, targets: [15, 30, 50, 80] },
+    { id: 'aim', stroke: 'backhand', title: 'コースの打ち分け', how: '壁から6メートル。幅1メートルの的を3メートル離して2つ決め、球を落として打つ。左右の的へフォアで10球、バックで10球打ち、当たった数を数える。', unit: '/20球', max: 20, targets: [8, 11, 14, 16] },
+    { id: 'second', stroke: 'serve', title: 'セカンドサーブ', how: '壁から12メートル。試合で入れにいく速さで10球打ち、高さ1〜2メートルの間に当たった数を数える。', unit: '/10球', max: 10, targets: [5, 7, 8, 9] },
+    { id: 'net', stroke: 'volley', title: 'ボレーの交互打ち', how: '壁から2メートル、ノーバウンド。フォアとバックを交互に続けた回数を数える。', unit: '回', max: 999, targets: [10, 20, 35, 50] },
+    { id: 'overhead', stroke: 'smash', title: 'スマッシュの連続', how: '壁の手前の地面へ打ち、高く返った球をまた打つ。続いた回数を数える。', unit: '回', max: 999, targets: [3, 6, 10, 15] },
+  ];
+  function monthsSince(start, now) {
+    const [year, month, day] = start.split('-').map(Number);
+    const date = new Date(now);
+    const months = (date.getFullYear() - year) * 12 + date.getMonth() + 1 - month - (date.getDate() < day ? 1 : 0);
+    return Math.max(0, months);
+  }
+  const phaseAt = (start, now) => Math.min(PHASES.length - 1, Math.floor(monthsSince(start, now) / 3));
+  const targetOf = (test, start, now) => test.targets[Math.min(test.targets.length - 1, Math.floor(monthsSince(start, now) / 6))];
+  const latestTest = (results, id) => results.filter((result) => result.id === id).at(-1);
+  function weakestStroke(results, start, now) {
+    const behind = TESTS.map((test) => ({ stroke: test.stroke, ratio: (latestTest(results, test.id)?.value ?? Infinity) / targetOf(test, start, now) }))
+      .filter(({ ratio }) => ratio < 1)
+      .sort((a, b) => a.ratio - b.ratio);
+    return behind[0]?.stroke;
+  }
+  // 慣れた人には混ぜた練習が役立つという報告に沿い、2種目を交互に行う。
+  function menuFor(place, { start, sets, results }, now) {
+    const { focus } = PHASES[phaseAt(start, now)];
+    const weakest = weakestStroke(results, start, now);
+    // サーブとスマッシュはどちらも肩を多く使うため、同じ日の壁打ちに並べない。
+    const heavy = place === 'wall' && ['serve', 'smash'].includes(focus[0]) && ['serve', 'smash'].includes(weakest);
+    const strokes = [focus[0], weakest && weakest !== focus[0] && !heavy ? weakest : focus[1]];
+    const pick = (stroke) => {
+      const stages = stagesOf(stroke);
+      if (place === 'wall') return stages.at(-1);
+      return stages[Math.min(stages.length - 2, stages.findIndex(({ id }) => id === advise(sets, stroke).stage))];
+    };
+    const picked = strokes.map(pick);
+    return (place === 'wall' ? picked : [...picked, ...picked]).map((stage, i, all) => {
+      const turn = all.slice(0, i + 1).filter(({ id }) => id === stage.id).length;
+      const done = sets.filter((set) => set.stage === stage.id && localDay(set.at) === localDay(now)).length;
+      return { stage, done: done >= turn };
+    });
+  }
+
   function duration(stage, slowness = 1) {
     if (stage.view === 'timer') return stage.seconds;
     return stage.reps * stage.phases.reduce((sum, phase) => sum + phase.seconds, 0) * slowness;
@@ -527,7 +668,33 @@
 
   // サーブは縦の動きが要点なので、横から見た図にする。右がネット側。角度は0度が真上、時計回りが正。
   // u は 0=構え、0.5=球を上げ終わり、0.76=打点、1=振り終わり、2=構えに戻る。ball は手の中、ラケットの面、または図の上の位置。
+  const SMASH_TOP = { lean: -4, toss: 22, upper: 270, fore: -10, racket: 15, weight: 'back' };
+  const SMASH_READY = { lean: 0, toss: 110, upper: 140, fore: 60, racket: 40, weight: 'both' };
+  const SMASH_BACK = { lean: 0, toss: 110, upper: 500, fore: 60, racket: 40, weight: 'both', ball: null };
   const SERVE_KEYS = {
+    smash: [
+      { u: 0, ...SMASH_READY, ball: [322, 70] },
+      { u: 0.3, ...SMASH_TOP, ball: [262, 22] },
+      { u: 0.5, ...SMASH_TOP, shift: -42, ball: [205, 14] },
+      { u: 0.64, lean: 6, toss: 60, upper: 305, fore: -105, racket: -170, shift: -38, ball: [172, 32], weight: 'front' },
+      { u: 0.76, lean: 16, toss: 125, upper: 372, fore: 12, racket: 14, shift: -32, ball: 'racket', weight: 'front' },
+      { u: 1, lean: 22, toss: 160, upper: 490, fore: 170, racket: 200, shift: -26, ball: [330, 300], weight: 'front' },
+      { u: 2, ...SMASH_BACK },
+    ],
+    'smash-late': [
+      { u: 0, ...SMASH_READY, ball: [322, 70] },
+      { u: 0.5, ...SMASH_READY, ball: [205, 14] },
+      { u: 0.64, lean: -8, toss: 120, upper: 60, fore: -20, racket: -30, ball: [160, 26], weight: 'back' },
+      { u: 0.76, lean: -18, toss: 130, upper: 8, fore: 0, racket: 0, ball: 'racket', weight: 'back' },
+      { u: 1, lean: -14, toss: 140, upper: 80, fore: 80, racket: 85, ball: [330, 120], weight: 'back' },
+      { u: 2, ...SMASH_READY, ball: null },
+    ],
+    point: [
+      { u: 0, ...SMASH_READY, ball: null },
+      { u: 0.5, ...SMASH_TOP, ball: null },
+      { u: 1, ...SMASH_TOP, ball: null },
+      { u: 2, ...SMASH_READY, ball: null },
+    ],
     loose: [
       { u: 0, lean: 0, toss: 130, upper: 140, fore: 110, racket: 80, ball: 'hand', weight: 'both' },
       { u: 0.2, lean: 0, toss: 160, upper: 185, fore: 185, racket: 185, ball: 'hand', weight: 'both' },
@@ -557,8 +724,8 @@
     ],
   };
   function serveJoints(key) {
-    const hip = [147 + key.lean * 0.6, 238];
-    const shoulder = [147 + key.lean, 165];
+    const hip = [147 + key.shift + key.lean * 0.6, 238];
+    const shoulder = [147 + key.shift + key.lean, 165];
     const elbow = polar(shoulder, key.upper, 34);
     const hand = polar(elbow, key.fore, 34);
     return { hip, shoulder, elbow, hand, tossHand: polar(shoulder, key.toss, 68), throat: polar(hand, key.racket, 27), head: polar(hand, key.racket, 46), tip: polar(hand, key.racket, 66) };
@@ -568,15 +735,15 @@
     return key.ball === 'racket' ? joints.head : key.ball;
   }
   function servePose(u, style = 'loose') {
-    const keys = SERVE_KEYS[style];
+    const keys = SERVE_KEYS[style].map((key) => ({ shift: 0, ...key }));
     const next = Math.max(1, keys.findIndex((key) => key.u >= u));
     const [a, b] = [keys[next - 1], keys[next]];
     const t = (u - a.u) / (b.u - a.u);
-    const joints = serveJoints(Object.fromEntries(['lean', 'toss', 'upper', 'fore', 'racket'].map((name) => [name, mix(a[name], b[name], t)])));
+    const joints = serveJoints(Object.fromEntries(['shift', 'lean', 'toss', 'upper', 'fore', 'racket'].map((name) => [name, mix(a[name], b[name], t)])));
     const held = a.ball === 'hand' && b.ball === 'hand';
     const [from, to] = [serveBall(a), serveBall(b)];
-    const ball = held ? joints.tossHand : to && from.map((value, i) => mix(value, to[i], t));
-    return { ...joints, racket: mix(a.racket, b.racket, t), ball, weight: t < 0.5 ? a.weight : b.weight };
+    const ball = held ? joints.tossHand : from && to && from.map((value, i) => mix(value, to[i], t));
+    return { ...joints, shift: mix(a.shift, b.shift, t), racket: mix(a.racket, b.racket, t), ball, weight: t < 0.5 ? a.weight : b.weight };
   }
 
   // ボレーの見本。バック側は、同じ手のまま体の反対側に面を作る。
@@ -673,7 +840,7 @@
   }
   const sideAt = (stage, rep) => (rep <= stage.reps / 2 ? 'fore' : 'back');
 
-  const core = { BODY, BACKHANDS, stageFor, backhandPose, backhandFeet, polar, servePose, serveFeet: FEET.serve, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt };
+  const core = { BODY, BACKHANDS, stageFor, backhandPose, backhandFeet, polar, servePose, serveFeet: FEET.serve, smashFeet: { ...FEET.serve, ready: FEET.ready }, PHASES, TESTS, PLAN_MONTHS, monthsSince, phaseAt, targetOf, latestTest, weakestStroke, menuFor, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt };
   if (typeof module !== 'undefined') module.exports = core;
   else root.Core = core;
 })(globalThis);

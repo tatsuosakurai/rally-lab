@@ -1,5 +1,5 @@
 (() => {
-  const { BODY, BACKHANDS, stageFor, backhandPose, backhandFeet, polar, servePose, serveFeet, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt } = Core;
+  const { smashFeet, PHASES, TESTS, PLAN_MONTHS, monthsSince, phaseAt, targetOf, latestTest, weakestStroke, menuFor, BODY, BACKHANDS, stageFor, backhandPose, backhandFeet, polar, servePose, serveFeet, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt } = Core;
   // 前身の「ゆるフォア」で付けた記録を引き継ぐため、保存名は変えない。
   const KEY = 'loose-forehand';
   const SLOW = 1.3;
@@ -8,7 +8,7 @@
   const PROGRESS = { new: '', trying: '練習中', passed: 'できた', kept: '定着' };
 
   const app = document.getElementById('app');
-  const state = { sets: [], stroke: 'forehand', hand: 'right', stance: 'square', backhand: 'two', slow: false, voice: true, ...load() };
+  const state = { sets: [], results: [], start: null, spot: 'home', stroke: 'forehand', hand: 'right', stance: 'square', backhand: 'two', slow: false, voice: true, ...load() };
   let canSave = true;
   // 埋め込み表示や閲覧設定によっては保存が拒まれる。その場合も練習は続けられるようにする。
   function load() {
@@ -99,17 +99,17 @@
   function serveFigure(u, style = 'loose') {
     const pose = servePose(u, style);
     const points = [];
-    if (style !== 'toss' && u <= 1) for (let v = 0.5; v <= u; v += 0.01) points.push(at(servePose(v, style).tip));
+    if (!['toss', 'point'].includes(style) && u <= 1) for (let v = 0.5; v <= u; v += 0.01) points.push(at(servePose(v, style).tip));
     const foot = (x, key, name) => {
       const loaded = pose.weight === key || pose.weight === 'both';
       return `<rect x="${x - 14}" y="308" width="34" height="14" rx="7" fill="${loaded ? '#fff' : '#174a86'}" stroke="#fff" stroke-width="2"/><text x="${x + 3}" y="341" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">${name}</text>`;
     };
     const limb = (from, to, color, width) => `<path d="M${at(from)}L${at(to)}" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>`;
-    return `<svg viewBox="-15 0 350 350" role="img" aria-label="横から見たサーブの動き。右がネット側">
+    return `<svg viewBox="-15 0 350 350" role="img" aria-label="横から見た${/smash|point/.test(style) ? 'スマッシュ' : 'サーブ'}の動き。右がネット側">
       <path class="court-line" d="M-15 323H335"/>
       <polyline class="trail" points="${points.join(' ')}"/>
-      ${limb(pose.hip, [112, 306], '#6f9fd3', 15)}${limb(pose.hip, [180, 306], '#6f9fd3', 15)}
-      ${foot(112, 'back', '後ろ')}${foot(180, 'front', '前')}
+      ${limb(pose.hip, [112 + pose.shift, 306], '#6f9fd3', 15)}${limb(pose.hip, [180 + pose.shift, 306], '#6f9fd3', 15)}
+      ${foot(112 + pose.shift, 'back', '後ろ')}${foot(180 + pose.shift, 'front', '前')}
       ${limb(pose.shoulder, pose.tossHand, '#6f9fd3', 11)}
       ${limb(pose.hip, pose.shoulder, '#6f9fd3', 24)}
       <circle cx="${pose.shoulder[0].toFixed(1)}" cy="${pose.shoulder[1] - 34}" r="16" fill="#9fc4ec"/>
@@ -147,6 +147,10 @@
     if (stage.stroke === 'backhand') {
       const turn = state.backhand === 'two' ? '両手打ちは、打つときに腰と肩を正面へ回します。' : '片手打ちは、打つときも腰と肩を横に向けたままにします。';
       return `<p>横を向いて後ろの足に乗り、利き手側の足を前へ踏み出します。${turn}</p><div class="feet">${[['構える', 0], ['引く', 0.4], ['打つ', 0.6]].map(([caption, u]) => footFigure(caption, backhandFeet(u, state.backhand), backhandPose(u, 'loose', state.backhand).trunk)).join('')}</div>`;
+    }
+    if (stage.stroke === 'smash') {
+      const row = [['構える', 'ready', 0], ['横を向く', 'lift', 95], ['打つ', 'hit', 10]];
+      return `<p>利き手側の足を引いて横を向き、後ろの足に乗ります。打つときは前の足へ乗ります。</p><div class="feet">${(stage.motion === 'point' ? row.slice(0, 2) : row).map(([caption, key, trunk]) => footFigure(caption, smashFeet[key], trunk)).join('')}</div>`;
     }
     if (stage.stroke === 'serve') {
       const row = [['構える', 'ready', 80], ['上げる', 'lift', 95], ['打つ', 'hit', 10]];
@@ -224,6 +228,7 @@
             <span class="small">${PROGRESS[status]}</span></a></li>`;
         }).join('')}</ol>
         <p class="small muted">2セット続けてできたら「できた」、別の日にもできたら「定着」です。どの段階からでも始められます。</p>
+        <p><a href="#plan">${state.start ? '計画の「今日のメニュー」を見る' : '2年で上級を目指す計画を見る'}</a></p>
       </div>`;
     onStrokeChange(home);
   }
@@ -270,7 +275,7 @@
           <div class="stack" id="feet">${feetGuide(stage)}</div>
           ${stage.view === 'grip' ? '' : '<p class="small muted">上がネットや壁の側です。白い足に体重を乗せます。間隔と角度は、位置関係を伝えるためのおおよその図です。</p>'}
           <details><summary>${BASIS[stage.basis.level]}</summary><p>${stage.basis.text}</p>${sourceList(stage.basis.sources)}</details>
-          <p class="notice">周りに人や物がないことを確かめてください。室内では、照明と天井にも当たらないか、先にゆっくり1回振って確かめます。壁打ちは、球を打ってよい場所で行ってください。手首、ひじ、肩に痛みがあるときは始めないでください。${stage.stroke === 'serve' ? 'サーブは肩を多く使うので、肩が重くなったらその日は終わりにします。' : ''}</p>
+          <p class="notice">周りに人や物がないことを確かめてください。室内では、照明と天井にも当たらないか、先にゆっくり1回振って確かめます。壁打ちは、球を打ってよい場所で行ってください。手首、ひじ、肩に痛みがあるときは始めないでください。${['serve', 'smash'].includes(stage.stroke) ? `${strokeName(stage.stroke)}は肩を多く使うので、肩が重くなったらその日は終わりにします。` : ''}</p>
         </div>
         <form class="settings section">
           <h2>練習の設定</h2>
@@ -428,6 +433,7 @@
       <div class="wrap stack">
         <p>今の握りの強さは <strong>${last.tension}</strong>、この段階の目安は <strong>2〜${stageById(last.stage).limit}</strong> です。目安はこのアプリの仮の値なので、自分の変化を見るために使ってください。</p>
         <p class="muted">疲れると力みやすくなります。続ける前に1分ほど休みましょう。</p>
+        ${state.start ? '<p><a href="#plan">今日のメニューへ戻る</a></p>' : ''}
         <p><a href="#home">今日はここまでにする</a></p>
       </div>`;
   }
@@ -521,6 +527,24 @@
       ],
       sources: ['kovacs', 'ta', 'lta-serve', 'tcom', 'pyc', 'feel'],
     },
+    smash: {
+      title: '横を向いて、下へ入る',
+      view: '横から見た動きです。右がネット側です。',
+      figure: (u, style) => serveFigure(u, style === 'loose' ? 'smash' : 'smash-late'),
+      start: 0.5,
+      styles: [['loose', '準備してから打つ'], ['tense', '準備が遅れて打つ']],
+      explain: {
+        loose: '高い球を見たらすぐ横を向き、反対の手で指さしながら下がります。足を止め、前の足へ乗りながら、投げる動きで打ちます。',
+        tense: '正面を向いたまま待ち、球が来てから腕を上げます。体が後ろへ倒れ、腕だけで打つことになります。',
+      },
+      points: [
+        ['最初の動きは、横を向くことです', '豪州の指針は、横を向き、反対の手で球を追い、投げる動きで打つ順番を示しています。サーブと同じ動きを、短い準備で行います。'],
+        ['打つ前に、足で合わせます', '落ちる場所を早く読み、細かい足で下へ入ってから振ることを、コーチが勧めています。後ろ向きに走ると転びやすいので、横向きのまま下がります。'],
+        ['強さより、同じ場所へ続けて打ちます', 'スクールの上級の目安には、スマッシュの安定感が入っています。速さは、続けて打てるようになってから上げます。'],
+        ['待つ間は緩く、当たる瞬間だけ強まります', 'あるコーチは、握りの強さ2で準備し、当たる瞬間に5から6になると説明しています。ここでは、振り始めるまでの力だけを採点します。'],
+      ],
+      sources: ['ta', 'tcom-wall', 'snap', 'bear', 'feel'],
+    },
   };
 
   function learn() {
@@ -581,6 +605,108 @@
     onHandsChange(learn);
   }
 
+  // ---- 2年の計画 ----
+  const today = () => new Date().toLocaleDateString('sv-SE');
+  function monthLabel(offset) {
+    const [year, month] = state.start.split('-').map(Number);
+    return new Date(year, month - 1 + offset, 1).toLocaleDateString('ja-JP', { year: 'numeric', month: 'long' });
+  }
+  const PLACES = { home: '家', wall: '壁打ち', court: 'コート' };
+  const LEVELS = `<h2>何ができれば上がれるか</h2>
+    <p><strong>中上級</strong>：一通りのショットを打て、深さやコースも操れる。</p>
+    <p><strong>上級</strong>：陣形を考えて動ける。サーブ、リターン、スマッシュが安定し、得意なショットがある。苦手な所を突かれても守れる。市民大会で1、2勝できる。</p>
+    <p class="small muted">スクールの級に全国共通の基準はありません。これはテニスベアの一覧にあるスクールの級の目安です。通っているスクールの基準があれば、そちらを優先してください。</p>`;
+  const WEEK = `<h2>1週間の目安</h2>
+    <p>家は3日、1回5分ほど。壁打ちは1〜2日、1回30分ほど。コートは1〜2日で、毎回少しでも試合形式を入れます。</p>
+    <p>家と壁だけでは、相手の球を読む力や陣形は身につきません。級を上げるには、コートでの練習と試合が必要です。</p>
+    <p class="small muted">回数、時期の分け方、測定の目標は、級の説明をもとにこのアプリで決めた仮の値です。この計画で上がれると確かめた研究はありません。</p>`;
+
+  function plan() {
+    if (!state.start) {
+      app.innerHTML = `
+        <section class="court"><div class="wrap stack">
+          <h1>1年で中上級、2年で上級へ</h1>
+          <p>3か月ごとに重点を変え、毎月の測定で遅れている種目を今日のメニューに入れます。</p>
+          <button class="primary wide" id="begin">今日から始める</button>
+        </div></section>
+        <div class="wrap stack">${LEVELS}${WEEK}<h2>参考にした資料</h2>${sourceList(['bear', 'ntrp', 'reid', 'tcom-wall'])}</div>`;
+      $('#begin').addEventListener('click', () => { state.start = today(); save(); plan(); scrollTo(0, 0); });
+      return;
+    }
+    const now = Date.now();
+    const month = monthsSince(state.start, now);
+    const index = phaseAt(state.start, now);
+    const phase = PHASES[index];
+    const weakest = weakestStroke(state.results, state.start, now);
+    const measured = (test) => state.results.some((result) => result.id === test.id && new Date(result.at).toLocaleDateString('sv-SE').slice(0, 7) === today().slice(0, 7));
+    const left = TESTS.filter((test) => !measured(test)).length;
+    const menu = () => {
+      if (state.spot === 'court') return `<p>${phase.court}</p><p><a href="../index.html">コートへ行く前に、陣形練習で立ち位置を確かめる</a></p>`;
+      const items = menuFor(state.spot, state, now).map(({ stage, done }) => `<li><a href="#stage-${stage.id}"><span><strong>${stage.title}</strong><br><span class="small muted">${strokeName(stage.stroke)}</span></span><span class="small">${done ? '済み' : '1セット'}</span></a></li>`).join('');
+      const extra = state.spot === 'wall' ? `<h3>この時期の課題（10分）</h3><p>${phase.wall}</p>${left ? `<p>今月まだ測っていない種目が${left}つあります。疲れる前に<a href="#measure" id="to-measure">測定</a>をします。</p>` : ''}` : '<p class="small muted">2つの種目を交互に行います。慣れた人には、混ぜた練習が役立つという報告があります。</p>';
+      return `<ol class="menu">${items}</ol>${extra}`;
+    };
+    app.innerHTML = `
+      <section class="court"><div class="wrap stack">
+        <h1>${phase.title}</h1>
+        <p>${phase.aim}</p>
+        <p class="small">${month >= PLAN_MONTHS ? '2年の計画を終えました。遅れている種目を続けましょう。' : `${index < 4 ? '1年目：中上級へ' : '2年目：上級へ'}　${month + 1}か月目 / ${PLAN_MONTHS}か月`}</p>
+      </div></section>
+      <div class="wrap">
+        <div class="stack">
+          <h2>今日のメニュー</h2>
+          <form id="place">${radios('place', Object.entries(PLACES), state.spot)}</form>
+          <div class="stack" id="menu">${menu()}</div>
+        </div>
+        <div class="section stack" id="measure">
+          <h2>月に1回の測定</h2>
+          <p>${weakest ? `いま目標からいちばん遠いのは「${strokeName(weakest)}」です。今日のメニューに入れています。` : state.results.length ? '測った種目は、今の目標に届いています。' : '最初に5種目を測ると、遅れている種目が分かります。2日に分けてもかまいません。'}</p>
+          ${TESTS.map((test) => {
+            const last = latestTest(state.results, test.id);
+            const history = state.results.filter((result) => result.id === test.id).slice(-6).map((result) => result.value).join('、');
+            return `<form class="test" data-test="${test.id}">
+              <h3>${test.title}</h3>
+              <p class="small">${test.how}</p>
+              <p>${last ? `前回 <strong>${last.value}</strong>` : '未測定'}　今の目標 <strong>${targetOf(test, state.start, now)}</strong>${test.unit}</p>
+              ${history.includes('、') ? `<p class="small muted">これまで：${history}</p>` : ''}
+              <div class="row"><label for="value-${test.id}">今回</label><input id="value-${test.id}" name="value" type="number" inputmode="numeric" min="0" max="${test.max}" step="1" required><button class="plain">記録する</button></div>
+            </form>`;
+          }).join('')}
+          <p class="small muted">サーブとスマッシュの測定は、肩を休めるため別の日にします。目標は6か月ごとに上がります。</p>
+        </div>
+        <div class="section stack">
+          <h2>2年の道のり</h2>
+          <ol class="road">${PHASES.map((item, i) => `<li ${i === index ? 'aria-current="step"' : ''}><strong>${item.title}</strong><br><span class="small muted">${monthLabel(i * 3)}から3か月　${item.aim}</span></li>`).join('')}</ol>
+          <label for="start">始めた日</label>
+          <input id="start" type="date" value="${state.start}" max="${today()}" required>
+          <p class="small muted">目標に届かず、同じ時期をもう一度続けたいときは、始めた日を3か月遅らせます。</p>
+        </div>
+        <div class="section stack">${LEVELS}${WEEK}<h2>参考にした資料</h2>${sourceList(['bear', 'ntrp', 'reid', 'tcom-wall'])}</div>
+      </div>`;
+    const toMeasure = () => $('#to-measure')?.addEventListener('click', (event) => { event.preventDefault(); $('#measure').scrollIntoView(); });
+    toMeasure();
+    $('#place').addEventListener('change', (event) => {
+      state.spot = event.target.value;
+      save();
+      $('#menu').innerHTML = menu();
+      toMeasure();
+    });
+    document.querySelectorAll('.test').forEach((form) => form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const id = form.dataset.test;
+      state.results.push({ at: Date.now(), id, value: Number(form.elements.value.value) });
+      save();
+      plan();
+      $(`[data-test="${id}"]`).scrollIntoView({ block: 'center' });
+    }));
+    $('#start').addEventListener('change', (event) => {
+      if (!event.target.reportValidity()) return;
+      state.start = event.target.value;
+      save();
+      plan();
+    });
+  }
+
   const dateText = (time) => new Date(time).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
   function chart(sets, stage) {
@@ -601,8 +727,12 @@
   }
 
   function log() {
-    if (state.sets.length === 0) {
+    if (state.sets.length === 0 && !state.results.length) {
       app.innerHTML = `<div class="wrap stack"><h1>記録はまだありません</h1><p>1セット練習すると、握りの強さの変化をここで見られます。</p><a class="primary wide" href="#home">練習を選ぶ</a></div>`;
+      return;
+    }
+    if (state.sets.length === 0) {
+      app.innerHTML = '<div class="wrap stack"><h1>練習の記録はまだありません</h1><p>測定の結果は「計画」で見られます。</p><a class="primary wide" href="#plan">計画を開く</a></div>';
       return;
     }
     const used = [...STAGES, ...RETIRED_STAGES].filter((stage) => state.sets.some((set) => set.stage === stage.id));
@@ -642,6 +772,7 @@
     if (event.target.returnValue !== 'erase') return;
     event.target.returnValue = '';
     state.sets = [];
+    state.results = [];
     save();
     route();
   });
@@ -652,10 +783,10 @@
     const [, name, id] = location.hash.match(/^#([a-z]+)-?(.*)$/) || ['', ''];
     const found = stageById(id);
     const stage = found && name !== 'stage' ? stageFor(found, state.backhand) : found;
-    const screens = { learn, log, result, pain };
+    const screens = { plan, learn, log, result, pain };
     const stageScreens = { stage: stagePage, play, check };
     document.querySelectorAll('[data-nav]').forEach((link) => {
-      const current = link.dataset.nav === (name === 'learn' || name === 'log' ? name : 'home');
+      const current = link.dataset.nav === (['plan', 'learn', 'log'].includes(name) ? name : 'home');
       if (current) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     });
