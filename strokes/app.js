@@ -118,7 +118,7 @@
       return `<rect x="${x - 14}" y="308" width="34" height="14" rx="7" fill="${loaded ? '#fff' : '#174a86'}" stroke="#fff" stroke-width="2"/><text x="${x + 3}" y="341" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">${name}</text>`;
     };
     const limb = (from, to, color, width) => `<path d="M${at(from)}L${at(to)}" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>`;
-    return `<svg viewBox="-15 0 350 350" role="img" aria-label="横から見た${/smash|point/.test(style) ? 'スマッシュ' : 'サーブ'}の動き。右がネット側">
+    return `<svg viewBox="-15 0 350 350" role="img" aria-label="横から見た${/lob/.test(style) ? 'ロブ' : /smash|point/.test(style) ? 'スマッシュ' : 'サーブ'}の動き。右がネット側">
       <path class="court-line" d="M-15 323H335"/>
       <polyline class="trail" points="${points.join(' ')}"/>
       ${limb(pose.hip, [112 + pose.shift, 306], '#6f9fd3', 15)}${limb(pose.hip, [180 + pose.shift, 306], '#6f9fd3', 15)}
@@ -160,6 +160,13 @@
     if (stage.stroke === 'backhand') {
       const turn = state.backhand === 'two' ? '両手打ちは、打つときに腰と肩を正面へ回します。' : '片手打ちは、打つときも腰と肩を横に向けたままにします。';
       return `<p>横を向いて後ろの足に乗り、利き手側の足を前へ踏み出します。${turn}</p><div class="feet">${[['構える', 0], ['引く', 0.4], ['打つ', 0.6]].map(([caption, u]) => footFigure(caption, backhandFeet(u, state.backhand), backhandPose(u, 'loose', state.backhand).trunk)).join('')}</div>`;
+    }
+    if (stage.stroke === 'lob') {
+      const back = stage.motion === 'lob-back';
+      const row = (feetAt, trunkAt) => [['構える', 0], ['低く引く', 0.4], ['打つ', 0.6]].map(([caption, u]) => footFigure(caption, feetAt(u), trunkAt(u))).join('');
+      return `<p>${back ? '下がった先で、後ろの足に乗ったまま打ちます。打ち終えたら、その足で床を押して戻ります。' : 'ふつうのストロークと同じように横を向き、反対の足を前へ踏み出します。'}</p>
+        <h3>フォア側</h3><div class="feet">${row((u) => forehandFeet(u, back ? 'open' : 'square'), (u) => poseAt(u).trunk)}</div>
+        ${back ? '<p>バック側は、左右を入れ替えます。</p>' : `<h3>バック側</h3><div class="feet">${row((u) => backhandFeet(u, state.backhand), (u) => backhandPose(u, 'loose', state.backhand).trunk)}</div>`}`;
     }
     if (stage.stroke === 'return') {
       const row = (side) => [['構える', 0], ['引く', 0.4], ['打つ', 0.6]].map(([caption, u]) => footFigure(caption, returnFeet(u, side, state.backhand), returnPose(u, 'short', side, state.backhand).trunk)).join('');
@@ -379,7 +386,7 @@
           $('#word').textContent = position.remaining;
           once('begin', () => { tone(880, 0.4); say('始めましょう'); });
         } else {
-          const side = ['volley', 'return'].includes(stage.view) ? sideAt(stage, position.rep) : null;
+          const side = ['volley', 'return', 'lob'].includes(stage.stroke) ? sideAt(stage, position.rep) : null;
           $('#count').textContent = `${position.rep} / ${stage.reps} 回${side ? `　${SIDES[side]}` : ''}`;
           $('#word').textContent = position.phase.label;
           $('#figure').innerHTML = playFigure(stage, position);
@@ -564,6 +571,26 @@
         ['最初の4球が、点の多くを決めます', '英国の協会は、点の約7割が最初の4球までに決まると説明しています。サーブとリターンを一緒に鍛える理由です。'],
       ],
       sources: ['lta-return', 'tcom-return', 'ta', 'sp-return', 'sp-short'],
+    },
+    lob: {
+      title: '下から、高く上げる',
+      view: '横から見た動きです。右がネット側です。',
+      figure: (u, style) => serveFigure(u, { loose: 'lob', back: 'lob-back', tense: 'lob-flat' }[style]),
+      start: 0.4,
+      styles: [['loose', '持ち上げる'], ['back', '下がって打つ'], ['tense', '前へ振る']],
+      explain: {
+        loose: 'ひざを曲げて球の下へ入り、面を少し上に向けて、下からゆっくり持ち上げます。手は頭より高い所で終わります。',
+        back: '押し込まれたときの形です。下がった先で後ろの足に乗ったまま、同じように持ち上げます。球が空にある間に戻ります。',
+        tense: '普段の強い球と同じように前へ振っています。球が低く飛び、前にいる相手に届いてしまいます。',
+      },
+      points: [
+        ['守りのロブは、面を開きます', 'コーチは、面を上に向けて、高さと深さを狙うよう勧めています。1球で決めるのではなく、点の取り合いに戻るための球です。'],
+        ['普段よりゆっくり、高く終えます', '大学の教材は、下から上への動きはストロークと同じで、振りはゆっくり、終わりは高くと説明しています。'],
+        ['迷ったら、もっと高く上げます', '高い球ほど戻る時間が増え、相手はスマッシュを打ちにくくなります。深く落ちやすくもなります。'],
+        ['攻めのロブは、速く振って回転をかけます', '相手が前に詰めたときに使う、難しいほうのロブです。先に守りのロブを安定させ、2年目の「回転を使い分ける」時期に試します。'],
+        ['切って打つかどうかは、教え方が分かれます', '大学の教材は、切らずに順回転をかけるよう勧めています。面を開いて持ち上げるコーチもいます。ここでは、速く振らずに済む後者から始めます。'],
+      ],
+      sources: ['tcom-lob', 'tcom-high', 'uga-lob'],
     },
     smash: {
       title: '横を向いて、下へ入る',

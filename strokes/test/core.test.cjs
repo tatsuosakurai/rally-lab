@@ -98,7 +98,7 @@ test('見本は振り終わりから構えまで飛ばずにつながる', () =>
 });
 
 test('種目ごとに最初の段階から始められる', () => {
-  assert.deepEqual(STROKES.map(({ id }) => advise([], id).stage), ['notice', 'back-ready', 'volley-set', 'serve-toss', 'return-short', 'smash-point']);
+  assert.deepEqual(STROKES.map(({ id }) => advise([], id).stage), ['notice', 'back-ready', 'volley-set', 'serve-toss', 'return-short', 'lob-lift', 'smash-point']);
 });
 
 test('フォアハンドの合間にボレーを練習しても、それぞれの続きから進める', () => {
@@ -294,8 +294,8 @@ test('スマッシュの見本では、横を向いて下がってから、前�
   assert.ok(hit.ball[0] > hit.shoulder[0] + 10 && hit.weight === 'front');
 });
 
-test('スマッシュの見本は、どの動きも飛ばずにつながって構えへ戻る', () => {
-  for (const style of ['smash', 'smash-late', 'point']) {
+test('スマッシュとロブの見本は、どの動きも飛ばずにつながって構えへ戻る', () => {
+  for (const style of ['smash', 'smash-late', 'point', 'lob', 'lob-back', 'lob-flat']) {
     for (let u = 0.005; u <= 2; u += 0.005) {
       const [a, b] = [servePose(u - 0.005, style), servePose(u, style)];
       for (const part of ['hand', 'tip', 'tossHand']) assert.ok(distance(a[part], b[part]) < 16, `${style} ${part} ${u}`);
@@ -410,4 +410,23 @@ test('リターンの見本は、飛ばずに動いて構えへ戻り、運ぶ�
       assert.equal(returnPose(1, 'short-carry', side, hands).arm, returnPose(0.6, 'short-carry', side, hands).arm);
     }
   }
+});
+
+test('ロブの見本では、球より低い所から面を上に向けて当て、頭より高く終える', () => {
+  for (const style of ['lob', 'lob-back']) {
+    const [low, hit, end] = [0.5, 0.6, 1].map((u) => servePose(u, style));
+    assert.ok(low.head[1] > hit.head[1] + 10, style);
+    assert.ok(hit.racket > 90 && hit.racket < 160, style);
+    assert.ok(distance(hit.ball, hit.head) < 0.01 && hit.head[0] > hit.shoulder[0] + 20, style);
+    assert.ok(end.hand[1] < end.shoulder[1] - 50, style);
+    assert.ok(end.ball[1] < hit.ball[1] - 200, style);
+  }
+  assert.ok(servePose(1, 'lob-flat').ball[1] > servePose(1, 'lob').ball[1] + 150);
+});
+
+test('ロブのラケットは地面に触れず、下がって打つ形では後ろの足に乗り続ける', () => {
+  for (const style of ['lob', 'lob-back', 'lob-flat']) {
+    for (let u = 0; u <= 2; u += 0.01) assert.ok(servePose(u, style).tip[1] < 318, `${style} ${u}`);
+  }
+  for (const u of [0.4, 0.5, 0.6, 0.9]) assert.equal(servePose(u, 'lob-back').weight, 'back');
 });

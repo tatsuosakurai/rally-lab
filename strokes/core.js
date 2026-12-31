@@ -42,6 +42,15 @@
     through: { label: '振り切る', say: null, level: 3, u: [0.76, 1] },
     release: { label: '抜く', say: '抜いて', level: 2, u: [1, 2] },
   };
+  const LOB = {
+    ready: { label: '構える', say: '構えて', level: 2, u: [0, 0] },
+    low: { label: '低く引く', say: '下げて', level: 2, u: [0, 0.4] },
+    back: { label: '下がる', say: '下がって', level: 2, u: [0, 0.4] },
+    lift: { label: '持ち上げる', say: '上げて', level: 3, u: [0.4, 1] },
+    release: { label: '抜く', say: '抜いて', level: 2, u: [1, 2] },
+    recover: { label: '前へ戻る', say: '戻って', level: 2, u: [1, 2] },
+  };
+  const lob = (key, seconds) => ({ ...LOB[key], seconds });
   const smash = (key, seconds) => ({ ...SMASH[key], seconds });
   const serve = (key, seconds) => ({ ...SERVE[key], seconds });
 
@@ -51,6 +60,7 @@
     { id: 'volley', name: 'ボレー' },
     { id: 'serve', name: 'サーブ' },
     { id: 'return', name: 'リターン' },
+    { id: 'lob', name: 'ロブ' },
     { id: 'smash', name: 'スマッシュ' },
   ];
 
@@ -431,6 +441,76 @@
       seconds: 90,
     },
     {
+      id: 'lob-lift',
+      stroke: 'lob',
+      title: '下から、高く上げる',
+      place: '家（腕を上げられる広さ）',
+      small: '腕が天井や照明に当たるときは、クッションにひざをついて行います。',
+      needs: 'タオル',
+      goal: '低い所から頭の上まで、ゆっくり振る',
+      steps: [
+        '半分に折ったタオルの端を利き手で持ち、体の前で構える。',
+        '「下げて」の声で横を向き、ひざを曲げて、手を腰より低く下ろす。',
+        '「上げて」の声で、ひざを伸ばしながら、手を頭より高い所まで持ち上げる。',
+        '前半はフォア側、後半はバック側で行う。',
+      ],
+      cue: '球を、屋根の上へ乗せる',
+      question: '急がずに、頭の上まで持ち上げられましたか',
+      when: '構えてから持ち上げ終わるまで',
+      basis: { level: 'coach', text: '下から上へ、普段のストロークよりゆっくり振り、高い所で終えると、大学の教材が説明しています。ひざを曲げて球の下へ入ることは、コーチが勧めています。タオルで行う部分は、このアプリで加えたものです。', sources: ['uga-lob', 'tcom-lob'] },
+      limit: 3,
+      view: 'serve',
+      motion: 'lob',
+      reps: 10,
+      phases: [lob('ready', 1.4), lob('low', 1), lob('lift', 1.4), lob('release', 2)],
+    },
+    {
+      id: 'lob-back',
+      stroke: 'lob',
+      title: '下がって、時間を作る',
+      place: '家（横向きに2歩下がれる広さ）',
+      small: '下がれないときは、その場で足踏みします。腕が天井や照明に当たるときは、手を肩の高さで止めます。',
+      needs: 'タオル',
+      goal: '押し込まれても、慌てずに高く返して戻る',
+      steps: [
+        '「下がって」の声で横を向き、小さく2歩下がりながら、手を低く下ろす。後ろ向きには走らない。',
+        '後ろの足で止まり、「上げて」の声で、手を頭の上までゆっくり持ち上げる。',
+        '「戻って」の声で、すぐ元の位置へ戻って構える。',
+        '前半はフォア側、後半はバック側で行う。',
+      ],
+      cue: '球が空にある間に、元の場所へ戻る',
+      question: '下がっても、ゆっくり持ち上げられましたか',
+      when: '構えてから持ち上げ終わるまで',
+      basis: { level: 'coach', text: '守りのロブは動きながら練習し、後ろの足に乗って打つ形も使うよう、コーチが勧めています。高く上げるほど、戻る時間が増えます。後ろへ2歩という動きは、このアプリで決めたものです。', sources: ['tcom-lob', 'tcom-high'] },
+      limit: 4,
+      view: 'serve',
+      motion: 'lob-back',
+      reps: 8,
+      phases: [lob('ready', 1.4), lob('back', 1.2), lob('lift', 1.2), lob('recover', 2.2)],
+    },
+    {
+      id: 'lob-wall',
+      stroke: 'lob',
+      title: '壁の高い所へ当てる',
+      place: '壁打ちができる場所（できれば高さ4メートル以上の壁）',
+      small: '壁が4メートルより低いときは、上端から1メートル以上下に目印を決めます。',
+      needs: 'ラケットと球',
+      goal: '力まずに、同じ高さへ持ち上げる',
+      steps: [
+        '壁から5メートルほど離れ、高さ2〜3メートルの間に目印を決める。',
+        '球を落とし、面を少し上に向けて、下からゆっくり持ち上げる。フォアとバックを交互に行う。',
+        '最初は、返ってきた球を手で捕る。3回続けて目印に当たったら、1回弾ませて続ける。',
+        '壁を越えそうなら、力ではなく面の向きで低くする。',
+      ],
+      cue: '壁の高い所へ、球をそっと置く',
+      question: '決めた高さに当てられましたか',
+      when: '構えてから振り始めるまで',
+      basis: { level: 'coach', text: '守りのロブは面を開き、強さより高さと深さを狙うよう、コーチが勧めています。壁に当てる練習にした部分と、距離や高さは、このアプリで決めた仮の目安です。', sources: ['tcom-lob', 'tcom-high'] },
+      limit: 4,
+      view: 'timer',
+      seconds: 90,
+    },
+    {
       id: 'smash-point',
       stroke: 'smash',
       title: '横を向いて、指さす',
@@ -506,6 +586,9 @@
     trial: 'このアプリ独自の試み',
   };
   const SOURCES = {
+    'tcom-lob': { title: 'Tennis.com：コーチが教えるロブ', url: 'https://www.tennis.com/news/articles/master-every-stroke-lob' },
+    'tcom-high': { title: 'Tennis.com：ロブは高く上げる', url: 'https://tennis.com/news/articles/tip-hit-your-lobs-higher' },
+    'uga-lob': { title: 'ジョージア大学の教材：スマッシュとロブ', url: 'https://open.online.uga.edu/tennis/chapter/smashandlob' },
     'lta-return': { title: '英国テニス協会：リターンの基本', url: 'https://www.lta.org.uk/play/tennis-tips-and-techniques/simple-steps-to-improve-your-return-of-serve/' },
     'tcom-return': { title: 'Tennis.com：コーチが教えるリターン', url: 'https://tennis.com/news/articles/master-every-stroke-return-of-serve' },
     'sp-return': { title: 'Sportplan：壁を使うサーブとリターン', url: 'https://www.sportplan.net/drills/Tennis/Serve-and-Return/React-After-The-Serve-TTH2705145.jsp' },
@@ -620,7 +703,7 @@
     { title: '深く返す', aim: '相手を後ろに下げる長さで打つ', focus: ['backhand', 'forehand'], wall: '壁から8メートルに下がり、高さ2メートル前後に当てて、山なりの球で返す。', court: 'ラリーの球を、サービスラインより後ろへ落とす。' },
     { title: 'コースを打ち分ける', aim: '同じ構えから左右に打つ', focus: ['serve', 'forehand'], wall: '左右に3メートル離して的を2つ決め、同じ構えから交互に狙う。', court: '打つ前にコースを決める。セカンドサーブも、狙う側を決めてから打つ。' },
     { title: '苦手を減らす', aim: '一通りのショットを、試合で逃げずに使う', focus: ['volley', 'smash'], wall: '前半はフォアとバックのボレーを交互に、後半はスマッシュを続ける。', court: 'ゲームで苦手なショットを避けずに打つ。終わったら、失点の理由を1つ書き残す。' },
-    { title: '回転を使い分ける', aim: '攻める球と、時間を作る球を持つ', focus: ['backhand', 'serve'], wall: '下から上へ振る山なりの球と、切るように打つ低い球を、交互に打つ。', court: '攻められたら、スライスか高い球で時間を作って戻る。' },
+    { title: '回転を使い分ける', aim: '攻める球と、時間を作る球を持つ', focus: ['backhand', 'lob'], wall: '下から上へ振る山なりの球と、切るように打つ低い球を、交互に打つ。', court: '攻められたら、スライスかロブで時間を作って戻る。' },
     { title: 'サーブとリターンを固める', aim: '最初の2球で崩れない', focus: ['serve', 'return'], wall: '12メートルからセカンドサーブを10球打つ。そのあと壁から4メートルに立ち、小さく引いて早い返球を返す。', court: 'サーブやリターンの次の1球を、どこへ打つか決めてから始める。' },
     { title: '得意な形を作る', aim: '点を取れるショットを1つ持つ', focus: ['forehand', 'volley'], wall: '得意なショットを1つ決める。2球は7割で返し、3球目だけ強く狙う。', court: '得意な形に持ち込めた回数を数える。決まったかどうかより、形を作れたかを見る。' },
     { title: '試合で出す', aim: '陣形と守りも含めて、点の取り方を選ぶ', focus: ['smash', 'backhand'], wall: '試合前のつもりで、測定の全種目を1回ずつ行う。', court: '市民大会か草トーナメントに出る。苦手な所を突かれたら、まず深く返して守る。' },
@@ -633,6 +716,7 @@
     { id: 'second', stroke: 'serve', title: 'セカンドサーブ', how: '壁から12メートル。試合で入れにいく速さで10球打ち、高さ1〜2メートルの間に当たった数を数える。', unit: '/10球', max: 10, targets: [5, 7, 8, 9] },
     { id: 'net', stroke: 'volley', title: 'ボレーの交互打ち', how: '壁から2メートル、ノーバウンド。フォアとバックを交互に続けた回数を数える。', unit: '回', max: 999, targets: [10, 20, 35, 50] },
     { id: 'quick', stroke: 'return', title: '早い返球への対応', how: '壁から4メートル、1バウンド。小さく引いて返し、フォアとバックを合わせて続いた回数を数える。', unit: '回', max: 999, targets: [8, 15, 25, 40] },
+    { id: 'height', stroke: 'lob', title: 'ロブの高さ', how: '壁から5メートル。球を落として下から持ち上げ、フォアで5球、バックで5球打つ。高さ2〜3メートルの間に当たった数を数える。壁が低いときは、上端の1メートル下から2メートル下までを、毎回狙う。', unit: '/10球', max: 10, targets: [5, 7, 8, 9] },
     { id: 'overhead', stroke: 'smash', title: 'スマッシュの連続', how: '壁の手前の地面へ打ち、高く返った球をまた打つ。続いた回数を数える。', unit: '回', max: 999, targets: [3, 6, 10, 15] },
   ];
   function monthsSince(start, now) {
@@ -766,7 +850,32 @@
   const SMASH_TOP = { lean: -4, toss: 22, upper: 270, fore: -10, racket: 15, weight: 'back' };
   const SMASH_READY = { lean: 0, toss: 110, upper: 140, fore: 60, racket: 40, weight: 'both' };
   const SMASH_BACK = { lean: 0, toss: 110, upper: 500, fore: 60, racket: 40, weight: 'both', ball: null };
+  const LOB_READY = { lean: 0, toss: 110, upper: 140, fore: 60, racket: 40, weight: 'both', ball: null };
   const SERVE_KEYS = {
+    // ラケットが真下より前へ傾いているほど、面は上を向く。
+    lob: [
+      { u: 0, ...LOB_READY, ball: [322, 130] },
+      { u: 0.4, lean: -4, toss: 80, upper: 205, fore: 205, racket: 225, ball: [250, 316], weight: 'back' },
+      { u: 0.5, lean: 2, toss: 90, upper: 178, fore: 165, racket: 180, ball: [232, 278], weight: 'front' },
+      { u: 0.6, lean: 6, toss: 100, upper: 150, fore: 120, racket: 145, ball: 'racket', weight: 'front' },
+      { u: 1, lean: 8, toss: 130, upper: 45, fore: 5, racket: -10, ball: [420, -250], weight: 'front' },
+      { u: 2, ...LOB_READY },
+    ],
+    'lob-back': [
+      { u: 0, ...LOB_READY, ball: [322, 90] },
+      { u: 0.4, lean: -8, toss: 80, upper: 205, fore: 205, racket: 225, shift: -42, ball: [210, 316], weight: 'back' },
+      { u: 0.5, lean: -8, toss: 90, upper: 178, fore: 165, racket: 180, shift: -42, ball: [188, 278], weight: 'back' },
+      { u: 0.6, lean: -8, toss: 100, upper: 150, fore: 120, racket: 140, shift: -42, ball: 'racket', weight: 'back' },
+      { u: 1, lean: -6, toss: 130, upper: 45, fore: 5, racket: -10, shift: -42, ball: [360, -260], weight: 'back' },
+      { u: 2, ...LOB_READY },
+    ],
+    'lob-flat': [
+      { u: 0, ...LOB_READY, ball: [322, 130] },
+      { u: 0.4, lean: 0, toss: 80, upper: 235, fore: 245, racket: 262, ball: [250, 316], weight: 'back' },
+      { u: 0.6, lean: 8, toss: 100, upper: 130, fore: 105, racket: 178, ball: 'racket', weight: 'front' },
+      { u: 1, lean: 14, toss: 130, upper: 85, fore: 70, racket: 80, ball: [600, 170], weight: 'front' },
+      { u: 2, ...LOB_READY },
+    ],
     smash: [
       { u: 0, ...SMASH_READY, ball: [322, 70] },
       { u: 0.3, ...SMASH_TOP, ball: [262, 22] },
