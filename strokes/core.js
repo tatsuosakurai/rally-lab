@@ -7,6 +7,9 @@
     release: { label: '抜く', say: '抜いて', level: 2, u: [1, 2] },
     carry: { label: '前へ運ぶ', say: '運んで', level: 3, u: [0.4, 0.6] },
     hold: { label: '止める', say: null, level: 2, u: [0.6, 1] },
+    hop: { label: '跳ぶ', say: '跳んで', level: 2, u: [0, 0], hop: true },
+    step: { label: '前へ入る', say: null, level: 5, u: [0.4, 0.6], swish: true },
+    short: { label: '小さく引く', say: null, level: 2, u: [0, 0.4] },
   };
   const swing = (key, seconds) => ({ ...SWING[key], seconds });
 
@@ -47,6 +50,7 @@
     { id: 'backhand', name: 'バックハンド' },
     { id: 'volley', name: 'ボレー' },
     { id: 'serve', name: 'サーブ' },
+    { id: 'return', name: 'リターン' },
     { id: 'smash', name: 'スマッシュ' },
   ];
 
@@ -357,6 +361,76 @@
       seconds: 90,
     },
     {
+      id: 'return-short',
+      stroke: 'return',
+      title: '壁の前で、小さく引く',
+      place: '家（背中側に壁がある所）',
+      small: '壁を傷つけそうなときは、カーテンの前に立つか、ラケットの代わりに半分に折ったタオルを使います。',
+      needs: 'ラケット',
+      goal: '引きを小さくして、速い球に遅れない',
+      steps: [
+        '壁に背を向け、かかとから壁までラケット1本分（約70センチ）空けて構える。',
+        '「引いて」の声で体ごと横を向く。ラケットは壁に触れさせず、体の横で止める。',
+        '「運んで」の声で、体の前までゆっくり押し、止める。',
+        '前半はフォア側、後半はバック側で行う。',
+      ],
+      cue: 'ラケットを視界に入れておく',
+      question: '壁に触れず、体の向きだけで準備できましたか',
+      when: '構えてから止めるまで',
+      basis: { level: 'coach', text: '引きを普段より小さくすることは、豪州の指針とコーチの解説で一致しています。ネットを背にして、触れないように引く練習もあります。家の壁で代用する部分は、このアプリで加えたものです。', sources: ['ta', 'tcom-return', 'sp-short'] },
+      limit: 3,
+      view: 'return',
+      motion: 'short-carry',
+      wall: true,
+      reps: 10,
+      phases: [swing('ready', 1.4), swing('back', 1), swing('carry', 1), swing('hold', 0.8), swing('release', 1.8)],
+    },
+    {
+      id: 'return-step',
+      stroke: 'return',
+      title: '跳んで、前へ入る',
+      place: '家（前へ1歩踏み出せる広さ）',
+      small: '下の階に響くときは、跳ばずに、かかとを軽く浮かせてから沈みます。部屋が狭いときは、ラケットの代わりに半分に折ったタオルを使います。',
+      needs: 'ラケット',
+      goal: '着地からすぐ横を向き、前へ体重を乗せる',
+      steps: [
+        '相手が球を上げる姿を思い浮かべ、「跳んで」の声で両足で小さく跳ぶ。',
+        '着地したら、ラケットではなく体で横を向く。引きは小さくする。',
+        '反対の足を前へ踏み出し、体の前で小さく振る。',
+        '前半はフォア側、後半はバック側で行う。',
+      ],
+      cue: '来る球を、迎えに行く',
+      question: '着地から止まらずに、前へ入れましたか',
+      when: '構えてから振り始めるまで',
+      basis: { level: 'coach', text: '相手のサーブに合わせて小さく跳び、引きを小さくしても体重は前へ移すよう、コーチが教えています。声に合わせて1人で行う部分は、このアプリで加えたものです。', sources: ['tcom-return', 'lta-return', 'ta'] },
+      limit: 4,
+      view: 'return',
+      motion: 'short',
+      reps: 10,
+      phases: [swing('ready', 1.2), swing('hop', 0.7), swing('short', 0.6), swing('step', 0.4), swing('through', 0.6), swing('release', 2)],
+    },
+    {
+      id: 'return-wall',
+      stroke: 'return',
+      title: '出して、小さく返す',
+      place: '壁打ちができる場所',
+      needs: 'ラケットと球',
+      goal: '早い返球にも、小さい引きで間に合わせる',
+      steps: [
+        '壁から8メートルほど離れ、球を落として7割の速さで壁へ打つ。',
+        '打ったらすぐ構え、球が壁に当たる瞬間に小さく跳ぶ。',
+        '1回弾んだ球を、小さく引いて前で返す。次の球は打たずに止める。',
+        '3回続けて前で打てたら、1メートルずつ近づく。4メートルまでを目標にする。',
+      ],
+      cue: '来た勢いのまま、壁へ押し返す',
+      question: '体の前で打てましたか',
+      when: '構えてから振り始めるまで',
+      basis: { level: 'coach', text: '壁へサーブを打ち、返った球をすぐ打ち返す練習があります。壁に近いほど、反応の時間は短くなります。肩を休めるために落とした球で始めることと、距離は、このアプリで決めたものです。', sources: ['sp-return', 'lta', 'lta-return'] },
+      limit: 5,
+      view: 'timer',
+      seconds: 90,
+    },
+    {
       id: 'smash-point',
       stroke: 'smash',
       title: '横を向いて、指さす',
@@ -432,6 +506,10 @@
     trial: 'このアプリ独自の試み',
   };
   const SOURCES = {
+    'lta-return': { title: '英国テニス協会：リターンの基本', url: 'https://www.lta.org.uk/play/tennis-tips-and-techniques/simple-steps-to-improve-your-return-of-serve/' },
+    'tcom-return': { title: 'Tennis.com：コーチが教えるリターン', url: 'https://tennis.com/news/articles/master-every-stroke-return-of-serve' },
+    'sp-return': { title: 'Sportplan：壁を使うサーブとリターン', url: 'https://www.sportplan.net/drills/Tennis/Serve-and-Return/React-After-The-Serve-TTH2705145.jsp' },
+    'sp-short': { title: 'Sportplan：引きを小さくするリターン練習', url: 'https://www.sportplan.net/drills/Tennis/Serve-and-Return/Eliminate-unnecessary-backswing-TP0031.jsp' },
     'tcom-wall': { title: 'Tennis.com：コーチが勧める壁打ちの練習', url: 'https://www.tennis.com/news/articles/bouncing-off-the-walls-an-ode-to-the-backboard-and-5-practice-tips' },
     snap: { title: 'Sportplan：壁を使うスマッシュ練習', url: 'https://www.sportplan.net/drills/Tennis/Smash-Drills/Snap-It-Down-TTH2705144.jsp' },
     bear: { title: 'テニスベア：レベル一覧', url: 'https://www.tennisbear.net/level' },
@@ -543,9 +621,9 @@
     { title: 'コースを打ち分ける', aim: '同じ構えから左右に打つ', focus: ['serve', 'forehand'], wall: '左右に3メートル離して的を2つ決め、同じ構えから交互に狙う。', court: '打つ前にコースを決める。セカンドサーブも、狙う側を決めてから打つ。' },
     { title: '苦手を減らす', aim: '一通りのショットを、試合で逃げずに使う', focus: ['volley', 'smash'], wall: '前半はフォアとバックのボレーを交互に、後半はスマッシュを続ける。', court: 'ゲームで苦手なショットを避けずに打つ。終わったら、失点の理由を1つ書き残す。' },
     { title: '回転を使い分ける', aim: '攻める球と、時間を作る球を持つ', focus: ['backhand', 'serve'], wall: '下から上へ振る山なりの球と、切るように打つ低い球を、交互に打つ。', court: '攻められたら、スライスか高い球で時間を作って戻る。' },
-    { title: 'サーブとリターンを固める', aim: '最初の2球で崩れない', focus: ['serve', 'volley'], wall: '12メートルからセカンドサーブを10球打つ。そのあと壁から4メートルに立ち、小さく引いて早い返球を返す。', court: 'サーブやリターンの次の1球を、どこへ打つか決めてから始める。' },
+    { title: 'サーブとリターンを固める', aim: '最初の2球で崩れない', focus: ['serve', 'return'], wall: '12メートルからセカンドサーブを10球打つ。そのあと壁から4メートルに立ち、小さく引いて早い返球を返す。', court: 'サーブやリターンの次の1球を、どこへ打つか決めてから始める。' },
     { title: '得意な形を作る', aim: '点を取れるショットを1つ持つ', focus: ['forehand', 'volley'], wall: '得意なショットを1つ決める。2球は7割で返し、3球目だけ強く狙う。', court: '得意な形に持ち込めた回数を数える。決まったかどうかより、形を作れたかを見る。' },
-    { title: '試合で出す', aim: '陣形と守りも含めて、点の取り方を選ぶ', focus: ['smash', 'backhand'], wall: '試合前のつもりで、測定の5種目を1回ずつ行う。', court: '市民大会か草トーナメントに出る。苦手な所を突かれたら、まず深く返して守る。' },
+    { title: '試合で出す', aim: '陣形と守りも含めて、点の取り方を選ぶ', focus: ['smash', 'backhand'], wall: '試合前のつもりで、測定の全種目を1回ずつ行う。', court: '市民大会か草トーナメントに出る。苦手な所を突かれたら、まず深く返して守る。' },
   ];
   const PLAN_MONTHS = PHASES.length * 3;
   // targets は開始から6、12、18、24か月後の目標。級の公式な基準ではなく、このアプリの仮の値。
@@ -554,6 +632,7 @@
     { id: 'aim', stroke: 'backhand', title: 'コースの打ち分け', how: '壁から6メートル。幅1メートルの的を3メートル離して2つ決め、球を落として打つ。左右の的へフォアで10球、バックで10球打ち、当たった数を数える。', unit: '/20球', max: 20, targets: [8, 11, 14, 16] },
     { id: 'second', stroke: 'serve', title: 'セカンドサーブ', how: '壁から12メートル。試合で入れにいく速さで10球打ち、高さ1〜2メートルの間に当たった数を数える。', unit: '/10球', max: 10, targets: [5, 7, 8, 9] },
     { id: 'net', stroke: 'volley', title: 'ボレーの交互打ち', how: '壁から2メートル、ノーバウンド。フォアとバックを交互に続けた回数を数える。', unit: '回', max: 999, targets: [10, 20, 35, 50] },
+    { id: 'quick', stroke: 'return', title: '早い返球への対応', how: '壁から4メートル、1バウンド。小さく引いて返し、フォアとバックを合わせて続いた回数を数える。', unit: '回', max: 999, targets: [8, 15, 25, 40] },
     { id: 'overhead', stroke: 'smash', title: 'スマッシュの連続', how: '壁の手前の地面へ打ち、高く返った球をまた打つ。続いた回数を数える。', unit: '回', max: 999, targets: [3, 6, 10, 15] },
   ];
   function monthsSince(start, now) {
@@ -641,17 +720,20 @@
   const BACK_KEYS = {
     two: {
       loose: [[0.4, { trunk: -80, arm: -100, reach: 52, racket: -170, free: null }], [0.5, { trunk: -45, arm: -82, reach: 52, racket: -150, free: null }], [0.6, { trunk: -20, arm: -50, reach: 52, racket: -90, free: null }], [1, { trunk: 25, arm: 10, reach: 35, racket: 120, free: null }]],
+      short: [[0.4, { trunk: -45, arm: -75, reach: 52, racket: -115, free: null }], [0.6, { trunk: -20, arm: -50, reach: 52, racket: -90, free: null }], [1, { trunk: 5, arm: -15, reach: 48, racket: -20, free: null }]],
       tense: [[0.4, { trunk: -20, arm: -95, reach: 50, racket: -150, free: null }], [0.6, { trunk: -12, arm: -62, reach: 50, racket: -90, free: null }], [1, { trunk: 0, arm: -30, reach: 50, racket: -30, free: null }]],
     },
     one: {
       loose: [[0.4, { trunk: -95, arm: -115, reach: 52, racket: -170, free: null }], [0.5, { trunk: -84, arm: -88, reach: 52, racket: -150, free: 215 }], [0.6, { trunk: -70, arm: -45, reach: 52, racket: -90, free: 190 }], [1, { trunk: -45, arm: 50, reach: 52, racket: 40, free: 230 }]],
+      short: [[0.4, { trunk: -70, arm: -80, reach: 52, racket: -125, free: null }], [0.6, { trunk: -70, arm: -45, reach: 52, racket: -90, free: 240 }], [1, { trunk: -55, arm: 0, reach: 52, racket: -10, free: 245 }]],
       tense: [[0.4, { trunk: -30, arm: -95, reach: 50, racket: -150, free: null }], [0.6, { trunk: -20, arm: -68, reach: 50, racket: -90, free: 190 }], [1, { trunk: 5, arm: -20, reach: 50, racket: -10, free: 200 }]],
     },
   };
   // 見本では打点を越えて振り抜き、運ぶ練習では打点で止める。
   function backhandPose(u, style = 'loose', hands = 'two') {
-    const swingKeys = BACK_KEYS[hands][style === 'carry' ? 'loose' : style];
-    const moves = style === 'carry' ? [...swingKeys.slice(0, -1), [1, swingKeys.at(-2)[1]]] : swingKeys;
+    const stops = style.endsWith('carry');
+    const swingKeys = BACK_KEYS[hands][stops ? style.replace(/-?carry$/, '') || 'loose' : style];
+    const moves = stops ? [...swingKeys.slice(0, -1), [1, swingKeys.at(-2)[1]]] : swingKeys;
     const keys = [[0, BACK_READY], ...moves, [2, BACK_READY]];
     const next = Math.max(1, keys.findIndex(([at]) => at >= u));
     const [[start, a], [end, b]] = [keys[next - 1], keys[next]];
@@ -665,6 +747,19 @@
     const [from, to] = [rest(a.free), rest(b.free)];
     return { ...pose, shoulder, other, hand, support: from.map((value, i) => mix(value, to[i], t)), throat: polar(hand, pose.racket, 30), head: polar(hand, pose.racket, 52), tip: polar(hand, pose.racket, 74) };
   }
+
+  // リターンの見本。引きの大きさだけをフォアハンドやバックハンドと変える。
+  const RETURN_KEYS = [[0, { trunk: 0, arm: 20, racket: -20 }], [0.4, { trunk: 45, arm: 85, racket: 110 }], [0.6, { trunk: 10, arm: 50, racket: 90 }], [1, { trunk: -15, arm: 10, racket: 20 }], [2, { trunk: 0, arm: 20, racket: -20 }]];
+  // かかとの後ろ約70センチにある壁の、図の上の位置。
+  const RETURN_WALL = 262;
+  function returnPose(u, style = 'short', side = 'fore', hands = 'two') {
+    if (side === 'back') return backhandPose(u, style, hands);
+    const keys = style === 'short-carry' ? RETURN_KEYS.map(([at, key]) => [at, at === 1 ? RETURN_KEYS[2][1] : key]) : RETURN_KEYS;
+    const next = Math.max(1, keys.findIndex(([at]) => at >= u));
+    const [[start, a], [end, b]] = [keys[next - 1], keys[next]];
+    return Object.fromEntries(Object.keys(a).map((name) => [name, mix(a[name], b[name], (u - start) / (end - start))]));
+  }
+  const returnFeet = (u, side = 'fore', hands = 'two') => (side === 'back' ? backhandFeet(u, hands) : forehandFeet(u, 'square'));
 
   // サーブは縦の動きが要点なので、横から見た図にする。右がネット側。角度は0度が真上、時計回りが正。
   // u は 0=構え、0.5=球を上げ終わり、0.76=打点、1=振り終わり、2=構えに戻る。ball は手の中、ラケットの面、または図の上の位置。
@@ -840,7 +935,7 @@
   }
   const sideAt = (stage, rep) => (rep <= stage.reps / 2 ? 'fore' : 'back');
 
-  const core = { BODY, BACKHANDS, stageFor, backhandPose, backhandFeet, polar, servePose, serveFeet: FEET.serve, smashFeet: { ...FEET.serve, ready: FEET.ready }, PHASES, TESTS, PLAN_MONTHS, monthsSince, phaseAt, targetOf, latestTest, weakestStroke, menuFor, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt };
+  const core = { returnPose, returnFeet, RETURN_WALL, BODY, BACKHANDS, stageFor, backhandPose, backhandFeet, polar, servePose, serveFeet: FEET.serve, smashFeet: { ...FEET.serve, ready: FEET.ready }, PHASES, TESTS, PLAN_MONTHS, monthsSince, phaseAt, targetOf, latestTest, weakestStroke, menuFor, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt };
   if (typeof module !== 'undefined') module.exports = core;
   else root.Core = core;
 })(globalThis);

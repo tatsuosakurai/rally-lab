@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { PHASES, TESTS, monthsSince, phaseAt, targetOf, weakestStroke, menuFor, BACKHANDS, stageFor, backhandPose, backhandFeet, servePose, RETIRED_STAGES, STANCES, forehandFeet, volleyFeet, BASIS, SOURCES, STROKES, STAGES, stagesOf, volleyPose, volleyDemoPose, sideAt, advise, feedback, progress, duration, positionAt, poseAt, stageById } = require('../core.js');
+const { returnPose, returnFeet, RETURN_WALL, PHASES, TESTS, monthsSince, phaseAt, targetOf, weakestStroke, menuFor, BACKHANDS, stageFor, backhandPose, backhandFeet, servePose, RETIRED_STAGES, STANCES, forehandFeet, volleyFeet, BASIS, SOURCES, STROKES, STAGES, stagesOf, volleyPose, volleyDemoPose, sideAt, advise, feedback, progress, duration, positionAt, poseAt, stageById } = require('../core.js');
 
 const set = (stage, tension, success, day = 1, spot = 'none') => ({
   stage, tension, success, spot, at: new Date(2026, 0, day, 10).getTime(),
@@ -98,7 +98,7 @@ test('見本は振り終わりから構えまで飛ばずにつながる', () =>
 });
 
 test('種目ごとに最初の段階から始められる', () => {
-  assert.deepEqual(STROKES.map(({ id }) => advise([], id).stage), ['notice', 'back-ready', 'volley-set', 'serve-toss', 'smash-point']);
+  assert.deepEqual(STROKES.map(({ id }) => advise([], id).stage), ['notice', 'back-ready', 'volley-set', 'serve-toss', 'return-short', 'smash-point']);
 });
 
 test('フォアハンドの合間にボレーを練習しても、それぞれの続きから進める', () => {
@@ -367,6 +367,47 @@ test('壁打ちの日に、肩を多く使うサーブとスマッシュを並�
       const strokes = menuFor('wall', { start: '2027-01-01', sets: [], results }, now).map(({ stage }) => stage.stroke);
       assert.ok(!(strokes.includes('serve') && strokes.includes('smash')), `${month} ${strokes}`);
       assert.notEqual(strokes[0], strokes[1]);
+    }
+  }
+});
+
+const tipY = (pose) => {
+  if (pose.tip) return pose.tip[1];
+  const down = (angle, length) => -Math.cos((angle * Math.PI) / 180) * length;
+  return 185 + down(90 + pose.trunk, 34) + down(pose.arm, 52) + down(pose.racket, 74);
+};
+
+test('リターンの引きは背中側の壁に届かず、普段の大きな引きは届く', () => {
+  for (let u = 0; u <= 2; u += 0.02) {
+    assert.ok(tipY(returnPose(u, 'short', 'fore')) < RETURN_WALL - 10, `fore ${u}`);
+    for (const hands of Object.keys(BACKHANDS)) {
+      const pose = returnPose(u, 'short', 'back', hands);
+      assert.ok(tipY(pose) < RETURN_WALL - 10, `${hands} ${u}`);
+      if (pose.support) assert.ok(pose.support[1] < RETURN_WALL - 10, `反対の手 ${hands} ${u}`);
+    }
+  }
+  assert.ok(tipY(poseAt(0.4)) > RETURN_WALL);
+});
+
+test('リターンの打点では、どちら側も面がネットを向き、前の足に乗る', () => {
+  for (const side of ['fore', 'back']) {
+    assert.equal(Math.abs(returnPose(0.6, 'short', side).racket), 90);
+    assert.equal(returnFeet(0.6, side).weight, side === 'fore' ? 'left' : 'right');
+  }
+});
+
+test('リターンの見本は、飛ばずに動いて構えへ戻り、運ぶ練習では打点で止まる', () => {
+  for (const side of ['fore', 'back']) {
+    for (const hands of Object.keys(BACKHANDS)) {
+      for (const style of ['short', 'short-carry']) {
+        for (let u = 0.005; u <= 2; u += 0.005) {
+          const [a, b] = [returnPose(u - 0.005, style, side, hands), returnPose(u, style, side, hands)];
+          for (const part of ['trunk', 'arm', 'racket']) assert.ok(Math.abs(a[part] - b[part]) < 4, `${side} ${hands} ${style} ${part} ${u}`);
+          if (b.support) assert.ok(distance(b.other, b.support) < 82, `${hands} ${style} ${u}`);
+        }
+        assert.ok(Math.abs(returnPose(2, style, side, hands).racket - returnPose(0, style, side, hands).racket) < 0.1);
+      }
+      assert.equal(returnPose(1, 'short-carry', side, hands).arm, returnPose(0.6, 'short-carry', side, hands).arm);
     }
   }
 });

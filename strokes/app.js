@@ -1,5 +1,5 @@
 (() => {
-  const { smashFeet, PHASES, TESTS, PLAN_MONTHS, monthsSince, phaseAt, targetOf, latestTest, weakestStroke, menuFor, BODY, BACKHANDS, stageFor, backhandPose, backhandFeet, polar, servePose, serveFeet, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt } = Core;
+  const { returnPose, returnFeet, RETURN_WALL, smashFeet, PHASES, TESTS, PLAN_MONTHS, monthsSince, phaseAt, targetOf, latestTest, weakestStroke, menuFor, BODY, BACKHANDS, stageFor, backhandPose, backhandFeet, polar, servePose, serveFeet, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt } = Core;
   // 前身の「ゆるフォア」で付けた記録を引き継ぐため、保存名は変えない。
   const KEY = 'loose-forehand';
   const SLOW = 1.3;
@@ -94,6 +94,19 @@
     const side = sideAt(stage, rep);
     return figure(volleyPose(phase.from, phase.to, ratio, side), volleyFeet(phase.from, phase.to, ratio, side), shadow, 'ボレー');
   }
+  const backWall = `<path class="court-line" d="M-15 ${RETURN_WALL}H335"/><text x="160" y="${RETURN_WALL + 24}" text-anchor="middle" font-size="14" fill="#fff">背中側の壁</text>`;
+  function returnFigure(u, style) {
+    const side = style === 'back' ? 'back' : 'fore';
+    const pose = (v) => (style === 'tense' ? poseAt(v) : returnPose(v, 'short', side, state.backhand));
+    return figure(pose(u), returnFeet(u, side, state.backhand), trail(pose, 0, u), 'リターン', backWall);
+  }
+  function returnPlayFigure(stage, { phase, ratio, rep }) {
+    const side = sideAt(stage, rep);
+    const [from, to] = phase.u;
+    const u = from + (to - from) * ratio;
+    const hop = phase.hop ? `<circle class="court-line" cx="${BODY[0]}" cy="${BODY[1]}" r="${(52 + Math.sin(Math.PI * ratio) * 22).toFixed(1)}"/>` : '';
+    return figure(returnPose(u, stage.motion, side, state.backhand), returnFeet(u, side, state.backhand), hop, 'リターン', stage.wall ? backWall : '');
+  }
   const mirror = () => (state.hand === 'left' ? 'transform="translate(320 0) scale(-1 1)"' : '');
   // 横から見た図は、左利きなら反対側から見た姿になるので反転しない。
   function serveFigure(u, style = 'loose') {
@@ -148,6 +161,10 @@
       const turn = state.backhand === 'two' ? '両手打ちは、打つときに腰と肩を正面へ回します。' : '片手打ちは、打つときも腰と肩を横に向けたままにします。';
       return `<p>横を向いて後ろの足に乗り、利き手側の足を前へ踏み出します。${turn}</p><div class="feet">${[['構える', 0], ['引く', 0.4], ['打つ', 0.6]].map(([caption, u]) => footFigure(caption, backhandFeet(u, state.backhand), backhandPose(u, 'loose', state.backhand).trunk)).join('')}</div>`;
     }
+    if (stage.stroke === 'return') {
+      const row = (side) => [['構える', 0], ['引く', 0.4], ['打つ', 0.6]].map(([caption, u]) => footFigure(caption, returnFeet(u, side, state.backhand), returnPose(u, 'short', side, state.backhand).trunk)).join('');
+      return `<p>足を肩幅より広めに開いて構えます。球の側の足で横を向き、時間があれば反対の足を前へ踏み出します。</p><h3>フォア側</h3><div class="feet">${row('fore')}</div><h3>バック側</h3><div class="feet">${row('back')}</div>`;
+    }
     if (stage.stroke === 'smash') {
       const row = [['構える', 'ready', 0], ['横を向く', 'lift', 95], ['打つ', 'hit', 10]];
       return `<p>利き手側の足を引いて横を向き、後ろの足に乗ります。打つときは前の足へ乗ります。</p><div class="feet">${(stage.motion === 'point' ? row.slice(0, 2) : row).map(([caption, key, trunk]) => footFigure(caption, smashFeet[key], trunk)).join('')}</div>`;
@@ -158,7 +175,7 @@
     }
     return `<p>${STANCES[state.stance].text}</p><div class="feet">${[['構える', 0], ['引く', 0.4], ['打つ', 0.6]].map(([caption, u]) => footFigure(caption, forehandFeet(u, state.stance), poseAt(u).trunk)).join('')}</div>`;
   }
-  const handsPicker = () => `<form id="hands"><fieldset><legend>打ち方</legend>${radios('hands', Object.entries(BACKHANDS).map(([key, { name }]) => [key, name]), state.backhand)}</fieldset></form>
+  const handsPicker = () => `<form id="hands"><fieldset><legend>バックハンドの打ち方</legend>${radios('hands', Object.entries(BACKHANDS).map(([key, { name }]) => [key, name]), state.backhand)}</fieldset></form>
     <p class="small muted">${BACKHANDS[state.backhand].text}</p>`;
   function onHandsChange(redraw) {
     $('#hands')?.addEventListener('change', (event) => {
@@ -171,10 +188,11 @@
   }
   const stancePicker = () => `<fieldset><legend>足の置き方</legend>${radios('stance', Object.entries(STANCES).map(([key, { name }]) => [key, name]), state.stance)}</fieldset>`;
 
-  function figure(pose, feet, extra, name) {
+  function figure(pose, feet, extra, name, fixed = '') {
     const j = joints(pose);
     const flip = mirror();
     return `<svg viewBox="-15 0 350 350" role="img" aria-label="真上から見た${name}の動き。上がネット側">
+      ${fixed}
       <g ${flip}>
         <path class="court-line" d="M-15 20H335M160 20V50"/>
         ${extra}
@@ -199,6 +217,7 @@
   function playFigure(stage, position) {
     if (stage.view === 'grip') return gripFigure(position);
     if (stage.view === 'volley') return volleyPlayFigure(stage, position);
+    if (stage.view === 'return') return returnPlayFigure(stage, position);
     const [from, to] = position.phase.u;
     const u = from + (to - from) * position.ratio;
     if (stage.view === 'serve') return serveFigure(u, stage.motion);
@@ -264,7 +283,7 @@
       </div></section>
       <div class="wrap">
         <div class="stack">
-          ${stage.stroke === 'backhand' ? handsPicker() : ''}
+          ${['backhand', 'return'].includes(stage.stroke) ? handsPicker() : ''}
           <h2>やり方</h2>
           <ol class="steps">${stage.steps.map((step) => `<li>${step}</li>`).join('')}</ol>
           <p class="cue">${stage.cue}</p>
@@ -360,7 +379,7 @@
           $('#word').textContent = position.remaining;
           once('begin', () => { tone(880, 0.4); say('始めましょう'); });
         } else {
-          const side = stage.view === 'volley' ? sideAt(stage, position.rep) : null;
+          const side = ['volley', 'return'].includes(stage.view) ? sideAt(stage, position.rep) : null;
           $('#count').textContent = `${position.rep} / ${stage.reps} 回${side ? `　${SIDES[side]}` : ''}`;
           $('#word').textContent = position.phase.label;
           $('#figure').innerHTML = playFigure(stage, position);
@@ -527,6 +546,25 @@
       ],
       sources: ['kovacs', 'ta', 'lta-serve', 'tcom', 'pyc', 'feel'],
     },
+    return: {
+      title: '小さく引いて、前へ',
+      figure: returnFigure,
+      start: 0.4,
+      styles: [['loose', 'フォア側'], ['back', 'バック側'], ['tense', '大きく引く']],
+      explain: {
+        loose: '体ごと横を向き、ラケットは体の横で止めます。前の足へ乗りながら、来た勢いを使って押し返します。',
+        back: 'フォア側と同じように、体の向きで準備します。引く幅を小さくして、前へ踏み出します。',
+        tense: 'ラケットが背中側の壁を越えるまで引いています。ゆっくりした球なら打てますが、速いサーブには間に合いません。',
+      },
+      points: [
+        ['引きは普段の3分の2ほど', 'コーチの一人は、普段の3分の2ほどの引きを勧めています。豪州の指針も、ストロークより短くまとめるよう示しています。'],
+        ['引きは小さくても、体重は前へ移します', '球が来るのを待たず、こちらから迎えに行きます。引きが小さい分は、相手の球の勢いと体重で補います。'],
+        ['跳ぶ合図は、相手の上げた球です', 'あるコーチは、相手の頭の上に箱を思い浮かべ、上げた球がそこに入ったら小さく跳ぶよう教えています。家では声に、壁打ちでは球が壁に当たる瞬間に合わせます。'],
+        ['速いサーブは止め、遅いサーブは振ります', '英国の協会は、速い1本目は面で押し返し、遅い2本目は振りを長くするよう勧めています。まず返して、点の取り合いに入ることが先です。'],
+        ['最初の4球が、点の多くを決めます', '英国の協会は、点の約7割が最初の4球までに決まると説明しています。サーブとリターンを一緒に鍛える理由です。'],
+      ],
+      sources: ['lta-return', 'tcom-return', 'ta', 'sp-return', 'sp-short'],
+    },
     smash: {
       title: '横を向いて、下へ入る',
       view: '横から見た動きです。右がネット側です。',
@@ -554,10 +592,10 @@
         <div class="stack">
           ${strokePicker()}
           <h1>${lesson.title}</h1>
-          <p>${lesson.view || '真上から見た動きです。上がネット側です。'}2つの打ち方で、ラケットの通り道を比べてください。白い足に体重が乗っています。</p>
+          <p>${lesson.view || '真上から見た動きです。上がネット側です。'}打ち方を切り替えて、ラケットの通り道を比べてください。白い足に体重が乗っています。</p>
           <form id="style">${radios('style', lesson.styles, 'loose')}</form>
           ${state.stroke === 'forehand' ? `<form id="stance">${stancePicker()}</form>` : ''}
-          ${state.stroke === 'backhand' ? handsPicker() : ''}
+          ${['backhand', 'return'].includes(state.stroke) ? handsPicker() : ''}
           <div class="figure" id="demo"></div>
           <label for="scrub">指で動かして確かめる</label>
           <input id="scrub" type="range" min="0" max="1" step="0.01" value="${lesson.start}">
@@ -660,7 +698,7 @@
         </div>
         <div class="section stack" id="measure">
           <h2>月に1回の測定</h2>
-          <p>${weakest ? `いま目標からいちばん遠いのは「${strokeName(weakest)}」です。今日のメニューに入れています。` : state.results.length ? '測った種目は、今の目標に届いています。' : '最初に5種目を測ると、遅れている種目が分かります。2日に分けてもかまいません。'}</p>
+          <p>${weakest ? `いま目標からいちばん遠いのは「${strokeName(weakest)}」です。今日のメニューに入れています。` : state.results.length ? '測った種目は、今の目標に届いています。' : `最初に${TESTS.length}種目を測ると、遅れている種目が分かります。2日に分けてもかまいません。`}</p>
           ${TESTS.map((test) => {
             const last = latestTest(state.results, test.id);
             const history = state.results.filter((result) => result.id === test.id).slice(-6).map((result) => result.value).join('、');
