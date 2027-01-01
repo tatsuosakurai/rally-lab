@@ -1,21 +1,70 @@
-<!doctype html><html lang=ja><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Rally Lab | ダブルス実戦</title>
+<!doctype html><html lang=ja><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=theme-color content="#174a86"><title>Rally Lab | ダブルス実戦</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#eef2eb;color:#122f2b;font:15px system-ui,sans-serif}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}header{background:#102e2b;color:white;padding:12px 2%}strong{font-size:24px;letter-spacing:-.8px}em{color:#d6fc56}main{max-width:1900px;padding:14px 1.5%;margin:auto}button,select{font:inherit;font-weight:650;background:white;color:inherit;padding:10px 13px;border:1px solid #cdd8ce;border-radius:10px;cursor:pointer}button:hover{box-shadow:inset 0 0 0 2px #6eb998}button.on{background:#15493f;color:white}button:disabled{opacity:.45;cursor:default}section{display:grid;grid-template-columns:minmax(0,1fr) 286px;gap:12px;margin:16px 0}article{background:#103b35;color:white;border-radius:18px;overflow:hidden;align-self:start}article .row{padding:15px 20px}svg{display:block;width:100%;touch-action:none;cursor:crosshair}aside{background:white;border-radius:18px;padding:20px}nav button{flex:1;padding:10px 3px;font-size:14px}h2{font-size:21px;margin:8px 0}small{color:#60776f}p{line-height:1.7;margin:10px 0}#go{background:#d1f753;border:none;width:100%;font-size:18px;margin:14px 0 6px;padding:15px}#skip{width:100%}#coach{background:#f1f5ed;padding:12px;border-radius:10px;font-size:14px}#score{font:700 26px monospace;color:#dbfa65;white-space:pre}#hint{font-size:13px;line-height:1.65}#log{font-size:14px;color:#446259;white-space:pre-line}input{accent-color:#76a933}summary{cursor:pointer}label{white-space:nowrap}#actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#actions b{margin-right:auto}#state{color:#dafe88} @media(max-width:860px){main{padding:10px 2%}section{grid-template-columns:1fr;gap:8px;margin:9px 0}article .row,aside{padding:10px 13px}header{padding:10px 4%}body{font-size:14px}strong{font-size:19px}button,select{padding:8px}h2{margin:3px 0}p{margin:6px 0}#go{margin:8px 0;padding:11px}#actions b{display:none}}
-#strategy{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}#strategy select{font-size:14px;padding:7px}#lesson{border-left:4px solid #97bd39;background:#fff;padding:12px 16px;line-height:1.65;margin:10px 0}details{padding:12px 0}details ul{margin:4px 0 10px;padding-left:1.3em}details li{margin:4px 0;line-height:1.6}a{color:#156753}#lob{width:100%;margin-top:6px}[hidden]{display:none!important}#actions{flex-wrap:wrap}#meters{display:flex;gap:18px;justify-content:space-evenly;padding:13px 6px;background:#082d2c}#meters small{display:block;color:#bfdbce}#meters b{color:#e0ff8b;font-size:clamp(14px,1.4vw,21px)}#rate{color:#183831;padding:6px}#readout{font-size:14px;flex:1}#tempo{width:100%;margin:9px 0;background:#eef7dc}#hint{padding-top:0}#lesson{font-size:14px}header{justify-content:flex-start;min-height:54px;padding:7px 1.5%;gap:6px}header strong{margin-right:auto}button,select,nav button{color:#133e34;font-size:13px;padding:8px 9px;border-radius:8px}main{padding:10px}section{margin:0;grid-template-columns:minmax(0,1fr) 282px;gap:10px}article .row{padding:5px 12px;font-size:13px}article nav button{min-width:55px}#score{font-size:20px}#court{height:min(calc(100dvh - 172px),calc((100vw - 315px)*.555));background:#103b35}aside{padding:15px;font-size:14px}aside nav{gap:4px}aside nav button{padding:8px 2px;font-size:12px}#help,#brief{font-size:13px;line-height:1.45;margin:8px 0;color:#43645b}#brief{font-weight:650}#go{padding:12px;margin:9px 0 4px}#velocity{margin:10px 0}#vel{display:block;margin:7px 0}#strategy{display:grid}#strategy label{display:flex;align-items:center;gap:8px}#strategy select{margin-left:auto}#strategy>select{width:100%}[popover]{border:0;padding:18px;border-radius:16px;color:#123932;width:min(92vw,370px);max-height:85dvh;overflow:auto;box-shadow:0 10px 60px #001b2440}#info{width:min(92vw,620px)}[popover]::backdrop{background:#001c1e66}#info .row{margin-bottom:10px}
+*{box-sizing:border-box}body{margin:0;background:#eef2eb;color:#122f2b;font:15px system-ui,sans-serif}.row,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}main{max-width:1900px;padding:14px 1.5%;margin:auto}button,select{font:inherit;font-weight:650;background:white;color:inherit;padding:10px 13px;border:1px solid #cdd8ce;border-radius:10px;cursor:pointer}button:hover{box-shadow:inset 0 0 0 2px #6eb998}button.on{background:#15493f;color:white}button:disabled{opacity:.45;cursor:default}section{display:grid;grid-template-columns:minmax(0,1fr) 286px;gap:12px;margin:16px 0}article{background:#081933;color:white;border-radius:18px;overflow:hidden;align-self:start}article .row{padding:15px 20px}svg{display:block;width:100%;touch-action:none;cursor:crosshair}aside{background:white;border-radius:18px;padding:20px}nav button{flex:1;padding:10px 3px;font-size:14px}h2{font-size:21px;margin:8px 0}small{color:#60776f}p{line-height:1.7;margin:10px 0}#go{background:#d1f753;border:none;width:100%;font-size:18px;margin:14px 0 6px;padding:15px}#skip{width:100%}#coach{background:#f1f5ed;padding:12px;border-radius:10px;font-size:14px}#score{font:700 26px monospace;color:#dbfa65;white-space:pre}#hint{font-size:13px;line-height:1.65}#log{font-size:14px;color:#446259;white-space:pre-line}input{accent-color:#76a933}summary{cursor:pointer}label{white-space:nowrap}#actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#actions b{margin-right:auto}#state{color:#dafe88} @media(max-width:860px){main{padding:10px 2%}section{grid-template-columns:1fr;gap:8px;margin:9px 0}article .row,aside{padding:10px 13px}body{font-size:14px}button,select{padding:8px}h2{margin:3px 0}p{margin:6px 0}#go{margin:8px 0;padding:11px}#actions b{display:none}}
+#strategy{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}#strategy select{font-size:14px;padding:7px}#lesson{border-left:4px solid #97bd39;background:#fff;padding:12px 16px;line-height:1.65;margin:10px 0}details{padding:12px 0}details ul{margin:4px 0 10px;padding-left:1.3em}details li{margin:4px 0;line-height:1.6}a{color:#156753}#lob{width:100%;margin-top:6px}[hidden]{display:none!important}#actions{flex-wrap:wrap}#meters{display:flex;gap:18px;justify-content:space-evenly;padding:13px 6px;background:#082d2c}#meters small{display:block;color:#bfdbce}#meters b{color:#e0ff8b;font-size:clamp(14px,1.4vw,21px)}#rate{color:#183831;padding:6px}#readout{font-size:14px;flex:1}#tempo{width:100%;margin:9px 0;background:#eef7dc}#hint{padding-top:0}#lesson{font-size:14px}button,select,nav button{color:#133e34;font-size:13px;padding:8px 9px;border-radius:8px}main{padding:10px}section{margin:0;grid-template-columns:minmax(0,1fr) 282px;gap:10px}article .row{padding:5px 12px;font-size:13px}article nav button{min-width:48px}#score{font-size:20px}#court{height:min(calc(100dvh - 172px),calc((100vw - 315px)*.555));background:#081933}aside{padding:15px;font-size:14px}aside nav{gap:4px}aside nav button{padding:8px 2px;font-size:12px}#help,#brief{font-size:13px;line-height:1.45;margin:8px 0;color:#43645b}#brief{font-weight:650}#go{padding:12px;margin:9px 0 4px}#velocity{margin:10px 0}#vel{display:block;margin:7px 0}#strategy{display:grid}#strategy label{display:flex;align-items:center;gap:8px}#strategy select{margin-left:auto}#strategy>select{width:100%}[popover]{border:0;padding:18px;border-radius:16px;color:#123932;width:min(92vw,370px);max-height:85dvh;overflow:auto;box-shadow:0 10px 60px #001b2440}#info{width:min(92vw,620px)}[popover]::backdrop{background:#001c1e66}#info .row{margin-bottom:10px}
 @media(max-height:560px){aside{padding:8px}h2{font-size:17px;margin:3px 0}#help,#brief,#velocity,#tempo,#go{margin:4px 0}#go{padding:8px}}
-@media(max-width:740px) and (orientation:portrait){header strong{display:none}header{justify-content:center;min-height:44px;gap:3px}header button{padding:7px 4px;font-size:12px}main{padding:5px}section{display:flex;flex-direction:column;gap:5px}article{width:100%}#court{height:min(55vw,32dvh)}article .row{padding:3px 9px}aside{padding:9px}h2{font-size:17px}#help,#brief,#tempo,#go,#velocity{margin:5px 0}#go{padding:10px}#state{font-size:12px}}
-#reason:empty{display:none}#reason{background:#edf4ee;border-radius:10px;padding:12px;font-size:14px;line-height:1.65}#brief:has(+ #reason:not(:empty)){font-size:17px;color:#115343}#summary{background:white;border-radius:14px;margin-top:8px;padding:10px 16px;font-size:14px;line-height:1.55}#summary #reason{background:none;padding:0;margin-left:10px;font-size:14px}#summary #brief{color:#135346;margin:0}#tip{font-weight:650;color:#155b47;white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere}#shape{color:white}#info{width:100%}#court{height:min(calc(100dvh - 290px),calc((100vw - 315px)*.555));min-height:210px}#left{min-width:0}aside{display:flex;flex-direction:column;gap:8px}#opts{min-height:234px}aside>label,.pick{min-height:36px}aside>label:has(#feed[hidden]){display:flex;visibility:hidden}#opts,#act{display:flex;flex-direction:column;gap:8px}aside #tempo{width:62%;margin:0 0 0 auto}aside #lob{margin:0}aside>*,aside #go,aside #help{margin:0}aside label,.pick{display:flex;align-items:center;gap:8px;font-weight:650}aside label select,.pick nav{margin-left:auto;width:62%}aside label:has(select[hidden]),aside nav:not(:has(button:not([hidden]))){display:none}#info details{font-size:13px;padding:6px 0}
-@media(max-width:740px){#court{height:min(54vw,31dvh);min-height:155px}section{display:flex;flex-direction:column;gap:5px}#left{display:contents}aside{order:1}#summary{order:2;margin:0}#opts{min-height:0;gap:4px}aside>label,.pick{min-height:0}aside>label:has(#feed[hidden]){display:none}aside #tempo{width:auto}aside{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;align-items:center}aside>*{grid-column:1/-1}aside>small,aside>h2,aside>label,aside>.pick{grid-column:auto}aside label,.pick{font-size:12px;gap:4px}aside label select,.pick nav{width:auto;flex:1;min-width:0}main{padding-bottom:66px}#act{position:fixed;left:0;right:0;bottom:0;z-index:5;flex-direction:row-reverse;gap:6px;margin:0;padding:8px 10px max(8px,env(safe-area-inset-bottom));background:white;box-shadow:0 -2px 12px #0003}#act button{flex:1;width:auto;height:44px;font-size:11px;line-height:1.15;padding:0 4px}#act #go{flex:0 0 50%;font-size:14px}#summary{padding:7px 10px}#summary,#summary #reason{font-size:12px}#retry{padding:5px}}
-header a{background:white;color:#133e34;font-size:13px;font-weight:650;padding:8px 9px;border:1px solid #cdd8ce;border-radius:8px;text-decoration:none;white-space:nowrap}
-@media(max-width:740px) and (orientation:portrait){header a{padding:7px 4px;font-size:12px}}
+@media(max-width:740px) and (orientation:portrait){main{padding:5px}section{display:flex;flex-direction:column;gap:5px}article{width:100%}#court{height:min(55vw,32dvh)}article .row{padding:3px 9px}aside{padding:9px}h2{font-size:17px}#help,#brief,#tempo,#go,#velocity{margin:5px 0}#go{padding:10px}#state{font-size:12px}}
+#reason:empty{display:none}#reason{background:#edf4ee;border-radius:10px;padding:12px;font-size:14px;line-height:1.65}#brief:has(+ #reason:not(:empty)){font-size:17px;color:#115343}#summary{background:white;border-radius:14px;margin-top:8px;padding:10px 16px;font-size:14px;line-height:1.55}#summary #reason{background:none;padding:0;margin-left:10px;font-size:14px}#summary #brief{color:#135346;margin:0}#tip{font-weight:650;color:#155b47;white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere}#shape{color:white}#info{width:100%}#court{height:min(calc(100dvh - 340px),calc((100vw - 315px)*.555));min-height:210px}#left{min-width:0}aside{display:flex;flex-direction:column;gap:8px}#opts{min-height:234px}aside>label,.pick{min-height:36px}aside>label:has(#feed[hidden]){display:flex;visibility:hidden}#opts,#act{display:flex;flex-direction:column;gap:8px}aside #tempo{width:62%;margin:0 0 0 auto}aside #lob{margin:0}aside>*,aside #go,aside #help{margin:0}aside label,.pick{display:flex;align-items:center;gap:8px;font-weight:650}aside label select,.pick nav{margin-left:auto;width:62%}aside label:has(select[hidden]),aside nav:not(:has(button:not([hidden]))){display:none}#info details{font-size:13px;padding:6px 0}
+@media(max-width:740px){#court{height:min(54vw,31dvh);min-height:155px}section{display:flex;flex-direction:column;gap:5px}#left{display:contents}aside{order:1}#summary{order:2;margin:0}#opts{min-height:0;gap:4px}aside>label,.pick{min-height:0}aside>label:has(#feed[hidden]){display:none}aside #tempo{width:auto}aside{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;align-items:center}aside>*{grid-column:1/-1}aside>label,aside>.pick{grid-column:auto}aside label,.pick{font-size:12px;gap:4px}aside label select,.pick nav{width:auto;flex:1;min-width:0}main{padding-bottom:66px}#act{position:fixed;left:0;right:0;bottom:0;z-index:5;flex-direction:row-reverse;gap:6px;margin:0;padding:8px 10px max(8px,env(safe-area-inset-bottom));background:white;box-shadow:0 -2px 12px #0003}#act button{flex:1;width:auto;height:44px;font-size:11px;line-height:1.15;padding:0 4px}#act #go{flex:0 0 50%;font-size:14px}#summary{padding:7px 10px}#summary,#summary #reason{font-size:12px}#retry{padding:5px}}
+header {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  padding:max(12px,env(safe-area-inset-top)) max(20px,calc((100% - 680px)/2)) 12px;
+  background:#174a86; color:white; font:1rem/1.7 "Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;
+}
+header a { color:inherit; text-decoration:none; white-space:nowrap }
+.brand { font-size:1.25rem; font-weight:800 }
+header nav { gap:clamp(0px,1vw - 3.6px,4px) }
+header nav a { padding:8px clamp(5px,2vw,10px); border-bottom:3px solid transparent }
+header nav a[aria-current] { border-color:#d8f036; font-weight:700 }
+header :focus-visible { outline:3px solid #d8f036; outline-offset:3px }
+.toolbar { display:flex; align-items:center; gap:6px; padding:8px 12px }
+.toolbar b { margin-right:auto; font-size:13px; white-space:nowrap }
+.toolbar button { flex:none; white-space:nowrap; background:#172e4b; border-color:#415573; color:white; font-size:13px; padding:7px 10px }
+.toolbar button.on { background:#fff; color:#081933 }
+#score { color:white; vertical-align:middle }
+.cue { display:flex; align-items:center; justify-content:center; gap:12px; padding:6px 8px }
+#turn { color:#d4e3f7; font-weight:600; white-space:nowrap }
+#title { color:#ffda45; margin:0; font-size:clamp(17px,2vw,26px); line-height:1.3 }
+@media(max-width:740px){
+  aside { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .toolbar { gap:4px; padding:6px 8px }
+  .toolbar b { font-size:11px }
+  #score { font-size:16px }
+  .toolbar nav { gap:3px }
+  .toolbar button { min-width:0; padding:7px 6px; font-size:12px }
+}
+@media(max-width:360px){
+  header { justify-content:center; padding:6px 8px }
+  .brand { font-size:1rem; margin-right:auto }
+  .toolbar { flex-wrap:wrap; padding-inline:5px }
+  .toolbar button { padding-inline:4px }
+  #score { font-size:14px }
+  aside>label, aside>.pick { grid-column:1/-1; justify-content:space-between }
+  aside label select, .pick nav { flex:0 0 65% }
+}
 </style>
-<header><strong>Rally <em>Lab</em></strong><button id=reset>リセット</button><button popovertarget="prefs">設定</button><a href="strokes/index.html">技術練習</a></header>
+<header>
+  <a class="brand" href="strokes/index.html#home">技術練習</a>
+  <nav aria-label="メイン">
+    <a href="strokes/index.html#plan">計画</a>
+    <a href="strokes/index.html#home">練習</a>
+    <a href="strokes/index.html#learn">見本</a>
+    <a href="strokes/index.html#log">記録</a>
+    <a href="#" aria-label="陣形練習" aria-current="page">陣形</a>
+  </nav>
+</header>
 <div id=prefs popover><div class=row><b>プレー設定</b><button popovertarget=prefs>閉じる</button></div><div id=strategy><select id=level aria-label=難易度><option>練習</option><option selected>標準</option><option>挑戦</option></select><label>サーブ作戦 <select id=tactic><option>基本</option><option>ポーチ</option><option>フェイント</option></select></label><label>スプリット <select id=split><option value="ok">適時</option><option value="early">早い</option><option value="late">遅い</option><option value="none">なし</option></select></label><label><input type=checkbox checked id=trail>弾道</label><label><input type=checkbox checked id=guide>戦術ガイド</label><select id=rate aria-label="再生速度"><option value="1">等速</option><option value="0.5">½ 速度</option><option value="0.25">¼ 速度</option></select><button id=redo>ポイントをやり直す</button></div></div>
-<main><section><div id=left><article><div class=row><b>自分組　<span id=score></span>　相手組</b><nav><button id=top>真上</button><button id=wide>3D</button></nav></div>
+<main><section><div id=left><article>
+<div class=toolbar>
+  <b>自分組 <span id=score></span> 相手組</b>
+  <nav aria-label="視点"><button id=top>真上</button><button id=wide>3D</button></nav>
+  <button id=reset>リセット</button><button popovertarget="prefs">設定</button>
+</div>
+<div class=cue><small id=turn></small><h2 id=title></h2></div>
 <svg viewBox="0 0 900 500" id=court aria-label="自陣をタップして移動、相手側で狙いを指定"></svg>
 <div class=row><span id=state></span><small id=shape></small></div></article>
 <div id=summary aria-live=polite><div><b id=brief></b><span id=reason></span></div><div id=tip></div></div></div>
-<aside><small id=turn></small><h2 id=title></h2>
+<aside>
 <label>場面 <select id=scenario aria-label="練習場面"><option value="formation">陣形練習</option><option value="match">サーブから</option><option value="receive">レシーブから</option><option value="short">短い球から前進</option><option value="wide">ワイドに走らされた</option><option value="deep">深い球に押された</option><option value="net">攻撃ボレー</option><option value="low">ローボレー</option></select></label><div class=pick>役割 <nav><button id=back>後衛</button><button id=front>前衛</button></nav></div><label>陣形 <select id=mode><option>雁行陣</option><option>並行陣</option><option>二人後ろ</option></select></label><label>相手の配球 <select id=feed aria-label="相手の配球"><option>クロス</option><option>ストレート</option><option>センター</option><option>ロブ</option></select></label>
 <div id=opts><p id=help></p><nav id=shots><button>クロス</button><button>センター</button><button>ストレート</button></nav>
 <label>球種 <select hidden id=tempo aria-label="球種"><option>通常</option><option>高く深く</option></select></label><nav><button id=angle hidden>アングル</button><button id=lob hidden>ロブ</button></nav><label id=afterBox>サーブ後　<select id=after><option value="up">前へ詰める</option><option value="back">後ろで構える</option></select></label><nav><button id=follow>追従位置へ</button><button id=stay>その場に残る</button></nav></div>
@@ -507,7 +556,7 @@ function line(a,b,c,w=3,d=''){return '<path d="M'+a.join(' ')+'L'+b.join(' ')+'"
 function ring(a,r,c,fill='none'){return '<circle cx="'+a[0]+'" cy="'+a[1]+'" r="'+r+'" stroke="'+c+'" stroke-width="3" fill="'+fill+'"/>'}
 let view=1,cam,cones=[],flight=0,frame=null
 function camera(){
-cam=[-355,250,168,63,(phase==='flight'?travel:prev)?.miss?920:1000]
+cam=[-355,250,190,6,(phase==='flight'?travel:prev)?.miss?920:1000]
 }
 function project([x,y],z=0){
 let [a,b,c,d,f]=cam,k=f/Math.max(1,x-a)
@@ -529,52 +578,69 @@ return line(project(a,a[2]),project(b,b[2]),c,w,d)}
 function oval(p,r,c){if(p[0]<cam[0]+75)return ''
 let [x,y]=project(p),k=cam[4]/(p[0]-cam[0])
 return '<ellipse cx="'+x+'" cy="'+y+'" rx="'+r*k+'" ry="'+Math.max(4,r*k*k*cam[2]/cam[4])+'" fill="none" stroke="'+c+'" stroke-width="3"/>'}
-function athlete(q,i){
+function athlete(players,i){
+let q=players[i]
 if(q[0]<cam[0]+90)return ''
-let k=cam[4]/(q[0]-cam[0]),[x,y]=project(q),shirt=color(i),skin='#cb865d',navy='#102936',run=phase==='flight'?Math.sin(flight*12.56)*Math.min(5,D(q,p[i])/5):0
-let s='<g transform="translate('+x+' '+y+') scale('+k+')"><ellipse rx="16" ry="4" fill="#052635" opacity=".4"/>'
+let k=cam[4]/(q[0]-cam[0]),[x,y]=project(q),shirt=i<2?'#2586ff':'#ff944c',skin='#f6c59b',navy='#101f40',run=phase==='flight'?Math.sin(flight*12.56)*Math.min(5,D(q,p[i])/5):0
+let s=i===role?oval(q,24,'#ffda45'):''
+s+='<g transform="translate('+x+' '+y+') scale('+k+')"><ellipse rx="16" ry="4" fill="#052635" opacity=".4"/>'
 let pose=i===h&&serving()&&(phase==='ready'||phase==='flight'&&flight<.19);let swing;for(let j of [-1,1]){
 let foot=[j*(11+run),-2],knee=[j*9,-12]
 s+=line([j*5,-23],knee,skin,5)+line(knee,foot,skin,4)+line([foot[0],-5],foot,'white',4)+line([foot[0]-3,-1],[foot[0]+4,-1],'white',3)
 let elbow=[j*11,-32],wrist=[j*15,-28-j*3]
 swing=pose&&phase==='flight'?Math.min(1,flight/.075):0;if(pose){elbow=j<0?[-10,-51]:[18,-43];wrist=j<0?[-6,-64+34*swing]:[15-12*swing,-55-10*swing];if(j>0)elbow=[18-12*swing,-43-10*swing]}
 s+=line([j*7,-40],elbow,skin,4)+line(elbow,wrist,skin,3.5)}
-s+='<path d="M-7 -27L7 -27L9 -18H2L0 -21L-2 -18H-9Z" fill="'+navy+'"/><path d="M-5 -44L-10 -42L-12 -36L-8 -34L-7 -26H7L8 -34L12 -36L10 -42L5 -44Z" fill="'+shirt+'"/><circle cy="-48" r="5.8" fill="'+skin+'"/><path d="M-6 -48 Q-7 -56 0 -56 Q7 -56 6 -48Z" fill="'+navy+'"/>'
+s+='<path d="M-7 -27L7 -27L9 -18H2L0 -21L-2 -18H-9Z" fill="'+navy+'"/><path d="M-5 -44L-10 -42L-12 -36L-8 -34L-7 -26H7L8 -34L12 -36L10 -42L5 -44Z" fill="'+shirt+'" stroke="white" stroke-width="1.2"/><circle cy="-48" r="5.8" fill="'+skin+'"/><path d="M-6 -48 Q-7 -56 0 -56 Q7 -56 6 -48Z" fill="'+navy+'"/>'
 if(i<2)s+='<circle cy="-48" r="5" fill="'+navy+'"/>'
 s+=line([-6,-50],[6,-50],shirt,2)
 if(pose)s+='<g transform="translate('+(-12*swing)+' '+(-10*swing)+') rotate('+(-45*swing)+' 15 -55)">'+line([15,-55],[23,-61],navy,2)+'<ellipse cx="27" cy="-66" rx="5" ry="9" transform="rotate(37 27 -66)" fill="#ffffff44" stroke="white" stroke-width="1.6"/></g></g>'
 else s+=line([14,-30],[21,-41],navy,2)+'<ellipse cx="24" cy="-46" rx="5" ry="7.8" transform="rotate(31 24 -46)" fill="#ffffff44" stroke="white" stroke-width="1.6"/></g>'
-return s+'<g transform="translate('+x+' '+(y-(pose?95:57)*k-15)+')"><rect x="-23" y="-12" width="46" height="23" rx="7" fill="'+shirt+'"/><text text-anchor="middle" y="5" fill="#103337" font-weight="700" font-size="15">'+(pose?'サーブ':names(i).replace('相手',''))+'</text></g>'}
+let label=pose?'サーブ':i===role?'自分':i%2?'前衛':'後衛'
+let fill=i===role?'#ffda45':i<2?'#b6dcff':'#ffb57e'
+let width=label.length*26+22,top=Math.max(20,y-(pose?80:56)*k-25)
+// 奥の選手を隠すときだけ、ラベルをその選手から離す。
+let left=cl(x,width/2,900-width/2)
+for(let other of players){
+ if(other[0]<=q[0])continue
+ let [cx,feet]=project(other),head=project(other,56)[1]
+ if(top-19<feet&&top+19>head&&Math.abs(left-cx)<width/2+20)
+  left=cl(cx+(left<cx?-1:1)*(width/2+26),width/2,900-width/2)
+}
+return s+'<g transform="translate('+left+' '+top+')"><rect x="'+(-width/2)+'" y="-19" width="'+width+'" height="38" rx="16" fill="'+fill+'" stroke="#081933" stroke-width="2"/><text text-anchor="middle" y="9" fill="#081933" font-weight="800" font-size="26">'+label+'</text></g>'}
 function scene3(players,x){
 camera()
-let s='<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#7fbddc"/><stop offset="1" stop-color="#eff9e5"/></linearGradient><linearGradient id="blue" x2="0" y2="1"><stop stop-color="#318ba5"/><stop offset="1" stop-color="#17648a"/></linearGradient></defs><rect width="900" height="500" fill="#26806e"/><rect width="900" height="'+(cam[3]+35)+'" fill="url(#sky)"/>'
-for(let j=0;j<37;j++)s+='<circle cx="'+j*26+'" cy="'+(cam[3]-9+11*Math.sin(j*1.7))+'" r="'+(27+j%5*5)+'" fill="'+['#286651','#32785b','#225c50'][j%3]+'"/>'
-let wall=project([1040,250])[1]
-s+='<rect width="900" y="'+(wall-75)+'" height="75" fill="#12493f"/><text x="114" y="'+(wall-30)+'" text-anchor="middle" font-size="19" font-style="italic" font-weight="900" letter-spacing="4" fill="#e5f6d9">RALLY LAB</text>'
-for(let j=0;j<10;j++)s+=line([j*100,wall-75],[j*100,wall],'#103c35',3)
-s+=poly([[70,74],[830,74],[830,426],[70,426]],'url(#blue)')
+let s=`<defs>
+ <linearGradient id="ground" x2="0" y2="1">
+  <stop stop-color="#081933"/><stop offset=".24" stop-color="#10382f"/><stop offset="1" stop-color="#26805e"/>
+ </linearGradient>
+ <linearGradient id="grass" x2="0" y2="1">
+  <stop stop-color="#17513f"/><stop offset="1" stop-color="#299468"/>
+ </linearGradient>
+</defs><rect width="900" height="500" fill="url(#ground)"/>`
+s+=poly([[70,74],[830,74],[830,426],[70,426]],'url(#grass)')
+for(let a=70;a<830;a+=152)s+=poly([[a,74],[a+76,74],[a+76,426],[a,426]],'#082b2a',.09)
 for(let y of [74,118,382,426])s+=seg([70,y],[830,y],'white',3)
 for(let a of [70,245,655,830]){let y=a===70||a===830?74:118;s+=seg([a,y],[a,500-y],'white',a===70?4:2)}
 s+=seg([245,250],[655,250],'white')
 if(phase==='ready'){
 if($('guide').checked){
-for(let [o,a,b,c,k] of cones)s+=poly([o,a,b],c,k?.12:.22)+seg(a,b,c,k?6:8)
+for(let [o,a,b,c,k] of cones)s+=poly([o,a,b],c,k?.08:.13)+seg(a,b,c,k?6:8)
 if(h<2)s+=oval(predicted,14,'#ffae81')}
 if(area)s+=poly(area,'#ffffff',.16)+area.map((a,k)=>seg(a,area[(k+1)%area.length],'#ffffffcc',2)).join('')
 s+=seg(p[role],goal,'white',3,'6 5')+oval(goal,17,'white')
 if(h<2&&!serving())s+=seg(ball,drop||aim,color(h),3,'8 5')+oval(drop||aim,15,color(h))}
 if(flexible()){let a=hittable();s+=a.map((q,k)=>seg(q,a[(k+1)%4],'#ffffffcc',2)).join('')}
 s+=arrows(true);let order=[0,1,2,3].sort((a,b)=>players[b][0]-players[a][0])
-for(let i of order)if(i>=2)s+=athlete(players[i],i)
+for(let i of order)if(i>=2)s+=athlete(players,i)
 s+=poly([[450,46,0],[450,454,0],[450,454,34],[450,250,29],[450,46,34]],'#072732',.48)
 for(let j=46;j<=454;j+=6)s+=seg([450,j,0],[450,j,29+Math.abs(j-250)/41],'#092b3799',.8)
 for(let j=0;j<=29;j+=6)s+=seg([450,46,j],[450,454,j],'#092b3799',.8)
 for(let j of [46,454])s+=seg([450,j,0],[450,j,36],'#122937',6)+seg([450,j,34],[450,250,29],'white',3)
-for(let i of order)if(i<2)s+=athlete(players[i],i)
+for(let i of order)if(i<2)s+=athlete(players,i)
 if(x[0]>cam[0]+70){
 s+=trace(true)
 let height=phase==='flight'?travel.z(flight*travel.stop):phase==='ready'?(serving()?84:contact):prev?.miss?prev.z(1):3
-s+=ring(project(x),4,'none','#07343688')+ring(project(x,height),Math.max(6,cam[4]*4/(x[0]-cam[0])),'#44561a','#f5ff31')}
+s+=ring(project(x),4,'none','#07343688')+ring(project(x,height),Math.max(9,cam[4]*5/(x[0]-cam[0])),'#21331b','#f5ff31')}
 if(mark&&(phase==='point'||phase==='end'))s+=spot(true)
 return s}
 let preview,predicted
@@ -743,7 +809,7 @@ let route=p.map((q,i)=>{
 let dest=route.map(r=>r.q)
 $('tempo').disabled=$('split').disabled=true
 $('readout').textContent=names(old)+' ／ '+describe(old)+'　'+sec.toFixed(2)+' 秒'
-if(old<2&&!f.fault){let yy=dest[role][1]-p[role][1];log.push('相手打点 '+(view?(end[1]<250?'左':'右'):(end[1]<250?'上':'下'))+'側 ／ 自分の横移動 '+(Math.abs(yy)/32).toFixed(1)+'m')}flight=0;let playRate=Number($('rate').value||1),stamp=++version,begin=performance.now();phase='flight';$('go').disabled=true;$('state').textContent=names(h)+'の打球';$('skip').hidden=true
+if(old<2&&!f.fault){let yy=dest[role][1]-p[role][1];log.push('相手打点 '+(view?(end[1]<250?'左':'右'):(end[1]<250?'上':'下'))+'側 ／ 自分の横移動 '+(Math.abs(yy)/32).toFixed(1)+'m')}flight=0;let playRate=Number($('rate').value||1),stamp=++version,begin=performance.now();phase='flight';$('go').disabled=true;$('title').textContent=describe(h);$('state').textContent=names(h)+'の打球';$('skip').hidden=true
 function animate(now){
 if(stamp!==version)return
 let elapsed=(now-begin)*playRate
