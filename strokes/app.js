@@ -1063,6 +1063,17 @@
           <p>水分は1日2〜3リットル。お酒は飲む前に杯数を決め、炭酸水と交互に飲みます。</p>
         </div>
         <div class="section stack">
+          <h2>お腹の張りが気になるとき</h2>
+          <p>「朝7時におにぎりとヨーグルト、9時の練習中にお腹が張った」のように、食べたもの、飲み物、症状が出た時刻をメモしておくと、受診時に伝えやすくなります。</p>
+          <p>張りを繰り返す、血便が出る、意図せず体重が減るときは、早めに受診してください。<strong>突然の激しい腹痛や、出血が止まらないときは、すぐに救急車を呼んでください。</strong></p>
+          <details><summary>腸のセロトニンと炎症の研究で分かったこと</summary>
+            <p>お腹の張りや便秘、疲れだけでは、腸のセロトニンが多いかどうかは分かりません。</p>
+            <p><a href="https://pubmed.ncbi.nlm.nih.gov/32967429/" target="_blank" rel="noopener noreferrer">クローン病や潰瘍性大腸炎の研究</a>では、炎症のある腸でセロトニンを回収するたんぱく質（SERT）を作る遺伝子の働きが弱まっていました。回収と産生は別の仕組みです。<a href="https://pubmed.ncbi.nlm.nih.gov/15188158/" target="_blank" rel="noopener noreferrer">別の研究</a>では、潰瘍性大腸炎の人の直腸粘膜に含まれるセロトニンは健康な人より少ないという結果でした。</p>
+            <p><a href="https://pubmed.ncbi.nlm.nih.gov/19706294/" target="_blank" rel="noopener noreferrer">腸で作るセロトニンが少ないマウス</a>では大腸炎が軽く済みました。人にも同じ効果があるかはこの実験では分かりません。自己判断で抗菌薬やサプリを使わず、医師に相談してください。</p>
+          </details>
+          <p class="small">参考（英語）　<a href="https://www.niddk.nih.gov/health-information/digestive-diseases/gas-digestive-tract/diagnosis" target="_blank" rel="noopener noreferrer">食事と症状の記録</a>・<a href="https://www.nhs.uk/symptoms/bloating/" target="_blank" rel="noopener noreferrer">お腹の張りと受診の目安</a>・<a href="https://www.nhs.uk/conditions/inflammatory-bowel-disease/" target="_blank" rel="noopener noreferrer">炎症性腸疾患と救急受診</a></p>
+        </div>
+        <div class="section stack">
           <p class="notice">腎臓病や糖尿病などの持病がある人、妊娠中の人、18歳未満の人は、この量を使わず医師か管理栄養士に相談してください。乳、卵、大豆、小麦、魚のアレルギーがある人は、食材を替えてください。</p>
           <details><summary>数字の根拠</summary>
             <p>たんぱく質の目安（目標体重1kgあたり1.5〜2.2g）、減らす量、ヨーグルトの朝食は、Karl Button 氏の14週間の食事法のまとめを参考にしました。1人の実践例で、同じ結果になるとは限りません。</p>

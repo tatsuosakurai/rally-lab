@@ -36,6 +36,15 @@
 - 必要なカロリーは体重だけでは決まらないため、推定しない。ごはんの量を変え、1週間の体重の推移を見て調整する。150gに減らすと、炭水化物は250gを下回る。
 - 目標体重、用意のしかた、朝食、ごはんの量は練習記録と同じ場所に保存する。「記録をすべて消す」で目標体重も消す。
 
+### 腸のセロトニンと炎症
+
+Oxidative State「[Gut Serotonin: Inflammation and Bacterial communication](https://x.com/oxidativestate/status/2135459143511359999)」（2026年12月23日）は利用者提供の要約を参照。Xの原文と図は未確認。要約によると有料プログラムと製品の宣伝を含む。食事画面には[食事と症状の記録例](https://www.niddk.nih.gov/health-information/digestive-diseases/gas-digestive-tract/diagnosis)と[受診](https://www.nhs.uk/symptoms/bloating/)・[救急の目安](https://www.nhs.uk/conditions/inflammatory-bowel-disease/)を載せ、症状の入力や献立の自動変更は行わない。
+
+- ヒトでは[活動期の炎症性腸疾患で腸上皮のSERTの発現が低下](https://pubmed.ncbi.nlm.nih.gov/32967429/)した。一方、[潰瘍性大腸炎で直腸粘膜のセロトニン量も低下](https://pubmed.ncbi.nlm.nih.gov/15188158/)した報告がある。回収に関わる分子の発現、粘膜の含有量、細胞外の濃度は別の指標。症状から過剰産生や炎症との悪循環を判定できない。
+- [TPH1を欠くマウスの大腸炎とマクロファージの反応](https://pubmed.ncbi.nlm.nih.gov/19706294/)や[ケタンセリンの効果](https://pubmed.ncbi.nlm.nih.gov/26865503/)は動物や細胞での結果。人の治療効果には換算できない。
+- [緑膿菌のバイオフィルム形成が増えた実験](https://pubmed.ncbi.nlm.nih.gov/27333040/)と[腸管出血性大腸菌などの病原性遺伝子の発現が減った実験](https://pubmed.ncbi.nlm.nih.gov/32521224/)がある。いずれも人の腸でグラム陰性菌全般が過剰に増えることを示していない。
+- 記事の5段階の手順は、有効性と安全性を人で確認できなかったため採用しない。[米国消化器病学会の成人クローン病診療指針](https://pubmed.ncbi.nlm.nih.gov/40701562/)は腸管内の炎症に対する主な治療として抗菌薬を勧めていない。[米国FDA](https://www.fda.gov/drugs/human-drug-compounding/certain-bulk-drug-substances-use-compounding-may-present-significant-safety-risks)はKPVとBPC-157を含む調剤薬について安全性の情報不足を指摘している。
+
 ## フォアハンドの順番
 
 | 段階 | 加わる難しさ |
