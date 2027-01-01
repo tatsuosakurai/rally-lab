@@ -431,6 +431,118 @@ test('ロブのラケットは地面に触れず、下がって打つ形では�
   for (const u of [0.4, 0.5, 0.6, 0.9]) assert.equal(servePose(u, 'lob-back').weight, 'back');
 });
 
+const Coach = require('../coach.js');
+const Research = require('../research.js');
+const jan = day => new Date(2027, 0, day, 0, 1).getTime();
+const movement = (id, day, score = 2) => ({ at: jan(day), id, score });
+
+test('全ショットに手ぶらで試せる動きがあり、身体操作のIDは既存の練習と重ならない', () => {
+  for (const { id } of STROKES) assert.ok(Coach.byId(Coach.application[id][0]));
+  assert.equal(new Set(Coach.drills.map(d => d.id)).size, Coach.drills.length);
+  for (const drill of Coach.drills) {
+    assert.equal(stageById(drill.id), undefined);
+    assert.ok(drill.image || Coach.studies[drill.study]);
+    assert.equal(duration(drill), 40);
+    assert.equal(positionAt(drill, 39.9).rep, 4);
+    assert.equal(positionAt(drill, 40).done, true);
+    assert.equal(duration(drill, 1.3), 52);
+  }
+});
+
+test('左右の反応は合図まで伏せ、同じ回の音声と表示は一致する', () => {
+  const drill = Coach.byId('start');
+  const sides = Coach.directions(drill, () => 0.8);
+  const at = time => Coach.phaseAt(drill, positionAt(drill, time), sides);
+  assert.equal(at(4).label, '待って');
+  assert.equal(at(5).label, '右へ');
+  assert.equal(at(6).say, '右へ');
+  assert.deepEqual(Coach.directions(Coach.byId('brake')), ['右', '左', '右', '左']);
+});
+
+test('旧データの握りの記録だけで身体操作は達成にならず、提案も履歴を書き換えない', () => {
+  const old = { sets: [set('turn', 8, 1), set('turn', 7, 0)] };
+  const copy = structuredClone(old);
+  const advice = Coach.recommend(old, jan(1));
+  assert.equal(advice.drill.id, 'loose');
+  assert.ok(!advice.done);
+  assert.deepEqual(old, copy);
+});
+
+test('記録済みと休みの判定は現地の深夜に切り替わり、痛みが提案に優先する', () => {
+  const state = { movements: [{ ...movement('brake', 2), at: jan(3) - 120000 }] };
+  assert.equal(Coach.recommend(state, jan(3) - 70000).done, true);
+  assert.equal(Coach.recommend(state, jan(3)).drill.id, 'carry');
+  state.restDay = '2027-01-03';
+  assert.deepEqual(Coach.recommend(state, jan(3), { drill: 'chain' }), { rest: true });
+  assert.ok(!Coach.recommend(state, jan(4)).rest);
+});
+
+test('別の日にも難しかった動きを復習し、同日だけの不調や解消済みの苦手は優先しない', () => {
+  const choose = (day, score) => Coach.recommend({ movements: [
+    movement('target', 1, 1), movement('target', day, score), movement('start', 3),
+  ] }, jan(4)).drill.id;
+  assert.equal(choose(2, 0), 'target');
+  assert.equal(choose(1, 0), 'brake');
+  assert.equal(choose(2, 2), 'brake');
+});
+
+test('月次のボレー測定が目標未満なら体で運ぶ練習を提案する', () => {
+  const state = { start: '2027-01-01', results: [{ id: 'net', value: 1, at: jan(1) }] };
+  assert.equal(Coach.recommend(state, jan(3)).drill.id, 'carry');
+});
+
+test('研究に関連する練習を定期的に入れても、既存の採点や練習の内容は変えない', () => {
+  const paper = { drill: 'land', cue: '別の指示' };
+  const state = { movements: [movement('brake', 1)] };
+  assert.equal(Coach.recommend(state, jan(2), paper).drill, Coach.byId('land'));
+  assert.equal(Coach.recommend(state, jan(3), paper).drill.id, 'carry');
+  assert.equal(Coach.recommend(state, jan(2), { drill: 'unknown' }).drill.id, 'carry');
+  assert.equal(Research.pick([], '2027-01-02'), null);
+  const papers = [paper, { drill: 'shift' }];
+  assert.notEqual(Research.pick(papers, '2027-01-02'), Research.pick(papers, '2027-01-05'));
+});
+
+test('論文の題名に対象動作があり、出典・要旨・日付の揃った雑誌記事だけを使う', () => {
+  const valid = { source: 'MED', pmid: '19735035', title: 'Split-step timing for tennis players', firstPublicationDate: '2026-01-01',
+    abstractText: 'Split-step timing', pubTypeList: { pubType: ['Journal Article'] } };
+  const bad = [{ title: 'Table tennis split step' }, { title: 'Tennis load' }, { title: 'Split-step in U14 tennis' },
+    { abstractText: '' }, { firstPublicationDate: '2027-12-31' }, { pmid: '1/../../' }, { title: 'Tennis split-step <script>' },
+    { isRetracted: 'Y' }, { pubTypeList: { pubType: ['Journal Article', 'Retracted Publication'] } }, { pubTypeList: { pubType: ['Preprint'] } }];
+  const result = [...bad.map(fields => ({ ...valid, ...fields })), valid, valid];
+  const papers = Research.papersFrom({ resultList: { result } }, '2027-01-01');
+  assert.deepEqual(papers, [{ pmid: valid.pmid, title: valid.title, date: valid.firstPublicationDate, drill: 'land' }]);
+});
+
+test('検索リクエストは固定で認証・参照元を送らず、通信エラーや形式不正を成功扱いしない', async () => {
+  const today = '2027-01-01';
+  const request = async (url, options) => {
+    assert.equal(new URL(url).hostname, 'www.ebi.ac.uk');
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.referrerPolicy, 'no-referrer');
+    assert.equal(options.body, undefined);
+    return { ok: true, json: async () => ({ resultList: { result: [] } }) };
+  };
+  assert.deepEqual(await Research.search(today, request), []);
+  await assert.rejects(Research.search(today, async () => ({ ok: false })));
+  await assert.rejects(Research.search(today, async () => ({ ok: true, json: async () => ({}) })));
+});
+
+test('同じ動きで合図を変え、合図別の直近4回の自己評価を次の案内に使う', () => {
+  for (const drill of Coach.drills) {
+    const choice = rows => Coach.compareCues(rows, drill);
+    const [a, b] = choice([]).cues;
+    assert.ok(b.text && a.text !== b.text);
+    const trial = (cue, score) => ({ ...movement(drill.id, 1, score), cue: cue.text });
+    assert.equal(choice([]).index, 0);
+    assert.equal(choice([trial(a, 1)]).index, 1);
+    assert.equal(choice([trial(a, 2), trial(a, 2)]).index, 1);
+    const recent = choice([trial(a, 2), trial(a, 1), trial(a, 0), trial(a, 0), trial(a, 1), trial(b, 2), trial(b, 2)]);
+    assert.equal(recent.index, 1);
+    assert.equal(recent.cues[0].total, 4);
+    assert.equal(recent.cues[0].hits, 0);
+  }
+});
+
 const Meals = require('../meals.js');
 
 test('どの曜日の献立も、朝がヨーグルトでごはん200gなら約1900kcalで炭水化物250g以上を取れる', () => {

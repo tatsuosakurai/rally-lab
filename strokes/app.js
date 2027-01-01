@@ -8,7 +8,7 @@
   const PROGRESS = { new: '', trying: '練習中', passed: 'できた', kept: '定着' };
 
   const app = document.getElementById('app');
-  const state = { sets: [], results: [], start: null, spot: 'home', stroke: 'forehand', hand: 'right', stance: 'square', backhand: 'two', slow: false, voice: true, ...load() };
+  const state = { movements: [], sets: [], results: [], start: null, spot: 'home', stroke: 'forehand', hand: 'right', stance: 'square', backhand: 'two', slow: false, voice: true, ...load() };
   let canSave = true;
   // 埋め込み表示や閲覧設定によっては保存が拒まれる。その場合も練習は続けられるようにする。
   function load() {
@@ -232,6 +232,226 @@
   }
 
   // ---- 画面 ----
+  const PAPER_KEY = 'rally-research-v2';
+  let library = { papers: [] };
+  try {
+    const cached = JSON.parse(localStorage.getItem(PAPER_KEY));
+    if (Array.isArray(cached?.papers) && cached.papers.every(paper => paper && Coach.byId(paper.drill))) library = cached;
+  } catch { /* 保存できなくても今回の検索結果は使える。 */ }
+  let searching = false;
+  let failed = false;
+  const currentPaper = () => Research.pick(library.papers, today());
+
+  function showResearch() {
+    const section = $('#research');
+    if (!section) return;
+    section.innerHTML = `<h2>世界のテニス研究</h2>
+      <p class="small">初期設定では、アプリを開いた日に1回、Europe PMCに共通の検索語を送ります。記録や自己評価は送りません。</p>
+      <label class="toggle"><input id="search-on" type="checkbox" ${state.research === false ? '' : 'checked'}> 毎日、関連する論文を探す</label>
+      <p class="small muted" id="status"></p>
+      <p class="small">論文の題名にあるキーワードで練習に結びつけています。3日に一度、練習履歴があれば、前回と違う研究テーマを優先します。各論文がこの練習の効果を確かめたとは限りません。</p>
+      <ul id="papers"></ul>`;
+    $('#search-on').onchange = event => {
+      state.research = event.target.checked;
+      save();
+      showResearch();
+      refreshResearch();
+    };
+    const status = $('#status');
+    status.textContent = (state.research === false ? '自動検索は停止中。' : searching ? '検索中… ' : failed ? '取得できませんでした。保存済みの内容で練習できます。' : '') +
+      (library.checked ? ' 最終確認 ' + library.checked + ' · ' + library.papers.length + '件' : ' まだ取得していません。');
+    if (failed && state.research !== false && !searching) {
+      const retry = document.createElement('button');
+      retry.className = 'plain';
+      retry.textContent = '再検索';
+      retry.onclick = refreshResearch;
+      status.append(retry);
+    }
+    const selected = currentPaper();
+    for (const paper of library.papers) {
+      const drill = Coach.byId(paper.drill);
+      if (!drill || !/^[1-9]\d{0,8}$/.test(paper.pmid)) continue;
+      const item = document.createElement('li');
+      const source = document.createElement('a');
+      source.textContent = paper.title;
+      source.href = `https://pubmed.ncbi.nlm.nih.gov/${paper.pmid}/`;
+      source.target = '_blank';
+      source.rel = 'noopener noreferrer';
+      const tryIt = document.createElement('a');
+      tryIt.textContent = drill.title;
+      tryIt.href = '#body-' + drill.id;
+      item.append(source, document.createElement('br'), paper.date + (paper === selected ? ' · 注目の練習　' : ' · 関連　'), tryIt);
+      $('#papers').append(item);
+    }
+  }
+
+  async function refreshResearch() {
+    const now = today();
+    if (state.research === false || library.checked === now || searching || document.hidden) return;
+    searching = true;
+    showResearch();
+    try {
+      const papers = await Research.search(now);
+      if (state.research === false) return;
+      library = { checked: now, papers };
+      failed = false;
+      try { localStorage.setItem(PAPER_KEY, JSON.stringify(library)); } catch { /* メモリ内で継続 */ }
+    } catch {
+      failed = true;
+    } finally {
+      searching = false;
+      showResearch();
+      const card = $('.coach[data-daily]');
+      if (card && !card.contains(document.activeElement)) card.outerHTML = coachCard();
+    }
+  }
+
+  function coaching(drill) {
+    const { cues, index, reason } = Coach.compareCues(state.movements, drill);
+    return { cues, cue: cues[index].text, reason };
+  }
+
+  function coachCard() {
+    const { drill, rest, done, reason } = Coach.recommend(state, Date.now(), currentPaper());
+    if (rest) return '<aside class="coach"><strong>今日は休みましょう</strong><p>痛みがある間は練習を控えてください。</p><a href="#coach">身体操作の一覧と研究</a></aside>';
+    return `<aside class="coach" data-daily>
+      <div class="row"><strong>今日の身体操作</strong><span class="small">${done ? '✓ 記録済み' : '道具なし · 4回'}</span></div>
+      <h2>${drill.title}</h2>
+      ${done ? '' : `<p>${coaching(drill).cue}</p>`}<p class="small muted">${reason}</p>
+      <div class="row">${done ? '<a href="#log">記録を見る</a>' : `<a class="primary" href="#body-${drill.id}">やり方を見る</a>`}
+      <a href="#coach">身体操作の一覧と研究</a></div>
+    </aside>`;
+  }
+
+  function coach() {
+    app.innerHTML = `<div class="wrap stack">
+      <h1>身体操作</h1>${coachCard()}
+      <h2>試したい動きを選ぶ</h2>
+      <p>一度に意識するのは一つ。手ぶらで試してから、ショットに移りましょう。</p>
+      <ul class="menu">${Coach.drills.map(drill => {
+        const last = state.movements.findLast(item => item.id === drill.id);
+        return `<li><a href="#body-${drill.id}"><span><strong>${drill.title}</strong><br><span class="small muted">${coaching(drill).cue}</span></span><span class="small">${last ? SUCCESS[last.score] : '未評価'}</span></a></li>`;
+      }).join('')}</ul>
+      <section id="research" class="stack"></section>
+      <a href="#home">ショットを選ぶ</a>
+    </div>`;
+    showResearch();
+  }
+
+  function bodyPage(drill) {
+    const study = Coach.studies[drill.study];
+    const focus = coaching(drill);
+    const last = state.movements.findLast(item => item.id === drill.id);
+    const related = STROKES.filter(s => Coach.application[s.id][0] === drill.id);
+    app.innerHTML = `<section class="court"><div class="wrap stack">
+        <a href="#coach">身体操作一覧へ</a>
+        <h1>${drill.title}</h1><p>${focus.cue}</p>
+        <button class="primary wide" id="start">4回始める</button>
+      </div></section>
+      <div class="wrap stack">
+        ${last ? `<p class="notice">前回は「${SUCCESS[last.score]}」。${last.score < 2 ? drill.easier : '同じ感覚が戻るか確かめましょう。'}</p>` : ''}
+        <details><summary>この合図を選んだ理由</summary>
+          <p>${focus.reason}</p>
+          <ul>${focus.cues.map(c => `<li>${c.text}<br>${c.total ? `直近${c.total}回のうち「ほとんどできた」が${c.hits}回` : '未評価'}</li>`).join('')}</ul>
+          <p class="small muted">同じ動きで、合図ごとに最大4回分を比べます。自己評価なので日ごとの調子にも左右されます。</p>
+        </details>
+        <h2>道具を使わずに</h2>
+        <ol class="steps">${drill.steps.map(text => `<li>${text}</li>`).join('')}</ol>
+        <p class="cue">${drill.question}</p>
+        ${related.map(s => `<p><strong>${s.name}で試すなら</strong><br>${Coach.application[s.id][1]}</p>`).join('')}
+        ${courtIdea(drill)}
+        <details><summary>${drill.image ? '感覚のヒント' : '研究を参考にした練習案'}と根拠</summary>
+          ${drill.image ? '<p>自分に合うか試すためのイメージです。違和感があれば使わないでください。</p>' : ''}
+          ${study ? `<p>${study[2]}</p><a href="https://pubmed.ncbi.nlm.nih.gov/${study[0]}/" target="_blank" rel="noopener noreferrer">${study[1]}（PubMed）</a>` : ''}
+        </details>
+        <p class="notice">滑らない床で周りを空け、歩く速さで。合図に間に合わなくても急がず、痛みがあれば中止してください。</p>
+        <form class="settings">
+          <fieldset><legend>速さ</legend>${radios('slow', [['yes', 'ゆっくり'], ['no', 'ふつう']], state.slow ? 'yes' : 'no')}</fieldset>
+          <label class="toggle"><input type="checkbox" name="voice" ${state.voice ? 'checked' : ''}>声でも案内する</label>
+        </form>
+      </div>`;
+    const update = () => {
+      $('#start').textContent = `4回始める（約${Math.round(duration(drill, slowness()))}秒）`;
+    };
+    update();
+    $('.settings').onchange = event => {
+      if (event.target.name === 'voice') state.voice = event.target.checked;
+      else state.slow = event.target.value === 'yes';
+      save();
+      update();
+    };
+    $('#start').onclick = () => startSet(drill);
+  }
+
+  function startSet(stage) {
+    if (state.restDay === today()) return location.replace('#pain');
+    audio ||= new AudioContext();
+    audio.resume();
+    say(stage.view === 'body' ? coaching(stage).cue : '準備してください');
+    location.hash = `#play-${stage.id}`;
+  }
+
+  function bodyCheck(drill) {
+    app.innerHTML = `<form class="wrap stack">
+      <h1>${drill.title}</h1>
+      <fieldset><legend>${drill.question}</legend>${radios('score', SUCCESS.map((label, i) => [String(i), label]))}</fieldset>
+      <button class="primary wide">記録する</button><a href="#pain">痛みが出た</a>
+    </form>`;
+    $('form').onsubmit = event => {
+      event.preventDefault();
+      state.movements.push({ at: Date.now(), id: drill.id, cue: coaching(drill).cue, score: Number(new FormData(event.target).get('score')) });
+      save();
+      location.replace('#reflection');
+    };
+  }
+
+  function courtIdea(drill) {
+    const paper = library.papers.find(item => item.drill === drill.id);
+    if (!paper || !/^[1-9]\d{0,8}$/.test(paper.pmid)) return '';
+    const idea = {
+      start: '相手が中央にいるときと外にいるときで、返球の方向を予想してみよう。実際の球を見てから動き、予想と比べます。',
+      land: '相手のサーブの速さが変わっても、着地した後に待ち直さず一歩目が出るか確かめよう。',
+      brake: 'フォア側とバック側で交互に、打った後に余分な一歩を踏まずに戻れたか比べよう。',
+      shift: '近い球と少し遠い球で、打った後にバランスを保てたか比べよう。',
+      chain: '同じ深さを狙ってフォアとバックを交互に打ち、どちらで腕が先に動きやすいか確かめよう。',
+      target: '大きな的を二つ決め、狙いを交互に変えても球の通り道を思い描けるか試そう。',
+    }[drill.id];
+    if (!idea) return '';
+    const source = drill.id === 'start' ? '24501141' : '16809063';
+    return `<aside class="coach"><strong>次にコートで試すこと</strong>
+      <p>${idea}</p><p class="small muted">研究テーマに沿ったアプリの練習案です。</p>
+      <div class="row"><a href="https://pubmed.ncbi.nlm.nih.gov/${paper.pmid}/" target="_blank" rel="noopener noreferrer">自動検索した関連論文</a>
+      <a href="https://pubmed.ncbi.nlm.nih.gov/${source}/" target="_blank" rel="noopener noreferrer">${drill.id === 'start' ? '相手の位置と予測' : '練習に変化をつける考え方'}</a></div></aside>`;
+  }
+
+  function reflection() {
+    const last = state.movements.at(-1);
+    const drill = Coach.byId(last?.id);
+    if (!drill) return location.replace('#coach');
+    const match = STROKES.filter(s => Coach.application[s.id][0] === drill.id);
+    const stroke = match.find(s => s.id === state.stroke)?.id || match[0]?.id || state.stroke;
+    const target = stagesOf(stroke)[1];
+    app.innerHTML = `<div class="wrap stack">
+      <h1>${drill.title}</h1><p>今回の自己評価　<strong>${SUCCESS[last.score]}</strong></p>
+      <p class="cue">${last.score < 2 ? '次回は、' + drill.easier : '次はショットの中でも試してみましょう。'}</p>
+      ${!canSave ? '<p>この画面では保存できません。閉じると記録は消えます。</p>' : ''}
+      <p>${strokeName(stroke)}　${Coach.application[stroke][1]}</p>
+      <a class="primary wide" href="#stage-${target.id}">「${target.title}」へ</a>
+      ${courtIdea(drill)}
+      <a href="#log">記録を見る</a><a href="#plan">計画を見る</a><a href="#home">今日はここまで</a>
+    </div>`;
+  }
+
+  function movementLog() {
+    if (!state.movements.length) return '';
+    return `<section class="stack"><h2>身体操作の記録</h2>
+      <div class="table movements"><table><thead><tr><th>日時</th><th>動き</th><th>自己評価</th></tr></thead>
+        <tbody>${state.movements.toReversed().map(item => {
+          const drill = Coach.byId(item.id);
+          return `<tr><td>${dateText(item.at)}</td><td>${drill ? `<a href="#body-${drill.id}">${drill.title}</a><br><span class="small muted">${item.cue === Coach.alternatives[drill.id] ? Coach.alternatives[drill.id] : drill.cue}</span>` : '以前の練習'}</td><td>${SUCCESS[item.score]}</td></tr>`;
+        }).join('')}</tbody></table></div><a href="#coach">身体操作を選ぶ</a></section>`;
+  }
+
   function home() {
     const advice = advise(state.sets, state.stroke);
     const stage = stageById(advice.stage);
@@ -245,6 +465,7 @@
         <a class="primary wide" href="#stage-${stage.id}">${started ? '今日の練習へ' : '最初の練習へ'}</a>
       </div></section>
       <div class="wrap stack">
+        ${coachCard()}
         <h2>${strokeName(state.stroke)}の${stages.length}段階</h2>
         <ol class="stages">${stages.map((item) => {
           const status = progress(state.sets, item.id);
@@ -291,6 +512,10 @@
       <div class="wrap">
         <div class="stack">
           ${['backhand', 'return'].includes(stage.stroke) ? handsPicker() : ''}
+          <aside class="coach"><strong>身体操作 · ${strokeName(stage.stroke)}</strong>
+            <p>${Coach.application[stage.stroke][1]}</p>
+            <a href="#body-${Coach.application[stage.stroke][0]}">手ぶらで動きを試す</a>
+          </aside>
           <h2>やり方</h2>
           <ol class="steps">${stage.steps.map((step) => `<li>${step}</li>`).join('')}</ol>
           <p class="cue">${stage.cue}</p>
@@ -327,17 +552,16 @@
       save();
       $('#start').textContent = `1セット始める（約${Math.round(duration(stage, slowness()))}秒）`;
     });
-    $('#start').addEventListener('click', () => {
-      audio ||= new AudioContext();
-      audio.resume();
-      say('準備してください');
-      location.hash = `#play-${stage.id}`;
-    });
+    $('#start').onclick = () => startSet(stage);
   }
 
   function play(stage) {
     // 音はボタン操作の後にしか鳴らせないため、再読み込みで直接開いたときは開始前へ戻す。
-    if (!audio) return location.replace(`#stage-${stage.id}`);
+    const body = stage.view === 'body';
+    const back = `#${body ? 'body' : 'stage'}-${stage.id}`;
+    if (!audio) return location.replace(back);
+    if (state.restDay === today()) return location.replace('#pain');
+    const sides = body && Coach.directions(stage);
     document.body.classList.add('playing');
     app.innerHTML = `
       <section class="court play">
@@ -349,7 +573,7 @@
           <button class="plain" id="pain">痛みが出た</button>
         </div>
       </section>`;
-    $('#cue').textContent = stage.cue;
+    $('#cue').textContent = body ? coaching(stage).cue : stage.cue;
     let elapsed = -PREPARE_SECONDS;
     let previous = performance.now();
     let paused = false;
@@ -388,25 +612,28 @@
         } else {
           const side = ['volley', 'return', 'lob'].includes(stage.stroke) ? sideAt(stage, position.rep) : null;
           $('#count').textContent = `${position.rep} / ${stage.reps} 回${side ? `　${SIDES[side]}` : ''}`;
-          $('#word').textContent = position.phase.label;
-          $('#figure').innerHTML = playFigure(stage, position);
+          const phase = body ? Coach.phaseAt(stage, position, sides) : position.phase;
+          $('#word').textContent = phase.label;
+          if (!body) $('#figure').innerHTML = playFigure(stage, position);
           once(`${position.rep}-${position.index}`, () => {
-            announce(position.phase);
+            announce(phase);
             const switched = side === 'back' && sideAt(stage, position.rep - 1) === 'fore';
             if (switched && position.index === 0) say('次は、バック側');
           });
         }
       }
-      frame = requestAnimationFrame(draw);
+      frame = body ? setTimeout(() => draw(performance.now()), 100) : requestAnimationFrame(draw);
     }
     const onHide = () => { if (document.hidden) setPaused(true); };
     document.addEventListener('visibilitychange', onHide);
     $('#pause').addEventListener('click', () => setPaused(!paused));
-    $('#quit').addEventListener('click', () => location.replace(`#stage-${stage.id}`));
+    $('#quit').addEventListener('click', () => location.replace(back));
     $('#pain').addEventListener('click', () => location.replace('#pain'));
-    frame = requestAnimationFrame(draw);
+    draw(previous);
     stopScreen = () => {
-      cancelAnimationFrame(frame);
+      if (body) clearTimeout(frame);
+      else cancelAnimationFrame(frame);
+      if (location.hash !== '#check-' + stage.id) window.speechSynthesis?.cancel();
       document.removeEventListener('visibilitychange', onHide);
       document.body.classList.remove('playing');
       wakeLock?.release();
@@ -414,6 +641,7 @@
   }
 
   function check(stage) {
+    if (stage.view === 'body') return bodyCheck(stage);
     app.innerHTML = `
       <form class="wrap stack">
         <h1>今のセットを振り返る</h1>
@@ -720,6 +948,7 @@
       <div class="wrap">
         <div class="stack">
           <h2>今日のメニュー</h2>
+          ${coachCard()}
           <form id="place">${radios('place', Object.entries(PLACES), state.spot)}</form>
           <div class="stack" id="menu">${menu()}</div>
           ${MEALS_LINK}
@@ -909,6 +1138,13 @@
   }
 
   function log() {
+    if (state.sets.length === 0 && state.movements.length) {
+      app.innerHTML = `<div class="wrap stack">${movementLog()}
+        <a href="#plan">計画と測定を見る</a>
+        <button class="plain wide" id="open-erase">記録をすべて消す</button></div>`;
+      $('#open-erase').onclick = () => document.getElementById('erase').showModal();
+      return;
+    }
     if (state.sets.length === 0 && !state.results.length) {
       app.innerHTML = `<div class="wrap stack"><h1>記録はまだありません</h1><p>1セット練習すると、握りの強さの変化をここで見られます。</p><a class="primary wide" href="#home">練習を選ぶ</a></div>`;
       return;
@@ -920,6 +1156,7 @@
     const used = [...STAGES, ...RETIRED_STAGES].filter((stage) => state.sets.some((set) => set.stage === stage.id));
     app.innerHTML = `
       <div class="wrap stack">
+        ${movementLog()}
         <h1>握りの強さの変化</h1>
         <label for="pick">段階</label>
         <select id="pick">${used.map((stage) => `<option value="${stage.id}" ${stage.id === state.sets.at(-1).stage ? 'selected' : ''}>${strokeName(stage.stroke)} ${RETIRED_STAGES.includes(stage) ? '以前の練習：' : `${numberOf(stage)}. `}${stage.title}</option>`).join('')}</select>
@@ -955,6 +1192,8 @@
     event.target.returnValue = '';
     state.sets = [];
     state.results = [];
+    state.movements = [];
+    delete state.restDay;
     delete state.goal;
     save();
     route();
@@ -964,9 +1203,9 @@
     stopScreen();
     stopScreen = () => {};
     const [, name, id] = location.hash.match(/^#([a-z]+)-?(.*)$/) || ['', ''];
-    const found = stageById(id);
+    const found = stageById(id) || (['play', 'check'].includes(name) && Coach.byId(id));
     const stage = found && name !== 'stage' ? stageFor(found, state.backhand) : found;
-    const screens = { plan, meals, learn, log, result, pain };
+    const screens = { plan, meals, learn, log, result, pain, coach, reflection, body: () => Coach.byId(id) ? bodyPage(Coach.byId(id)) : coach() };
     const stageScreens = { stage: stagePage, play, check };
     document.querySelectorAll('[data-nav]').forEach((link) => {
       const current = link.dataset.nav === (name === 'meals' ? 'plan' : ['plan', 'learn', 'log'].includes(name) ? name : 'home');
@@ -978,6 +1217,27 @@
     scrollTo(0, 0);
     app.focus({ preventScroll: true });
   }
+  app.addEventListener('click', event => {
+    if (event.target.closest('#pain, a[href="#pain"]')) {
+      state.restDay = today();
+      save();
+    }
+  }, true);
+  let displayedDay = today();
+  function refreshDay() {
+    if (document.hidden) return;
+    if (displayedDay === today()) {
+      if (!failed) refreshResearch();
+      return;
+    }
+    displayedDay = today();
+    refreshResearch();
+    if (['', '#home', '#plan', '#coach', '#meals'].includes(location.hash)) route();
+  }
+  document.addEventListener('visibilitychange', refreshDay);
+  setInterval(refreshDay, 60000);
   addEventListener('hashchange', route);
   route();
+  refreshResearch();
+  addEventListener('online', refreshResearch);
 })();

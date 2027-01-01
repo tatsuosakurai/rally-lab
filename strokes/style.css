@@ -143,6 +143,15 @@ dialog::backdrop { background: rgb(15 53 102 / .6); }
 .feet figure { margin: 0; background: var(--court); color: #fff; border-radius: 8px; padding: 6px 4px 8px; text-align: center; font-size: var(--text-sm); }
 .feet svg { display: block; width: 100%; height: auto; }
 
+.coach { display: grid; gap: 10px; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--court); border-radius: 8px; }
+.coach .row { justify-content: space-between; }
+.coach .row strong { color: var(--court); font-size: var(--text-sm); }
+.coach .primary { background: var(--ball); }
+#research { overflow-wrap: anywhere; }
+.stack > * { min-width: 0; }
+.movements td:nth-child(2) { white-space: normal; }
+#research .toggle { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+#research input { width: 22px; height: 22px; accent-color: var(--court); }
 .meal-list > div { display: grid; grid-template-columns: 7rem 1fr; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 #day-menu .meal-list > div { grid-template-columns: 4.25rem 1fr; }
 .meal-list dt { font-weight: 700; }
