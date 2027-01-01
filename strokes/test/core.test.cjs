@@ -430,3 +430,90 @@ test('ロブのラケットは地面に触れず、下がって打つ形では�
   }
   for (const u of [0.4, 0.5, 0.6, 0.9]) assert.equal(servePose(u, 'lob-back').weight, 'back');
 });
+
+const Meals = require('../meals.js');
+
+test('どの曜日の献立も、朝がヨーグルトでごはん200gなら約1900kcalで炭水化物250g以上を取れる', () => {
+  assert.equal(Meals.weekOf('home').map(({ day }) => day).join(''), '月火水木金土日');
+  for (const day of Meals.weekOf('home')) {
+    const { kcal, protein, carbs } = Meals.dayTotal(day, { rice: 200, breakfast: 'yogurt' });
+    assert.ok(kcal > 1850 && kcal < 1950, `${day.day} ${kcal}kcal`);
+    assert.ok(protein > 140 && protein < 165, `${day.day} たんぱく質${protein}g`);
+    assert.ok(carbs >= 250, `${day.day} 炭水化物${carbs}g`);
+  }
+});
+
+test('ごはんを1段減らすと、1日で約160kcal減り、たんぱく質はほぼ変わらない', () => {
+  const [less, usual] = [150, 200].map((rice) => Meals.dayTotal(Meals.weekOf('home')[0], { rice, breakfast: '1' }));
+  assert.equal(Math.round(usual.kcal - less.kcal), 156);
+  assert.ok(usual.protein - less.protein < 3);
+});
+
+test('食材の一覧に、選んだごはんの量が出る', () => {
+  assert.ok(Meals.partsOf(Meals.weekOf('home')[0].lunch, 250).includes('ごはん 250g'));
+});
+
+test('朝とテニス前のおにぎり、ゆで卵、ささみ揚げが1日の合計に加わる', () => {
+  const total = (choice) => Meals.dayTotal(Meals.weekOf('home')[0], { rice: 200, breakfast: '1', ...choice });
+  const base = total({});
+  assert.equal(Math.round(total({ breakfast: '2' }).kcal - base.kcal), 166);
+  assert.equal(Math.round(total({ tennis: 2 }).kcal - base.kcal), 332);
+  assert.equal(Math.round(total({ sasami: true }).kcal - base.kcal), 130);
+  assert.ok(total({ eggs: true }).protein - base.protein > 12);
+});
+
+test('朝がおにぎりだけだと、体重70kgの目安にたんぱく質が届かず、足す物を知らせる', () => {
+  for (const day of Meals.weekOf('home')) {
+    const { protein } = Meals.dayTotal(day, { rice: 200, breakfast: '2' });
+    assert.match(Meals.proteinAdvice(protein, 70), /少なめ.*ゆで卵/);
+  }
+});
+
+test('目標体重からたんぱく質の目安を出し、献立との過不足を知らせる', () => {
+  assert.deepEqual(Meals.proteinRange(70), { min: 105, max: 154 });
+  assert.match(Meals.proteinAdvice(150, 70), /範囲/);
+  assert.match(Meals.proteinAdvice(90, 70), /約15g少なめ/);
+  assert.match(Meals.proteinAdvice(160, 70), /約6g多め/);
+});
+
+test('コンビニの献立は1週間分あり、ゆで卵とささみ揚げを足すと70kgの目安にたんぱく質が届く', () => {
+  const week = Meals.weekOf('store');
+  assert.equal(week.map(({ day }) => day).join(''), '月火水木金土日');
+  for (const day of week) {
+    const total = Meals.dayTotal(day, { style: 'store', rice: 200, breakfast: '2', eggs: true, sasami: true });
+    assert.match(Meals.proteinAdvice(total.protein, 70), /範囲/, `${day.day} たんぱく質${total.protein}g`);
+    assert.ok(Object.values(total).every(Number.isFinite));
+  }
+});
+
+test('コンビニの献立では、昼のおにぎりと商品名が食材の一覧に出る', () => {
+  const [monday] = Meals.weekOf('store');
+  assert.deepEqual(Meals.partsOf(monday.lunch, 200), ['鮭のおにぎり 2個', '大根サラダ 1袋', 'サラダチキン 110g', 'ゆで卵 50g']);
+});
+
+test('夕を居酒屋にすると夕の献立と入れ替わり、お酒は杯数分だけカロリーが増える', () => {
+  const [monday] = Meals.weekOf('store');
+  const choice = { style: 'store', rice: 200, breakfast: '2', place: 'izakaya' };
+  const dinners = Meals.mealsOf(monday, choice).filter(([name]) => name === '夕');
+  assert.deepEqual(dinners.map(([, meal]) => meal.title), ['居酒屋']);
+  assert.ok(Meals.nutritionOf(dinners[0][1], 200).protein > 50);
+  const [none, two] = [0, 2].map((drinks) => Meals.dayTotal(monday, { ...choice, drinks }));
+  assert.equal(Math.round(two.kcal - none.kcal), 312);
+});
+
+test('たんぱく質が公表されていない店の夕食は1日の合計に入れず、お酒の分は入れる', () => {
+  const [monday] = Meals.weekOf('store');
+  const choice = { style: 'store', rice: 200, breakfast: '2' };
+  const usual = Meals.dayTotal(monday, choice).protein - Meals.nutritionOf(monday.dinner, 200).protein;
+  for (const place of ['saizeriya', 'choushimaru']) {
+    const without = Meals.dayTotal(monday, { ...choice, place });
+    assert.ok(Math.abs(without.protein - usual) < 0.01);
+    assert.equal(Math.round(Meals.dayTotal(monday, { ...choice, place, drinks: 1 }).kcal - without.kcal), 156);
+  }
+});
+
+test('献立どおりに戻すと、選んだままのお酒は合計に入らない', () => {
+  const [monday] = Meals.weekOf('store');
+  const choice = { style: 'store', rice: 200, breakfast: '2', place: 'plan' };
+  assert.deepEqual(Meals.dayTotal(monday, { ...choice, drinks: 2 }), Meals.dayTotal(monday, choice));
+});

@@ -142,3 +142,8 @@ dialog::backdrop { background: rgb(15 53 102 / .6); }
 .feet { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .feet figure { margin: 0; background: var(--court); color: #fff; border-radius: 8px; padding: 6px 4px 8px; text-align: center; font-size: var(--text-sm); }
 .feet svg { display: block; width: 100%; height: auto; }
+
+.meal-list > div { display: grid; grid-template-columns: 7rem 1fr; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+#day-menu .meal-list > div { grid-template-columns: 4.25rem 1fr; }
+.meal-list dt { font-weight: 700; }
+.meals td { white-space: normal; }

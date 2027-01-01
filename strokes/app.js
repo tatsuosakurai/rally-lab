@@ -694,7 +694,7 @@
           <p>3か月ごとに重点を変え、毎月の測定で遅れている種目を今日のメニューに入れます。</p>
           <button class="primary wide" id="begin">今日から始める</button>
         </div></section>
-        <div class="wrap stack">${LEVELS}${WEEK}<h2>参考にした資料</h2>${sourceList(['bear', 'ntrp', 'reid', 'tcom-wall'])}</div>`;
+        <div class="wrap stack">${MEALS_LINK}${LEVELS}${WEEK}<h2>参考にした資料</h2>${sourceList(['bear', 'ntrp', 'reid', 'tcom-wall'])}</div>`;
       $('#begin').addEventListener('click', () => { state.start = today(); save(); plan(); scrollTo(0, 0); });
       return;
     }
@@ -722,6 +722,7 @@
           <h2>今日のメニュー</h2>
           <form id="place">${radios('place', Object.entries(PLACES), state.spot)}</form>
           <div class="stack" id="menu">${menu()}</div>
+          ${MEALS_LINK}
         </div>
         <div class="section stack" id="measure">
           <h2>月に1回の測定</h2>
@@ -770,6 +771,122 @@
       save();
       plan();
     });
+  }
+
+  // ---- 食事 ----
+  const MEALS_LINK = '<p><a href="#meals">食事メニューを見る</a></p>';
+  function meals() {
+    let day = (new Date().getDay() + 6) % 7;
+    const grams = (value) => `${Math.round(value)}g`;
+    const kcal = (value) => `約${Math.round(value / 10) * 10}kcal`;
+    const choice = { style: state.mealStyle || 'store', rice: state.rice || 200, breakfast: state.breakfast || '1', tennis: 0, sasami: false, eggs: false, place: 'plan', drinks: 0 };
+    app.innerHTML = `
+      <section class="court"><div class="wrap stack">
+        <h1>食事メニュー</h1>
+        <p>朝はいつものおにぎりから始め、平日は昼を固定して夕の主菜だけを替えます。崩れたら、次の食事から戻します。</p>
+      </div></section>
+      <div class="wrap">
+        <form class="stack" id="meal-settings">
+          <div class="row"><label for="goal">目標体重（kg）</label><input id="goal" type="number" inputmode="decimal" min="30" max="200" step="0.1" value="${state.goal || ''}"></div>
+          <p class="small" id="protein-range"></p>
+          <fieldset><legend>昼・間食・夕の用意</legend>${radios('style', [['store', 'コンビニ'], ['home', '自炊']], choice.style)}</fieldset>
+          <fieldset><legend>朝</legend>${radios('breakfast', Meals.BREAKFASTS, choice.breakfast)}</fieldset>
+          <fieldset><legend>テニス前のおにぎり</legend>${radios('tennis', [['0', 'なし'], ['1', '1個'], ['2', '2個']], '0')}</fieldset>
+          <fieldset class="settings"><legend>足すもの</legend>
+            <label class="toggle"><input type="checkbox" name="eggs"> ゆで卵2個</label>
+            <label class="toggle"><input type="checkbox" name="sasami"> ささみ揚げ1個</label>
+          </fieldset>
+          <fieldset><legend>夕の場所</legend>${radios('place', Meals.PLACES, 'plan')}</fieldset>
+          <fieldset id="drinks" hidden><legend>お酒（ビール中ジョッキ）</legend>${radios('drinks', [['0', 'なし'], ['1', '1杯'], ['2', '2杯'], ['3', '3杯']], '0')}</fieldset>
+          <fieldset><legend>ごはん（1食分）</legend>${radios('rice', Meals.RICE.map((value) => [String(value), `${value}g`]), String(choice.rice))}</fieldset>
+          <fieldset><legend>曜日</legend>${radios('day', Meals.weekOf(choice.style).map((item, i) => [String(i), item.day]), String(day))}</fieldset>
+        </form>
+        <div class="section stack" id="day-menu" aria-live="polite"></div>
+        <div class="section stack">
+          <h2>1週間の献立</h2>
+          <p id="week-note"></p>
+          <div class="table meals"><table><thead><tr><th>曜日</th><th>昼</th><th>夕</th></tr></thead>
+            <tbody id="week"></tbody></table></div>
+        </div>
+        <div class="section stack">
+          <h2>おにぎりとささみ揚げ</h2>
+          <p>テニス前のおにぎりは、動くための炭水化物になります。具は梅や鮭のような脂質の少ないものを選び、1〜2時間前に食べると動くときに楽です。ツナマヨネーズは1個258kcalで、梅より約90kcal多くなります。</p>
+          <p>おにぎり1個のたんぱく質は約3gです。朝がおにぎりだけの日は、ゆで卵かヨーグルトを足します。</p>
+          <p>ささみ揚げは1個130kcal、たんぱく質約11gです。揚げ物の中では軽いので、ときどき足すぶんには問題ありません。食べるのはテニスの直前より、終わった後が向いています。</p>
+          <h2>夜に外で食べる日</h2>
+          <p>居酒屋では、最初に刺身、焼き鳥（塩）、冷ややっこ、枝豆を頼みます。揚げ物は食べるなら1皿を分け、締めはラーメンでなくおにぎり1個にします。</p>
+          <p>サイゼリヤでは、鶏の主菜に豆か野菜の小皿を付け、ごはんはスモールにします。ドリアやピザ、パスタを食べる日はライスとパンを付けません。</p>
+          <p>すし銚子丸では、まぐろ、あじ、鯛、海老を中心に5皿ほどにします。しゃりで炭水化物がとれるので、テニスの後にも向きます。しょうゆは少しだけつけます。</p>
+          <p>ビールは中ジョッキ1杯で約160kcalです。杯数は飲む前に決め、1杯ごとに水か炭酸水をはさみます。飲む分を空けるために、朝や昼を抜かないようにします。</p>
+          <p>テニスの後に行くなら、先に水分と軽い食事をとります。翌日に試合や強い練習がある日は、お酒を控えます。食べ過ぎても翌日は減らさず、次の食事から戻します。</p>
+          <h2>量の調整</h2>
+          <p>体重を減らしたいときは、毎週日曜に1週間の推移を見ます。献立を守れているのに横ばいか増えていれば、ごはんを1段減らします。1段で、昼と夕がごはんの自炊なら1日約160kcal、夕だけのコンビニなら約80kcal変わります。</p>
+          <p>コンビニの品は塩分が多くなりがちです。付属のたれやドレッシングは半分にし、カップ麺の汁は残します。</p>
+          <p>急に減らすと、筋肉、睡眠、集中力に響きます。減らす量は、体重を保てる量から1日300〜500kcalまでにします。疲れが抜けない、練習で力が出ないときは、ごはんを戻します。</p>
+        </div>
+        <div class="section stack">
+          <h2>忙しい日の食事</h2>
+          <p>出張や会議が続く日は、コンビニと定食屋で済ませます。守るのは、毎食たんぱく質を先に選ぶことと、菓子と菓子パンを避けることです。</p>
+          <dl class="meal-list">${Meals.BASELINE.map(([name, text]) => `<div><dt>${name}</dt><dd>${text}</dd></div>`).join('')}</dl>
+          <p class="small muted">商品で量が違うので、1食でたんぱく質25〜35gを目安に、袋の表示を見て選びます。</p>
+          <h2>外食で頼むもの</h2>
+          <dl class="meal-list">${Meals.ORDERS.map(([name, text]) => `<div><dt>${name}</dt><dd>${text}</dd></div>`).join('')}</dl>
+          <p>水分は1日2〜3リットル。お酒は飲む前に杯数を決め、炭酸水と交互に飲みます。</p>
+        </div>
+        <div class="section stack">
+          <p class="notice">腎臓病や糖尿病などの持病がある人、妊娠中の人、18歳未満の人は、この量を使わず医師か管理栄養士に相談してください。乳、卵、大豆、小麦、魚のアレルギーがある人は、食材を替えてください。</p>
+          <details><summary>数字の根拠</summary>
+            <p>たんぱく質の目安（目標体重1kgあたり1.5〜2.2g）、減らす量、ヨーグルトの朝食は、Karl Button 氏の14週間の食事法のまとめを参考にしました。1人の実践例で、同じ結果になるとは限りません。</p>
+            <p>昼、夕、間食の献立はこのアプリで考えました。栄養の値は<a href="https://fooddb.mext.go.jp/" target="_blank" rel="noopener">文部科学省の食品成分データベース</a>から計算しています。自炊の肉と魚は生の重さ、ごはんは炊いた後の重さです。調味料は含みません。</p>
+            <p>コンビニの献立のうち、<a href="https://www.sej.co.jp/products/a/item/041249/" target="_blank" rel="noopener">鮭おにぎり</a>、<a href="https://www.sej.co.jp/products/a/item/103901/" target="_blank" rel="noopener">鶏むね肉サラダ</a>、<a href="https://www.sej.co.jp/products/a/item/250044/" target="_blank" rel="noopener">大根サラダ</a>はセブン‐イレブンの商品ページの値です。サラダチキン、焼き魚、納豆などは、データベースにある同じ種類の食品で計算した目安です。居酒屋の量は、焼き鳥4本を120g、中ジョッキ1杯を400gとして計算しています。店の量や味付けで変わります。</p>
+            <p>すし銚子丸のカロリーは<a href="https://www.choushimaru.co.jp/pdf/cho_calorie.pdf" target="_blank" rel="noopener">公式の一覧表</a>（2026年12月1日作成）の1皿分です。サイゼリヤは2026年10月のグランドメニューから品を選びましたが、栄養の値は確かめられなかったため載せていません。</p>
+            <p>おにぎりは<a href="https://www.sej.co.jp/products/a/item/043836/" target="_blank" rel="noopener">セブン‐イレブンの梅</a>、ささみ揚げは<a href="https://www.sej.co.jp/products/a/item/150684/" target="_blank" rel="noopener">梅しそ味</a>の値です（2027年1月1日に確認）。具や店で変わるので、袋の表示を優先してください。食べる時間の目安は一般的なものです。</p>
+          </details>
+          <a href="#plan">計画に戻る</a>
+        </div>
+      </div>`;
+    const draw = () => {
+      const week = Meals.weekOf(choice.style);
+      const item = week[day];
+      $('#week-note').textContent = `朝は上で選んだもの、間食は${choice.style === 'store' ? 'バナナ' : '蒸したさつまいも'}です。`;
+      $('#week').innerHTML = week.map((row) => `<tr><th scope="row">${row.day}</th><td>${row.lunch.title}</td><td>${row.dinner.title}</td></tr>`).join('');
+      const total = Meals.dayTotal(item, choice);
+      const range = state.goal && Meals.proteinRange(state.goal);
+      const unknown = Meals.DINNERS_OUT[choice.place]?.unknown;
+      const short = range && Math.round(range.min - total.protein);
+      $('#protein-range').textContent = range ? `たんぱく質の目安は1日${range.min}〜${range.max}gです。` : '入れると、たんぱく質の1日の目安が出ます。';
+      $('#day-menu').innerHTML = `<h2>${item.day}曜日の食事</h2>
+        ${unknown ? '<p>店の料理を除いた合計です。</p>' : ''}
+        <p class="cue">${kcal(total.kcal)}<br>たんぱく質 ${grams(total.protein)}</p>
+        <p class="small">炭水化物 ${grams(total.carbs)}、脂質 ${grams(total.fat)}</p>
+        ${range ? `<p>${!unknown ? Meals.proteinAdvice(total.protein, state.goal) : short > 0 ? `目安まであと約${short}gです。店で肉か魚を選び、朝にもゆで卵かサラダチキンを足します。` : '店の料理を除いても、目安に届いています。'}</p>` : ''}
+        <dl class="meal-list">${Meals.mealsOf(item, choice).map(([name, meal]) => {
+          const nutrition = !meal.unknown && Meals.nutritionOf(meal, choice.rice);
+          return `<div><dt>${name}</dt><dd><strong>${meal.title}</strong><br>${Meals.partsOf(meal, choice.rice).join('、')}<br><span class="small muted">${meal.unknown || `${kcal(nutrition.kcal)}、たんぱく質 ${grams(nutrition.protein)}`}</span></dd></div>`;
+        }).join('')}</dl>`;
+    };
+    $('#meal-settings').addEventListener('submit', (event) => event.preventDefault());
+    $('#meal-settings').addEventListener('change', (event) => {
+      const { name, id, value, checked } = event.target;
+      if (name === 'day') day = Number(value);
+      if (name === 'rice') choice.rice = state.rice = Number(value);
+      if (name === 'style') choice.style = state.mealStyle = value;
+      if (name === 'breakfast') choice.breakfast = state.breakfast = value;
+      if (name === 'place') {
+        choice.place = value;
+        $('#drinks').hidden = value === 'plan';
+      }
+      if (name === 'drinks') choice.drinks = Number(value);
+      if (name === 'tennis') choice.tennis = Number(value);
+      if (name === 'eggs' || name === 'sasami') choice[name] = checked;
+      if (id === 'goal') {
+        if (!event.target.reportValidity()) return;
+        state.goal = Number(value) || null;
+      }
+      save();
+      draw();
+    });
+    draw();
   }
 
   const dateText = (time) => new Date(time).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -838,6 +955,7 @@
     event.target.returnValue = '';
     state.sets = [];
     state.results = [];
+    delete state.goal;
     save();
     route();
   });
@@ -848,10 +966,10 @@
     const [, name, id] = location.hash.match(/^#([a-z]+)-?(.*)$/) || ['', ''];
     const found = stageById(id);
     const stage = found && name !== 'stage' ? stageFor(found, state.backhand) : found;
-    const screens = { plan, learn, log, result, pain };
+    const screens = { plan, meals, learn, log, result, pain };
     const stageScreens = { stage: stagePage, play, check };
     document.querySelectorAll('[data-nav]').forEach((link) => {
-      const current = link.dataset.nav === (['plan', 'learn', 'log'].includes(name) ? name : 'home');
+      const current = link.dataset.nav === (name === 'meals' ? 'plan' : ['plan', 'learn', 'log'].includes(name) ? name : 'home');
       if (current) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     });
