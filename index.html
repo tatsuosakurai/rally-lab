@@ -42,6 +42,24 @@ header :focus-visible { outline:3px solid #d8f036; outline-offset:3px }
   aside>label, aside>.pick { grid-column:1/-1; justify-content:space-between }
   aside label select, .pick nav { flex:0 0 65% }
 }
+#arena { position:relative }
+#arena canvas { position:absolute; inset:0; margin:auto; pointer-events:none }
+#arena #court { position:relative; background:transparent }
+#cameras { display:flex; gap:5px; padding:6px 10px 9px; justify-content:center; flex-wrap:wrap }
+#cameras button { background:#152f4c; color:#e2edff; border-color:#37516e; font-size:13px; padding:7px 12px }
+#cameras button[aria-pressed=true] { color:#081933; background:#ffda45; border-color:#ffda45 }
+#cameras #slow { margin-left:auto }
+#angles { width:100%; display:flex; gap:12px; padding:7px 0 }
+#angles label { display:flex; flex:1; gap:4px; align-items:center; font-size:13px; min-width:0 }
+#angles input { width:100%; min-width:0; accent-color:#ffda45 }
+#focusTip { text-align:center; padding:5px 8px; background:#103350; color:#f4fbff; font-weight:650; font-size:14px }
+#focusTip:empty { display:none }
+@media(max-width:740px){
+ #cameras { gap:4px; padding:6px }
+ #cameras button { font-size:12px; padding:8px 6px }
+ #angles { flex-direction:column }
+ #focusTip { font-size:12px }
+}
 </style>
 <header>
   <a class="brand" href="strokes/index.html#home">技術練習</a>
@@ -61,7 +79,22 @@ header :focus-visible { outline:3px solid #d8f036; outline-offset:3px }
   <button id=reset>リセット</button><button popovertarget="prefs">設定</button>
 </div>
 <div class=cue><small id=turn></small><h2 id=title></h2></div>
+<div id=arena>
+<canvas id=world hidden aria-hidden="true"></canvas>
 <svg viewBox="0 0 900 500" id=court aria-label="自陣をタップして移動、相手側で狙いを指定"></svg>
+</div>
+<div id=focusTip></div>
+<div id=cameras hidden>
+  <button id=overview aria-pressed=true>全体</button>
+  <button id=track aria-pressed=false>自分を追う</button>
+  <button id=adjust aria-controls=angles aria-expanded=false>視点調整</button>
+  <button id=slow aria-pressed=false>スロー</button>
+  <div id=angles hidden>
+    <label>回転<input type=range id=yaw min=-80 max=80 value=0></label>
+    <label>高さ<input type=range id=pitch min=15 max=65 value=20></label>
+    <label>ズーム<input type=range id=zoom min=65 max=155 value=100></label>
+  </div>
+</div>
 <div class=row><span id=state></span><small id=shape></small></div></article>
 <div id=summary aria-live=polite><div><b id=brief></b><span id=reason></span></div><div id=tip></div></div></div>
 <aside>
@@ -115,6 +148,8 @@ header :focus-visible { outline:3px solid #d8f036; outline-offset:3px }
 <p><b>扱っていないもの。</b> 風、回転、利き手、フォーム、体の正面へのサーブで窮屈になる効果、相手のフォールト、実際の勝率。88方向の帯は深い通常球を等間隔に試した範囲で、ロブや浅い球は含みません。</p>
 <p><b>勝ち負けの数の読み方。</b> 自分の打球はサーブ以外ミスしない設定なので、ラリーが長くなる陣形ほど相手のミスによる得点が増えます。陣形ごとの勝ち負けの数を、陣形の優劣として読まないでください。</p></details>
 </div></main>
+<script src="vendor/three/three.min.js"></script>
+<script src="court3d.js"></script>
 <script>
 const $=id=>document.getElementById(id),court=$('court'),D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),mix=(a,b,u)=>a.map((x,i)=>x+(b[i]-x)*u),step=(a,b,d)=>mix(a,b,Math.min(1,Math.max(0,d)/(D(a,b)||1))),cl=(x,a,b)=>Math.max(a,Math.min(b,x)),rand=Math.random
 let role=0,score,p,h,aim,goal,auto,phase,log,count,version=0,ball,plan,layer='',speed
@@ -546,7 +581,8 @@ if(sample==='formation'&&count===2){
  $('help').textContent='陣形と配球を変えて比較。白く囲んだ範囲で、自分の待機位置を変更できます。'
  $('brief').textContent=mode+' ／ '+$('feed').value+'を守る'
  let rule=creed[mode],swap=z=>z.i===0&&(z.X[1]-250)*lanes[0]>0
- $('tip').textContent=(Array.isArray(rule)?rule[role]:rule)+'\nこの位置の点検：'+inspect().map(([name,z],k)=>name+'は'+(z?names(z.i)+(k===3&&swap(z)?'（サイドチェンジ）':z.stress>.72?'（苦しい）':''):'空き')).join('　')
+ formationCheck=inspect()
+ $('tip').textContent=(Array.isArray(rule)?rule[role]:rule)+'\nこの位置の点検：'+formationCheck.map(([name,z],k)=>name+'は'+(z?names(z.i)+(k===3&&swap(z)?'（サイドチェンジ）':z.stress>.72?'（苦しい）':''):'空き')).join('　')
  $('go').textContent='この陣形で受ける'
 }
 if(sample==='receive'&&count===1&&h===0){$('title').textContent=role?'味方のリターン':'リターン';if(!role)$('go').textContent='打ち返す'}
@@ -554,14 +590,56 @@ if(!incoming)$('brief').textContent=(caught?'前衛が届く予測':'前衛を�
 render()}
 function line(a,b,c,w=3,d=''){return '<path d="M'+a.join(' ')+'L'+b.join(' ')+'" stroke="'+c+'" stroke-width="'+w+'" stroke-dasharray="'+d+'"/>'}
 function ring(a,r,c,fill='none'){return '<circle cx="'+a[0]+'" cy="'+a[1]+'" r="'+r+'" stroke="'+c+'" stroke-width="3" fill="'+fill+'"/>'}
-let view=1,cam,cones=[],flight=0,frame=null
+let view=1,cam,cones=[],flight=0,frame=null,engine=null,toss=1,dragFocus=null
+const settings={angle:0,pitch:20,zoom:1,follow:false}
+function initCourt(){
+ const canvas=$('world')
+ if(typeof createCourt3D!=='function'||typeof THREE==='undefined')return
+ try {engine=createCourt3D(canvas,court)}
+ catch(error){console.warn('3D表示を簡易版に切り替えます',error);return}
+ canvas.addEventListener('webglcontextlost',()=>{
+  engine=null
+  render(...frame)
+ })
+ const update=()=>{
+  settings.angle=Number($('yaw').value)
+  settings.pitch=Number($('pitch').value)
+  settings.zoom=Number($('zoom').value)/100
+  $('track').setAttribute('aria-pressed',settings.follow)
+  $('overview').setAttribute('aria-pressed',!settings.follow&&!settings.angle&&settings.pitch===20&&settings.zoom===1)
+  render(...frame)
+ }
+ for(const id of ['yaw','pitch','zoom'])$(id).oninput=update
+ $('overview').onclick=()=>{
+  settings.follow=false
+  for(const id of ['yaw','pitch','zoom'])$(id).value=$(id).defaultValue
+  update()
+ }
+ $('track').onclick=()=>{settings.follow=!settings.follow;update()}
+ $('adjust').onclick=()=>{
+  $('angles').hidden=!$('angles').hidden
+  $('adjust').setAttribute('aria-expanded',!$('angles').hidden)
+ }
+ $('slow').onclick=()=>{
+  $('rate').value=$('rate').value==='1'?'0.5':'1'
+  $('rate').onchange()
+ }
+ $('rate').onchange=()=>{
+  $('slow').setAttribute('aria-pressed',$('rate').value!=='1')
+  $('slow').textContent=({'1':'スロー','0.5':'½ 速度','0.25':'¼ 速度'})[$('rate').value]
+ }
+ $('rate').onchange()
+ update()
+}
 function camera(){
 cam=[-355,250,190,6,(phase==='flight'?travel:prev)?.miss?920:1000]
 }
 function project([x,y],z=0){
+if(engine&&view)return engine.project([x,y],z)
 let [a,b,c,d,f]=cam,k=f/Math.max(1,x-a)
 return [450+(y-b)*k,d+(c-z)*k]}
 function unproject(x,y){
+if(engine&&view)return engine.unproject(x,y)
 let [a,b,c,d,f]=cam,r=c/Math.max(1,y-d)
 return [a+f*r,b+(x-450)*r]}
 function poly(points,fill,opacity=1){
@@ -575,7 +653,12 @@ let edge=cam[0]+75;if(Math.max(a[0],b[0])<edge)return ''
 if(a[0]<edge)a=mix(a,b,(edge-a[0])/(b[0]-a[0]))
 if(b[0]<edge)b=mix(b,a,(edge-b[0])/(a[0]-b[0]))
 return line(project(a,a[2]),project(b,b[2]),c,w,d)}
-function oval(p,r,c){if(p[0]<cam[0]+75)return ''
+function oval(p,r,c){
+if(engine){
+ let pts=Array.from({length:32},(_,i)=>project([p[0]+r*Math.cos(i*Math.PI/16),p[1]+r*Math.sin(i*Math.PI/16)]))
+ return '<polygon points="'+pts.join(' ')+'" fill="none" stroke="'+c+'" stroke-width="3"/>'
+}
+if(p[0]<cam[0]+75)return ''
 let [x,y]=project(p),k=cam[4]/(p[0]-cam[0])
 return '<ellipse cx="'+x+'" cy="'+y+'" rx="'+r*k+'" ry="'+Math.max(4,r*k*k*cam[2]/cam[4])+'" fill="none" stroke="'+c+'" stroke-width="3"/>'}
 function athlete(players,i){
@@ -607,8 +690,21 @@ for(let other of players){
   left=cl(cx+(left<cx?-1:1)*(width/2+26),width/2,900-width/2)
 }
 return s+'<g transform="translate('+left+' '+top+')"><rect x="'+(-width/2)+'" y="-19" width="'+width+'" height="38" rx="16" fill="'+fill+'" stroke="#081933" stroke-width="2"/><text text-anchor="middle" y="9" fill="#081933" font-weight="800" font-size="26">'+label+'</text></g>'}
+function guides3(){
+let s=''
+if(phase==='ready'){
+if($('guide').checked){
+for(let [o,a,b,c,k] of cones)s+=poly([o,a,b],c,k?.08:.13)+seg(a,b,c,k?6:8)
+if(h<2)s+=oval(predicted,14,'#ffae81')}
+if(area)s+=poly(area,'#ffffff',.16)+area.map((a,k)=>seg(a,area[(k+1)%area.length],'#ffffffcc',2)).join('')
+s+=seg(p[role],goal,'white',3,'6 5')+oval(goal,17,'white')
+if(h<2&&!serving())s+=seg(ball,drop||aim,color(h),3,'8 5')+oval(drop||aim,15,color(h))}
+if(flexible()){let a=hittable();s+=a.map((q,k)=>seg(q,a[(k+1)%4],'#ffffffcc',2)).join('')}
+return s+arrows(true)
+}
 function scene3(players,x){
 camera()
+if(engine)return sceneWebGL(players,x)
 let s=`<defs>
  <linearGradient id="ground" x2="0" y2="1">
   <stop stop-color="#081933"/><stop offset=".24" stop-color="#10382f"/><stop offset="1" stop-color="#26805e"/>
@@ -622,15 +718,8 @@ for(let a=70;a<830;a+=152)s+=poly([[a,74],[a+76,74],[a+76,426],[a,426]],'#082b2a
 for(let y of [74,118,382,426])s+=seg([70,y],[830,y],'white',3)
 for(let a of [70,245,655,830]){let y=a===70||a===830?74:118;s+=seg([a,y],[a,500-y],'white',a===70?4:2)}
 s+=seg([245,250],[655,250],'white')
-if(phase==='ready'){
-if($('guide').checked){
-for(let [o,a,b,c,k] of cones)s+=poly([o,a,b],c,k?.08:.13)+seg(a,b,c,k?6:8)
-if(h<2)s+=oval(predicted,14,'#ffae81')}
-if(area)s+=poly(area,'#ffffff',.16)+area.map((a,k)=>seg(a,area[(k+1)%area.length],'#ffffffcc',2)).join('')
-s+=seg(p[role],goal,'white',3,'6 5')+oval(goal,17,'white')
-if(h<2&&!serving())s+=seg(ball,drop||aim,color(h),3,'8 5')+oval(drop||aim,15,color(h))}
-if(flexible()){let a=hittable();s+=a.map((q,k)=>seg(q,a[(k+1)%4],'#ffffffcc',2)).join('')}
-s+=arrows(true);let order=[0,1,2,3].sort((a,b)=>players[b][0]-players[a][0])
+s+=guides3()
+let order=[0,1,2,3].sort((a,b)=>players[b][0]-players[a][0])
 for(let i of order)if(i>=2)s+=athlete(players,i)
 s+=poly([[450,46,0],[450,454,0],[450,454,34],[450,250,29],[450,46,34]],'#072732',.48)
 for(let j=46;j<=454;j+=6)s+=seg([450,j,0],[450,j,29+Math.abs(j-250)/41],'#092b3799',.8)
@@ -643,12 +732,52 @@ let height=phase==='flight'?travel.z(flight*travel.stop):phase==='ready'?(servin
 s+=ring(project(x),4,'none','#07343688')+ring(project(x,height),Math.max(9,cam[4]*5/(x[0]-cam[0])),'#21331b','#f5ff31')}
 if(mark&&(phase==='point'||phase==='end'))s+=spot(true)
 return s}
-let preview,predicted
+function sceneWebGL(players,x){
+ const moving=phase==='flight',sv=serving()
+ const elapsed=moving?flight*travel.sec*travel.stop:0
+ const height=moving?(sv&&toss<1?45+39*toss:travel.z(flight*travel.stop)):phase==='ready'?(sv?45:contact):prev?.miss?prev.z(1):3
+ engine.draw({players,focus:dragFocus||players[role],starts:p,role,hitter:h,position:x,height,moving,origin:moving?travel.a:x,contact:moving?travel.z(0):height,elapsed,toss,serving:sv,overhead:heavy,miss:(moving?travel:prev)?.miss},settings)
+ let s=guides3()+trace(true)+oval(players[role],24,'#ffda45')
+ const labels=[]
+ for(const i of [role,1-role,2,3]){
+  const q=players[i],head=project(q,56),feet=project(q)
+  if(feet[0]<0||feet[0]>900||head[1]>500||feet[1]<0)continue
+  const text=i===role?'自分':i%2?'前衛':'後衛',fill=i===role?'#ffda45':i<2?'#b6dcff':'#ffb57e'
+  const y=cl(head[1]-(sv&&i===h?50:25),20,480)
+  const offsets=[0,-66,66,-115,115]
+  const left=offsets.map(d=>cl(head[0]+d,39,861)).find(a=>
+   !labels.some(([b,t])=>Math.abs(b-a)<79&&Math.abs(y-t)<40)&&
+   !players.some((other,j)=>j!==i&&Math.abs(project(other)[0]-a)<56&&y-18<project(other)[1]&&y+18>project(other,56)[1]))
+  if(left===undefined)continue
+  labels.push([left,y])
+  if(Math.abs(left-head[0])>40)s+=line([left,y],head,fill,2)
+  s+='<g transform="translate('+left+' '+y+')"><rect x="-37" y="-18" width="74" height="36" rx="15" fill="'+fill+'" stroke="#081933" stroke-width="2"/><text text-anchor="middle" y="9" fill="#081933" font-weight="800" font-size="26">'+text+'</text></g>'
+ }
+ const at=project(x,height)
+ s+=ring(at,9,'#1c341e','#eeff29')
+ if(mark&&(phase==='point'||phase==='end'))s+=spot(true)
+ return s
+}
+function cue3(){
+ if(!$('guide').checked)return ''
+ if(phase==='point'||phase==='end')return mark?.to?'緑の輪に移って、同じ配球を試そう。':$('brief').textContent
+ if(phase==='flight'&&serving()&&toss<1)return 'トスの頂点と、打点の高さに注目。'
+ if(phase==='flight')return travel.lob?'ロブの落下点と、味方のカバーに注目。':h<2?'打った後の二人の間隔を見よう。':'ボールと一緒に前衛の一歩目を見よう。'
+ if(sample==='formation'&&count===2&&formationCheck){
+  const [course,z]=formationCheck[$('feed').selectedIndex]
+  if(!z)return course+'が空いています。白枠の中で位置を変えよう。'
+  if(z.i===0&&(z.X[1]-250)*lanes[0]>0)return course+'は後衛が追い、前衛は逆側へ。'
+  return course+'は'+(z.i===role?'自分':'味方')+'が取る予測。'+(z.stress>.72?'もう一歩、打点の近くへ。':z.i===role?'打点に向かう一歩目に注目。':'空く側をカバーしよう。')
+ }
+ if(serving())return receiving()?'相手の打球に合わせてスプリット。':tactic==='ポーチ'?'前衛は中央へ。後衛は空いた側へ。':'サーブの後、二人で返球に備えよう。'
+ return $('tip').textContent.split(/[。〔]/)[0]
+}
+let preview,predicted,formationCheck
 function setView(v){view=v;['top','wide'].forEach((id,i)=>$(id).className=i===v?'on':'')
 $('hint').textContent=(v?'手前で移動、奥で狙いを指定。':'左で移動、右で狙いを指定。')+' 緑の輪＝目標 ／ 黄の輪＝到達予測 ／ 赤い帯＝守備の穴'
 if(phase==='ready')refresh();else render(...frame)}
 
-function render(players=p,x=ball){
+function sceneTop(players,x){
 let s='<rect width="900" height="500" fill="#216453"/><rect x="70" y="74" width="760" height="352" fill="#186b87" stroke="white" stroke-width="4"/><path d="M70 118H830M70 382H830M245 118V382M655 118V382M245 250H655" stroke="#fff" stroke-width="3" fill="none"/>'
 if(phase==='ready'){
 if($('guide').checked)s+=layer
@@ -658,13 +787,19 @@ if(h<2&&!serving())s+=line(ball,drop||aim,color(h),4,'11 7')+ring(drop||aim,11,c
 if(flexible())s+='<polygon points="'+hittable().join(' ')+'" fill="none" stroke="#ffffffcc" stroke-width="2"/>'}
 s+=arrows(false);s+=line([455,52],[455,448],'#0b3538aa',12)+line([450,52],[450,448],'white',5)
 players.forEach((q,i)=>{s+=ring(q,23,'#123e39',color(i))+'<text text-anchor="middle" font-size="22" font-weight="bold" fill="#143630" x="'+q[0]+'" y="'+(q[1]+8)+'">'+(i===role?'自':i<2?'味':i===2?'後':'前')+'</text>'})
-if(!view)s+=trace(false);if(!view&&serving()&&phase==='ready'){s+=line(x,[x[0]+(h?-35:35),x[1]-24],'white',4);x=[x[0]+(h?-35:35),x[1]-24]}
+s+=trace(false);if(serving()&&phase==='ready'){s+=line(x,[x[0]+(h?-35:35),x[1]-24],'white',4);x=[x[0]+(h?-35:35),x[1]-24]}
 let up=phase==='flight'&&travel.lob?travel.z(flight*travel.stop):0
 if(up)s+='<circle cx="'+(x[0]+up*.3)+'" cy="'+(x[1]+up*.3)+'" r="9" fill="#04262b" opacity=".45"/>'
 s+=ring(x,10+up*.13,'#283e18',up>ceiling?'#ff9c5a':'#fcff48')
 if(up)s+='<text text-anchor="middle" font-size="28" font-weight="700" stroke="#0c302c" stroke-width="6" paint-order="stroke" fill="'+(up>ceiling?'#ffc08f':'#fcff48')+'" x="'+cl(x[0],190,710)+'" y="'+(x[1]<130?x[1]+54+up*.13:x[1]-20-up*.13)+'">ロブ 高さ'+(up/32).toFixed(1)+'m'+(up>ceiling?'（届かない）':'')+'</text>'
 if(mark&&(phase==='point'||phase==='end'))s+=spot(false)
-frame=[players,phase==='ready'?ball:x];court.innerHTML=view?scene3(players,x):s;$('score').textContent=score.join(' : ');if(phase==='ready'||phase==='flight')$('turn').textContent=(role?'前衛':'後衛')+'　/　第 '+(count+1)+' 打';$('log').innerText=log.slice(-4).join('\n')||'プレーを始めると、ここに打球と結果が表示されます。'}
+return s}
+function render(players=p,x=ball){
+frame=[players,phase==='ready'?ball:x]
+$('world').hidden=$('cameras').hidden=!(engine&&view)
+$('focusTip').textContent=engine&&view?cue3():''
+$('slow').disabled=phase==='flight'
+court.innerHTML=view?scene3(players,x):sceneTop(players,x);$('score').textContent=score.join(' : ');if(phase==='ready'||phase==='flight')$('turn').textContent=(role?'前衛':'後衛')+'　/　第 '+(count+1)+' 打';$('log').innerText=log.slice(-4).join('\n')||'プレーを始めると、ここに打球と結果が表示されます。'}
 function explainShot(f,z,side,skip,sec){
  const target=f.land[1],course=f.net?(Math.abs(target-250)<35?'センター':Math.abs(target-250)>95?'ワイド':'ボディ'):Math.abs(target-250)<40?'センター':(target-250)*(f.a[1]-250)<0?(f.shallow&&Math.abs(target-250)>95?'アングル':'クロス'):'ストレート'
  const shot=names(h)+'の'+(f.shallow&&course!=='アングル'?'浅い':'')+course+'への'+(f.net?'サーブ':f.lob?'ロブ':heavy?'スマッシュ':h%2?'ボレー':'打球')
@@ -809,10 +944,11 @@ let route=p.map((q,i)=>{
 let dest=route.map(r=>r.q)
 $('tempo').disabled=$('split').disabled=true
 $('readout').textContent=names(old)+' ／ '+describe(old)+'　'+sec.toFixed(2)+' 秒'
-if(old<2&&!f.fault){let yy=dest[role][1]-p[role][1];log.push('相手打点 '+(view?(end[1]<250?'左':'右'):(end[1]<250?'上':'下'))+'側 ／ 自分の横移動 '+(Math.abs(yy)/32).toFixed(1)+'m')}flight=0;let playRate=Number($('rate').value||1),stamp=++version,begin=performance.now();phase='flight';$('go').disabled=true;$('title').textContent=describe(h);$('state').textContent=names(h)+'の打球';$('skip').hidden=true
+if(old<2&&!f.fault){let yy=dest[role][1]-p[role][1];log.push('相手打点 '+(view?(end[1]<250?'左':'右'):(end[1]<250?'上':'下'))+'側 ／ 自分の横移動 '+(Math.abs(yy)/32).toFixed(1)+'m')}flight=0;let playRate=Number($('rate').value||1),stamp=++version,begin=performance.now();phase='flight';$('go').disabled=true;$('title').textContent=f.lob?'ロブ':describe(h);$('state').textContent=names(h)+'の打球';$('skip').hidden=true
 function animate(now){
 if(stamp!==version)return
 let elapsed=(now-begin)*playRate
+toss=sv?Math.min(1,elapsed/300):1
 if(sv&&elapsed<300){flight=0;$('state').textContent='トス';render();return requestAnimationFrame(animate)}
 let u=cl((elapsed-(sv?300:0))/(sec*1000),0,1)
 flight=u;let remaining=sec*(1-u);$('state').textContent=(remaining<.14?'スプリット準備':u*sec<.14?'打球・踏ん張り':'移動・回復')+'　残り '+remaining.toFixed(2)+' 秒'
@@ -863,9 +999,26 @@ function advise(f,before){
 function spot(three){
  let {from,to}=mark,ink='#76ff99'
  // 二つの輪を結ぶ線に文字が重ならないよう、画面で上になる輪の文字は上、下になる輪の文字は下に置く。3Dでは立っていた位置に選手が残るので、文字は輪の横に置く。選手や線に重なっても読めるよう縁取る。
- let tag=(q,c,t,place)=>{let [x,y]=three?project(q):q,r=three?26*cam[4]/(q[0]-cam[0]):27,side=place==='left'||place==='right',dx=side?(place==='left'?-r-10:r+10):0
+ let tag=(q,c,t,place)=>{let [x,y]=three?project(q):q,r=three?engine?D(project(q),project([q[0],q[1]+26])):26*cam[4]/(q[0]-cam[0]):27,side=place==='left'||place==='right',dx=side?(place==='left'?-r-10:r+10):0
+  if(engine&&three){
+   const width=t.length*22
+   if(side){
+    const room=direction=>p.every(other=>{
+     const [cx,cy]=project(other)
+     return Math.abs(cx-(x+direction*(r+10+width/2)))>width/2+18||y>cy+12||y<project(other,56)[1]-12
+    })
+    const direction=place==='left'?-1:1
+    if(!room(direction)&&room(-direction)){
+     place=direction===1?'left':'right'
+     dx=-dx
+    }
+   }
+   x=cl(x+dx,(place==='left'?width:side?0:width/2)+4,896-(place==='right'?width:side?0:width/2))
+   dx=0
+   y=cl(y,40,450)
+  }
   return (three?oval(q,26,c):ring(q,27,c))+'<text text-anchor="'+(place==='left'?'end':place==='right'?'start':'middle')+'" font-size="22" font-weight="700" stroke="#0c302c" stroke-width="5" paint-order="stroke" fill="'+c+'" x="'+(x+dx)+'" y="'+(y+(side?8:place==='up'?(three?-16:-36):three?38:54))+'">'+t+'</text>'}
- let high=to&&(three?to[0]>from[0]+1:to[1]<=from[1]+1)
+ let high=to&&(three?project(to)[1]<project(from)[1]:to[1]<=from[1]+1)
  return tag(from,'#ffffff','立っていた位置',three?(to&&project(to)[0]<project(from)[0]-1?'right':'left'):to&&high?'down':to?'up':'down')+(to?(three?seg(from,to,ink,3,'6 5'):line(from,to,ink,3,'6 5'))+tag(to,ink,'次はここ',high?'up':'down'):'')
 }
 function drill(repeat=false){
@@ -907,11 +1060,17 @@ $('front').onclick=()=>switchRole(1);$('back').onclick=()=>switchRole(0);$('rese
 $('go').onclick=()=>play();$('skip').onclick=()=>play(true)
 $('stay').onclick=()=>{if(phase==='ready'&&!(serving()&&tactic==='ポーチ')){auto=false;goal=p[role];refresh()}}
 $('follow').onclick=()=>{if(phase==='ready'){auto=true;refresh()}}
-$('level').onchange=()=>{if(phase==='ready')refresh()};$('guide').onchange=()=>{if(phase==='ready')render()}
+$('level').onchange=()=>{if(phase==='ready')refresh()};$('guide').onchange=()=>render(...frame)
 function place(e){if(phase!=='ready')return
-let q=new DOMPoint(e.clientX,e.clientY).matrixTransform(court.getScreenCTM().inverse());if(view){let [x,y]=unproject(q.x,q.y);q={x,y}}let y=cl(q.y,74,426)
+let q=new DOMPoint(e.clientX,e.clientY).matrixTransform(court.getScreenCTM().inverse());if(view){let hit=unproject(q.x,q.y);if(!hit)return;q={x:hit[0],y:hit[1]}}let y=cl(q.y,74,426)
 if(sample==='formation'&&count===2){if(q.x<450){p[role]=within([q.x,y]);auto=true;refresh()}return}if(receiving()){if(q.x<450){p[role]=within([q.x,y]);refresh()}return}if(q.x<450){if(serving()&&tactic==='ポーチ')return;auto=false;goal=[cl(q.x,45,420),y]}else if(h<2){if(serving())landing=[cl(q.x,455,830),y];else aimAt(cl(q.x,455,830),y)};refresh()}
 $('trail').onchange=()=>render(...frame)
-court.onpointerdown=e=>{court.setPointerCapture(e.pointerId);place(e)}
-court.onpointermove=e=>{if(court.hasPointerCapture(e.pointerId))place(e)};reset();$('scenario').value='formation';$('scenario').onchange();['top','wide'].forEach((id,i)=>$(id).onclick=()=>setView(i));setView(1)
+court.onpointerdown=e=>{
+ if(!e.isPrimary||phase!=='ready')return
+ court.setPointerCapture(e.pointerId)
+ if(engine&&view&&settings.follow)dragFocus=p[role].slice()
+ place(e)
+}
+court.onlostpointercapture=()=>{if(dragFocus){dragFocus=null;render(...frame)}}
+court.onpointermove=e=>{if(court.hasPointerCapture(e.pointerId))place(e)};reset();$('scenario').value='formation';$('scenario').onchange();['top','wide'].forEach((id,i)=>$(id).onclick=()=>setView(i));setView(1);initCourt()
 </script></html>
