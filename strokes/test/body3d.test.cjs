@@ -2,7 +2,8 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const vm = require('node:vm')
 const {readFileSync} = require('node:fs')
-const {drills} = require('../coach.js')
+const {drills,transfers} = require('../coach.js')
+const {stagesOf} = require('../core.js')
 
 const context = vm.createContext({AbortController})
 for (const file of ['../../vendor/three/three.min.js','../body3d.js']) {
@@ -13,12 +14,12 @@ const {bodyPose, THREE} = context
 
 test('全身見本は両方向とも手足の届く範囲で動き、次の回の構えにつながる', () => {
   const up = new THREE.Vector3(0,1,0)
-  for (const {id} of drills) for (const side of ['左','右']) {
+  for (const {id} of drills) for (const side of ['左','右']) for (const contrast of [false,true]) {
     const ready = bodyPose(id,0,side)
     let moved = false
     for (let frame=0;frame<=400;frame++) {
-      const p = bodyPose(id,frame/100,side)
-      const label = [id,side,frame].join('/')
+      const p = bodyPose(id,frame/100,side,contrast)
+      const label = [id,side,contrast,frame].join('/')
       if (!p.hip.equals(ready.hip) || !p.arms[1].wrist.equals(ready.arms[1].wrist)) moved = true
       for (const [i,{shoulder,wrist}] of p.arms.entries()) {
         const thigh = new THREE.Vector3(i ? 10 : -10,0,0).applyAxisAngle(up,p.hips).add(p.hip)
@@ -34,6 +35,35 @@ test('全身見本は両方向とも手足の届く範囲で動き、次の回�
       }
     }
     assert.ok(moved,id)
+  }
+})
+
+test('どの動きも感覚の問い、小さな試し方、ショットの練習先がある', () => {
+  for (const drill of drills) {
+    assert.ok(drill.feel && drill.explore && drill.compare.watch && drill.compare.other && drill.compare.model)
+    const links = transfers(drill)
+    assert.ok(links.length)
+    for (const [stroke,cue] of links) assert.ok(stagesOf(stroke)[1] && cue)
+  }
+})
+
+test('差が出る瞬間には、見るよう促した部位が左右どちら向きでも異なる', () => {
+  for (const {id,compare} of drills) for (const [i,side] of ['左','右'].entries()) {
+    const model = bodyPose(id,compare.at,side)
+    const other = bodyPose(id,compare.at,side,true)
+    const spread = p => p.feet[1].ankle.x-p.feet[0].ankle.x
+    const reach = p => p.arms[i].wrist.distanceTo(p.chest)
+    const differs = {
+      shift: Math.abs(model.neck.x-other.neck.x)<.01 && Math.abs(model.hip.x-other.hip.x)>15,
+      brake: spread(model)+10 < spread(other),
+      start: spread(model)>spread(other)+20 && model.hip.y>other.hip.y,
+      land: model.feet[i].ankle.z < other.feet[i].ankle.z-20,
+      chain: reach(other)>reach(model)+10,
+      carry: reach(other)>reach(model)+10 && model.hip.z<other.hip.z-10,
+      loose: model.arms[i].shoulder.y < other.arms[i].shoulder.y && model.curl<other.curl,
+      target: model.arms[i].wrist.y > other.arms[i].wrist.y+20,
+    }
+    assert.ok(differs[id],id+side)
   }
 })
 

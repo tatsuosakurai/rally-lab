@@ -393,9 +393,10 @@
     const canvas = panel.querySelector('canvas');
     const lateral = drill.sides || drill.reaction;
     const views = { rear: 180, front: 0, angle: 48, side: 90 };
-    let view = lateral ? 'rear' : ['carry', 'land', 'target'].includes(drill.id) ? 'side' : 'angle';
+    let view = lateral ? 'rear' : ['carry', 'land', 'target', 'chain'].includes(drill.id) ? 'side' : 'angle';
     let model, observer, frame, previous, stopped = false;
     let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let comparing = false;
     let elapsed = 0;
     const sides = preview && Coach.directions(drill);
     let t = 0, direction = '右';
@@ -410,7 +411,7 @@
       panel.hidden = true;
     }
     function draw() {
-      if (model) model.draw(t, direction, views[view]);
+      if (model) model.draw(t, direction, views[view], comparing, preview);
     }
     function pose(position, side) {
       t = position.index + position.ratio;
@@ -420,9 +421,27 @@
     function showPreview() {
       const position = positionAt(drill, elapsed);
       const phase = Coach.phaseAt(drill, position, sides);
-      $('#body-phase').textContent = `${position.index + 1} / 4　${phase.label}`;
+      const label = `${position.index + 1} / 4　${phase.label}`;
+      $('#body-phase').textContent = label;
       $('#body-scrub').value = position.index + position.ratio;
+      $('#body-scrub').setAttribute('aria-valuetext', label);
       pose(position, sides[position.rep - 1]);
+    }
+    function seek(moment) {
+      setPlaying(false);
+      const cycle = duration(drill) / drill.reps;
+      elapsed = (Math.floor(elapsed / cycle) + moment / drill.phases.length) * cycle;
+      showPreview();
+    }
+    function compare(value) {
+      comparing = value;
+      panel.classList.toggle('comparing', value);
+      $('#body-compare').setAttribute('aria-pressed', value);
+      $('#body-single').setAttribute('aria-pressed', !value);
+      canvas.setAttribute('aria-label', value
+        ? `左は見本「${drill.compare.model}」、右は比較例「${drill.compare.other}」`
+        : drill.title + 'の3D見本');
+      draw();
     }
     function tick(now) {
       elapsed = (elapsed + Math.max(0, now - previous) / (1000 * slowness())) % duration(drill);
@@ -456,11 +475,12 @@
           if (event.target.dataset.view) selectView(event.target.dataset.view);
         };
         $('#body-toggle').onclick = () => setPlaying(!playing);
-        $('#body-scrub').oninput = event => {
-          setPlaying(false);
-          const cycle = duration(drill) / drill.reps;
-          elapsed = (Math.floor(elapsed / cycle) + Number(event.target.value) / 4) * cycle;
-          showPreview();
+        $('#body-scrub').oninput = event => seek(Number(event.target.value));
+        $('#body-single').onclick = () => compare(false);
+        $('#body-compare').onclick = () => compare(true);
+        $('#body-moment').onclick = () => {
+          compare(true);
+          seek(drill.compare.at);
         };
         showPreview();
         selectView(view);
@@ -478,49 +498,78 @@
     const study = Coach.studies[drill.study];
     const focus = coaching(drill);
     const last = state.movements.findLast(item => item.id === drill.id);
-    const related = STROKES.filter(s => Coach.application[s.id][0] === drill.id);
+    const { compare } = drill;
+    const resting = state.restDay === today();
     app.innerHTML = `<section class="court"><div class="wrap stack body-guide">
-        <a href="#coach">身体操作一覧へ</a>
-        <h1>${drill.title}</h1><p>${focus.cue}</p>
+        <div class="row body-links"><a href="#coach">身体操作一覧へ</a>
+          ${resting ? '' : '<button id="practice-link">練習へ ↓</button>'}
+        </div>
+        <h1>${drill.title}</h1>
+        <p>${resting ? '今日は休養日です。見本を見るだけにしましょう。' : drill.feel}</p>
         <div id="body-model" hidden>
-          <canvas aria-label="${drill.title}の3D見本"></canvas>
-          <span id="body-phase"></span>
+          <div class="body-modes" role="group" aria-label="見本の表示">
+            <button id="body-single" aria-pressed="true">見本</button>
+            <button id="body-compare" aria-pressed="false">並べて比較</button>
+            <button id="body-moment">差が出る瞬間</button>
+          </div>
+          <div class="body-labels small"><strong>見本 · ${compare.model}</strong><span>比較 · ${compare.other}</span></div>
+          <div class="body-stage"><canvas role="img" aria-label="${drill.title}の3D見本"></canvas></div>
           <div class="body-playback">
             <button id="body-toggle"></button>
+            <span id="body-phase"></span>
             <input type="range" id="body-scrub" aria-label="見本の再生位置" min="0" max="3.99" step=".01">
           </div>
           <div class="body-views" role="group" aria-label="見本の視点">
             <button data-view="front">正面</button><button data-view="angle">斜め</button>
             <button data-view="side">横</button><button data-view="rear">背面</button>
           </div>
+          ${drill.id === 'shift' ? '<p class="body-key">白は頭、<b>オレンジは骨盤</b>の軌跡。黄緑の輪が大きい側に重みが移るイメージです。実測値ではありません。</p>' : ''}
         </div>
-        <button class="primary wide" id="start">4回始める</button>
+        <p class="body-watch"><strong>見どころ</strong> ${compare.watch}</p>
+        <p class="body-fallback">見本は「${compare.model}」。比較例は「${compare.other}」。</p>
       </div></section>
-      <div class="wrap stack">
+      <div class="wrap stack body-lesson">
+        <section class="coach">
+          <h2>${resting ? '今日は休みましょう' : '小さく試す'}</h2>
+          ${resting ? '<p>痛みがある間は練習を控えてください。</p>' : `<p>${drill.explore}</p>
+          <p class="small muted">滑らない床で周りを空け、楽な範囲で。痛みがあれば中止してください。</p>`}
+        </section>
+        <h2 id="practice-heading" tabindex="-1">合図に合わせて動く</h2>
+        <p class="cue">${focus.cue}</p>
+        <ol class="steps">${drill.steps.map(text => `<li>${text}</li>`).join('')}</ol>
+        <details><summary>もっと簡単に試すには</summary><p>${drill.easier}</p></details>
+        <button class="primary wide" id="start">4回始める</button>
+        <p class="small muted">歩く速さで。合図に間に合わなくても急がず、痛みがあれば中止してください。</p>
+        <form class="settings">
+          <fieldset><legend>速さ</legend>${radios('slow', [['yes', 'ゆっくり'], ['no', 'ふつう']], state.slow ? 'yes' : 'no')}</fieldset>
+          <label class="toggle"><input type="checkbox" name="voice" ${state.voice ? 'checked' : ''}>声でも案内する</label>
+        </form>
+        <h2>ショットにつなげる</h2>
+        ${Coach.transfers(drill).map(([stroke, cue]) => `<section class="coach">
+          <h3>${strokeName(stroke)}</h3><p>${cue}</p>
+          <a href="#learn-${stroke}">${strokeName(stroke)}の見本を見る</a>
+        </section>`).join('')}
+        ${courtIdea(drill)}
         ${last ? `<p class="notice">前回は「${SUCCESS[last.score]}」。${last.score < 2 ? drill.easier : '同じ感覚が戻るか確かめましょう。'}</p>` : ''}
         <details><summary>この合図を選んだ理由</summary>
           <p>${focus.reason}</p>
           <ul>${focus.cues.map(c => `<li>${c.text}<br>${c.total ? `直近${c.total}回のうち「ほとんどできた」が${c.hits}回` : '未評価'}</li>`).join('')}</ul>
           <p class="small muted">同じ動きで、合図ごとに最大4回分を比べます。自己評価なので日ごとの調子にも左右されます。</p>
         </details>
-        <h2>道具を使わずに</h2>
-        <ol class="steps">${drill.steps.map(text => `<li>${text}</li>`).join('')}</ol>
-        <p class="cue">${drill.question}</p>
-        ${related.map(s => `<p><strong>${s.name}で試すなら</strong><br>${Coach.application[s.id][1]}</p>`).join('')}
-        ${courtIdea(drill)}
-        <details><summary>${drill.image ? '感覚のヒント' : '研究を参考にした練習案'}と根拠</summary>
-          ${drill.image ? '<p>自分に合うか試すためのイメージです。違和感があれば使わないでください。</p>' : ''}
+        <details><summary>この練習の考え方と参考資料</summary>
+          <p>小さく動き、休んで違いに気づく手順は<a href="https://feldenkrais.com/pleasant-exploration-of-hands-and-feet/" target="_blank" rel="noopener noreferrer">フェルデンクライスの教材</a>を、脚・体幹・腕の連動は<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2577481/" target="_blank" rel="noopener noreferrer">テニスの身体運動の総説</a>を参考にしました。</p>
+          <p>見本と比較例は違いを見つけるための一例です。歩幅や角度に正解を設けていません。この練習自体の上達効果は未検証です。</p>
           ${study ? `<p>${study[2]}</p><a href="https://pubmed.ncbi.nlm.nih.gov/${study[0]}/" target="_blank" rel="noopener noreferrer">${study[1]}（PubMed）</a>` : ''}
         </details>
-        <p class="notice">滑らない床で周りを空け、歩く速さで。合図に間に合わなくても急がず、痛みがあれば中止してください。</p>
-        <form class="settings">
-          <fieldset><legend>速さ</legend>${radios('slow', [['yes', 'ゆっくり'], ['no', 'ふつう']], state.slow ? 'yes' : 'no')}</fieldset>
-          <label class="toggle"><input type="checkbox" name="voice" ${state.voice ? 'checked' : ''}>声でも案内する</label>
-        </form>
       </div>`;
     stopScreen = bodyModel(drill, true).dispose;
+    $('#practice-link')?.addEventListener('click', () => {
+      $('#practice-heading').focus();
+      $('#practice-heading').scrollIntoView();
+    });
     const update = () => {
-      $('#start').textContent = `4回始める（約${Math.round(duration(drill, slowness()))}秒）`;
+      $('#start').textContent = resting ? '今日は休養日です' : `4回始める（約${Math.round(duration(drill, slowness()))}秒）`;
+      $('#start').disabled = resting;
     };
     update();
     $('.settings').onchange = event => {
@@ -577,14 +626,15 @@
     const last = state.movements.at(-1);
     const drill = Coach.byId(last?.id);
     if (!drill) return location.replace('#coach');
-    const match = STROKES.filter(s => Coach.application[s.id][0] === drill.id);
-    const stroke = match.find(s => s.id === state.stroke)?.id || match[0]?.id || state.stroke;
+    const match = Coach.transfers(drill);
+    const [stroke, cue] = match.find(([id]) => id === state.stroke) || match[0];
     const target = stagesOf(stroke)[1];
     app.innerHTML = `<div class="wrap stack">
       <h1>${drill.title}</h1><p>今回の自己評価　<strong>${SUCCESS[last.score]}</strong></p>
       <p class="cue">${last.score < 2 ? '次回は、' + drill.easier : '次はショットの中でも試してみましょう。'}</p>
       ${!canSave ? '<p>この画面では保存できません。閉じると記録は消えます。</p>' : ''}
-      <p>${strokeName(stroke)}　${Coach.application[stroke][1]}</p>
+      <p>${strokeName(stroke)}　${cue}</p>
+      <a href="#learn-${stroke}">${strokeName(stroke)}の見本を見る</a>
       <a class="primary wide" href="#stage-${target.id}">「${target.title}」へ</a>
       ${courtIdea(drill)}
       <a href="#log">記録を見る</a><a href="#plan">計画を見る</a><a href="#home">今日はここまで</a>
@@ -1535,6 +1585,7 @@
     stopScreen();
     stopScreen = () => {};
     const [, name, id] = location.hash.match(/^#([a-z]+)-?(.*)$/) || ['', ''];
+    if (name === 'learn' && STROKES.some(stroke => stroke.id === id)) state.stroke = id;
     const found = stageById(id) || (['play', 'check'].includes(name) && Coach.byId(id));
     const stage = found && name !== 'stage' ? stageFor(found, state.backhand) : found;
     const screens = { plan, meals, learn, log, result, pain, coach, reflection, body: () => Coach.byId(id) ? bodyPage(Coach.byId(id)) : coach() };
@@ -1564,7 +1615,7 @@
     }
     displayedDay = today();
     refreshResearch();
-    if (['', '#home', '#plan', '#coach', '#meals'].includes(location.hash)) route();
+    if (['', '#home', '#plan', '#coach', '#meals'].includes(location.hash) || location.hash.startsWith('#body-')) route();
   }
   document.addEventListener('visibilitychange', refreshDay);
   setInterval(refreshDay, 60000);
