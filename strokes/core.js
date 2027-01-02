@@ -1168,7 +1168,8 @@
   function volleyDemoFeet(u, style) {
     const {side, middle, end, setAt} = VOLLEY_DEMO[style];
     if (u > 1) return recoverFeet(volleyFeet(middle, end, 1, side), u - 1);
-    if (u <= setAt) return volleyFeet('ready', middle, u / setAt, side);
+    // 助走で着いた足が、上体を準備する間に床を滑らないようにする。
+    if (u <= setAt) return volleyFeet('ready', middle, u / approach(0, 'volley', style).end, side);
     const t = (u - setAt) / (.9 - setAt);
     const feet = volleyFeet(middle, end, t, side);
     if (end === 'hit' && t < 1) {

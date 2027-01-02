@@ -1,4 +1,4 @@
-/* global oneHandedPose, twoHandedPose, backhandTurn, gripOffset, Core, THREE, turnWrist, guideFreeElbow, createRacketFrame, createRacketGrip, createFreeHand, createAthleteBody, createPlayerHead, createPlayerShoe */
+/* global createVolleySkeleton, volleyVideoFrames, oneHandedPose, twoHandedPose, backhandTurn, gripOffset, Core, THREE, turnWrist, guideFreeElbow, createRacketFrame, createRacketGrip, createFreeHand, createAthleteBody, createPlayerHead, createPlayerShoe */
 'use strict'
 
 function strokeFrames(settings, style, recovery = false) {
@@ -454,7 +454,10 @@ function createStrokeDemo(canvas, settings) {
   const trail = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({color:0xffff89}))
   model.add(trail)
 
-  function position(p, grip) {
+  const skeleton = stroke==='volley' && typeof createVolleySkeleton==='function'
+    ? createVolleySkeleton(T,model,mesh,sphere) : null
+
+  function position(p, grip, bones, frameIndex) {
     shade.position.set(p.hip.x,.2,p.hip.z)
     head.position.copy(p.chest).lerp(p.hip,-.24)
     head.position.y = p.chest.y + 17
@@ -471,7 +474,14 @@ function createStrokeDemo(canvas, settings) {
     const joints = limbs.map((parts,i) => {
       const loaded = p.weight === 'both' || p.weight === (i ? 'right' : 'left')
       const leg = placeLeg(parts,p.shoes[i],p.hip,p.action.hips,loaded)
-      const shoulder = i ? p.shoulder : p.other, wrist = i ? handle.wristPosition(false) : support
+      const wrist = i ? handle.wristPosition(false) : support
+      if (p.arms) {
+        const {shoulder,elbow} = p.arms[i]
+        const bend = p.shoes[i].knee.clone().sub(leg.thigh.clone().lerp(leg.ankle,.5))
+        leg.knee = joint(leg.thigh,leg.ankle,45,bend)
+        return {...leg,shoulder,elbow,wrist,fixedShoulder:true}
+      }
+      const shoulder = i ? p.shoulder : p.other
       if (p.swivel?.[i]!=null) {
         return {...leg,shoulder:p.socketOffset ? p.chest.clone().add(p.socketOffset) : shoulder,wrist,palm:handle.handFrame(!i),swivel:p.swivel[i],fixedShoulder:true}
       }
@@ -489,16 +499,22 @@ function createStrokeDemo(canvas, settings) {
     })
     ball.visible = !!p.ball
     if (p.ball) ball.position.copy(p.ball)
-    return updateBody({hip:p.hip,chest:p.chest,neck:head.position,turn:p.turn,hips:p.action.hips,tilt:p.action.tilt,limbs:joints})
+    const elbows = updateBody({hip:p.hip,chest:p.chest,neck:head.position,turn:p.turn,hips:p.action.hips,tilt:p.action.tilt,limbs:joints})
+    skeleton?.(bones,frames,frameIndex,head.position,joints,elbows)
+    return elbows
   }
 
   let frames, lastStyle, lastStance, lastGrip, start, lastView
-  function prepare(style) {
+  let lastCapture
+  function prepare(style,capture) {
+    lastCapture = capture
     lastView = null
     lastStyle = style
     lastStance = settings.stance
     lastGrip = settings.foreGrip
     frames = strokeFrames(settings, style, true)
+    if (capture) frames = volleyVideoFrames(frames,capture,Core.VOLLEY_DEMO[style].hit)
+    trail.visible = !capture
     if (!racket) {
       racket = createRacketFrame(T, frames[0].wrist.distanceTo(frames[0].racket))
       model.add(racket)
@@ -508,13 +524,13 @@ function createStrokeDemo(canvas, settings) {
     trail.geometry.dispose()
     trail.geometry = new T.BufferGeometry().setFromPoints(tips.slice(1).flatMap((point,i) => [tips[i],point]))
   }
-  function draw(u, style, yaw, pitch, close = false) {
-    if (style !== lastStyle || settings.stance !== lastStance || settings.foreGrip !== lastGrip) prepare(style)
+  function draw(u, style, yaw, pitch, close = false, bones = false, capture = null) {
+    if (capture !== lastCapture || style !== lastStyle || settings.stance !== lastStance || settings.foreGrip !== lastGrip) prepare(style,capture)
     const index = Math.round(u*100), p = frames[index + 50]
     const grip = Core.gripFor(settings, style)
     model.visible = !close
     closeUp.visible = close
-    const elbows = position(p, grip)
+    const elbows = position(p, grip, bones && !close, index+50)
     if (close) {
       const inverse = p.rotation.clone().invert()
       const forearms = elbows.map((elbow,i)=>elbow.clone().sub(handle.wristPosition(!i)).applyQuaternion(inverse))

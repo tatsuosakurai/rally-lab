@@ -223,3 +223,15 @@ dialog::backdrop { background: rgb(15 53 102 / .6); }
 .body-play #body-model canvas { height: min(48dvh, 480px); }
 .body-play .row { gap: 6px; }
 .body-play .row button { padding-inline: clamp(6px, 2vw, 24px); }
+
+#volley-tools { font-size: var(--text-sm); }
+#volley-tools .row { justify-content: space-between; gap: 4px; }
+#volley-tools label, #volley-tools summary { cursor: pointer; font-weight: 700; color: var(--court); padding: 8px 0; }
+#volley-tools input[type=checkbox] { accent-color: var(--court); vertical-align: middle; width: 18px; height: 18px; }
+#volley-tools .plain { min-height: 40px; padding: 6px 10px; font-size: inherit; }
+#video-panel { border-top: 1px solid var(--line); }
+#video-panel .stack { padding: 12px; gap: 10px; background: white; border-radius: 8px; grid-template-columns: minmax(0,1fr); }
+#volley-video { width: 100%; max-height: 35vh; background: var(--court-deep); }
+#volley-status { color: var(--court); font-weight: 700; }
+#volley-tools #sample-motion[aria-pressed="true"] { background: var(--court); color: white; }
+#sample-credit { color: var(--muted); padding: 6px 0 10px; }

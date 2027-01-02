@@ -140,6 +140,17 @@ Oxidative State「[Gut Serotonin: Inflammation and Bacterial communication](http
 両手打ちと片手打ちは体の使い方が違うので、段階は共通にし、手順、合図、根拠、見本を `variants` で分ける。
 最初の設定は、英国の協会が初心者に勧める両手打ち。記録は分けない。途中で打ち方を変えると、前の打ち方の成績も続きとして数える。
 
+## 実写からのボレー
+
+`#learn-volley` の「実写からの動き」は [THETIS](https://github.com/THETIS-dataset/dataset) の素振りから関節の向きを集計した試作。出典は Gourgari, S., Goudelis, G., Karpouzis, K. & Kollias, S. (2013), *Thetis: Three-dimensional tennis shots a human action dataset*, IEEE CVPR Workshops, pp. 676–681。3人分の例なので模範フォームや母集団の平均を示すものではない。
+
+- `VIDEO_RGB` の forehand_volley と backhand_volley から p34・p41・p48 の s1 を使った。映像上の利き手をそろえ、目視で合わせた打点の前0.7秒から後0.6秒までを50ms間隔で解析した。原本のフレームレートによっては同じコマを複数回使う。
+- 再集計には各 AVI を同じ尺の無音 MP4 に変換し、`.codex/tmp/rig-34-forehand.mp4` のように番号と forehand または backhand を付けて置く。Chrome と playwright-core を用意しルートで `node tools/volley/average.cjs .codex/tmp` を実行する。入力映像と個人ごとの座標は配布しない。
+- 2人以上で両端の visibility が0.35以上の部位について、方向を単位ベクトルにして平均する。欠測区間は前後から補間し、3点で平滑化して100倍した整数を `mocap/volley.js` に収める。バックでは利き手と反対側の上腕と前腕を各10コマ補った。
+- 手元動画は解析操作時に [MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker/web_js) の JS・WASM を jsDelivr から、Lite モデルを Google から取得する。画像はブラウザ内で処理する。連続で最大4コマまでの短い遮蔽は該当する関節だけを補い、欠測の多い映像は解析を断る。動画を外すか画面を離れる際にオブジェクトURLを解放する。
+- `volley-rig.js` は骨盤・肩・体側と四肢の向きを選手の体格に合わせてつなぐ。足元は単眼では不確かなので、個人動画は低い足を支点にする。平均例は打点で踏み込みを終えるように接地、歩幅、踵の高さを補正する。脚が届く高さに腰を下げ、膝と肘は描画時に曲げ直す。
+- オレンジは腰の移動で、重心や荷重の測定値ではない。ラケットは見本のコンチネンタルグリップを前腕に合わせ、手首の位置から柄を逆算する。視線と指も見本を使い、推定できない球は表示しない。比較時は打点をそろえる。スロー再生は取り込んだ動作の約3分の1速。
+
 ## ボレーの順番
 
 | 段階 | 加わる難しさ |

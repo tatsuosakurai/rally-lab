@@ -1109,25 +1109,26 @@
             </div>
             <p id="view-hint" class="small muted"></p>
           </div>
+          ${volley ? volleyVideoPanel(state.hand) : ''}
           <label for="scrub">指で動かして確かめる</label>
           <input id="scrub" type="range" min="-0.5" max="2" step="0.01" value="-0.5">
           <div id="moments">
             <button data-time="-0.5">開始</button><button data-time="hit">打点</button><button data-time="1">振り終わり</button><button data-time="2">構え</button>
           </div>
           <button class="primary wide" id="replay">見本を再生</button>
-          <p class="small muted">${state.stroke === 'serve' ? '最初のジャンプと2歩は位置を整える練習です。両足を止めてからトスを上げます。' : 'スプリットステップで着地し、2歩で位置を合わせます。打ち終えたら次の球に備えます。'}</p>
+          <p id="demo-instructions" class="small muted">${state.stroke === 'serve' ? '最初のジャンプと2歩は位置を整える練習です。両足を止めてからトスを上げます。' : 'スプリットステップで着地し、2歩で位置を合わせます。打ち終えたら次の球に備えます。'}</p>
           <p id="explain"></p>
-          <p class="small muted">動きの順番を示すための見本です。3Dでは図にない奥行きや関節の曲がりを補っています。実測した動きではありません。</p>
+          <p id="demo-note" class="small muted">動きの順番を示すための見本です。3Dでは図にない奥行きや関節の曲がりを補っています。実測した動きではありません。</p>
         </div>
         <div class="section stack">
           ${lesson.points.map(([heading, text]) => `<h2>${heading}</h2><p>${text}</p>`).join('')}
           <h2>参考にした資料</h2>
-          <p>論文と指針は本文の該当箇所、動画は字幕で確かめました。動画の映像の動きは分析していません。各練習の根拠の強さは、練習のページに書いています。</p>
+          <p>論文と指針は本文の該当箇所、動画は字幕で確かめました。下の参考動画からは動きを抽出していません。各練習の根拠の強さは、練習のページに書いています。</p>
           ${sourceList(lesson.sources)}
         </div>
       </div>`;
     const style = () => {
-      const swing = $('#style :checked').value;
+      const swing = capture?.sample ? 'loose' : $('#style :checked').value;
       if (volley && $('#volley-side :checked').value === 'back') return swing === 'tense' ? 'back-tense' : 'back';
       return swing;
     };
@@ -1139,10 +1140,14 @@
     const hint = $('#view-hint');
     const weight = $('#weight');
     let frame, model, stopped = false, flat = true, close = false, drag;
+    let capture = null;
+    const tools = $('#volley-tools');
+    const bones = $('#bones');
     const hitTime = () => volley ? Core.VOLLEY_DEMO[style()].hit : ['serve','smash'].includes(state.stroke) ? .76 : .6;
     let lastHit = hitTime();
     if (volley) scrub.value = lastHit;
     const phaseAt = u => {
+      if (capture) return (capture.sample ? '実写平均' : '動画') + (Math.abs(u-hitTime())<=.005 ? '・打点' : u<hitTime() ? '・打点前' : '・打点後');
       const step = Core.approach(u, state.stroke, style());
       if (step.phase) return step.phase;
       if (u < hitTime() - .025) return '準備';
@@ -1165,14 +1170,18 @@
           const grip = Core.gripFor(state, style());
           $('#grip-name').textContent = grip.label;
           $('#fore-grip').hidden = !['eastern','semi'].includes(grip.grip);
-          const foot = model.draw(u, style(), yaw, pitch, close);
-          weight.textContent = foot === '空中' ? '両足が浮く' : '体重　' + foot;
+          const foot = model.draw(u, style(), yaw, pitch, close, bones?.checked, capture);
+          weight.textContent = capture ? '推定接地　' + foot : foot === '空中' ? '両足が浮く' : '体重　' + foot;
           const name = volley ? SIDES[Core.VOLLEY_DEMO[style()].side] + 'のボレー' : strokeName(state.stroke);
-          canvas.setAttribute('aria-label', close ? grip.label + 'の握り方' : name + 'の立体見本。体重は' + foot);
+          canvas.setAttribute('aria-label', capture ? '動画の3D推定。接地は' + foot : close ? grip.label + 'の握り方' : name + 'の立体見本。体重は' + foot);
         } catch (error) {
           fallback(error);
           return;
         }
+      }
+      if (volley && !flat && !close) {
+        hint.textContent = (capture ? '黄緑の輪は推定した接地位置です。ラケットは見本の握りから補っています。' : 'ドラッグで視点を変更。黄色い輪は体重が乗る足です。')
+          + (bones.checked ? ' オレンジは腰の軌跡、水色は利き手首です。' : '');
       }
       const explain = lesson.explain[style()];
       $('#explain').textContent = explain[state.backhand] || explain;
@@ -1182,7 +1191,8 @@
       close = view === 'grip';
       if (close) cancelAnimationFrame(frame);
       $('#grip-info').hidden = !close;
-      $('#replay').textContent = close ? '手首の動きを再生' : '見本を再生';
+      if (tools) tools.hidden = flat || close;
+      $('#replay').textContent = capture ? '動きをスロー再生' : close ? '手首の動きを再生' : '見本を再生';
       const first = $('#moments button');
       first.dataset.time = close ? 'load' : '-0.5';
       first.textContent = close ? '打点前' : '開始';
@@ -1200,7 +1210,35 @@
         : 'ドラッグで視点を変更。黄色い輪は体重が乗る足です。';
       draw();
     }
+    function setMotionControls(selected) {
+      capture = selected;
+      for (const el of app.querySelectorAll('#style,#demo-instructions,#explain,#demo-note,[data-view="diagram"],[data-view="grip"],[data-time="1"]')) el.hidden = !!capture;
+      $('#volley-side').hidden = !!capture && !capture.sample;
+      $('#sample-credit').hidden = !capture?.sample;
+      $('#sample-motion').hidden = !!capture && !capture.sample;
+      $('#sample-motion').textContent = capture?.sample ? '見本と比べる' : '実写からの動き';
+      $('#sample-motion').setAttribute('aria-pressed',!!capture?.sample);
+      $('[data-time="2"]').textContent = capture ? '終了' : '構え';
+      lastHit = hitTime();
+    }
+    function showMotion(selected) {
+      cancelAnimationFrame(frame);
+      setMotionControls(selected);
+      scrub.value = lastHit;
+      $('#replay').textContent = capture ? '動きをスロー再生' : '見本を再生';
+      if (flat || close) selectView('angle');
+      else draw();
+      demo.scrollIntoView({block:'nearest'});
+    }
+    const sample = () => volleySample($('#volley-side :checked').value);
+    $('#sample-motion')?.addEventListener('click',() => showMotion(capture?.sample ? null : sample()));
+    const disposeVideo = volley && setupVolleyVideo(tools,state.hand,showMotion);
+    bones?.addEventListener('change',draw);
     function fallback(error) {
+      if (volley) {
+        disposeVideo();
+        setMotionControls(null);
+      }
       console.warn('見本を図解に切り替えます', error);
       views.hidden = true;
       selectView('diagram');
@@ -1240,7 +1278,12 @@
       const wristStart = close ? hitTime() - .4 : null;
       const step = (now) => {
         const ms = Math.max(0, now - start);
-        const u = wristStart !== null ? Math.min(2,wristStart + ms/3200)
+        const hit = hitTime();
+        const videoFrame = capture ? Math.min(ms/150,capture.poses.length-1) : 0;
+        const u = capture ? (videoFrame<=capture.contact
+          ? -.5+(hit+.5)*videoFrame/capture.contact
+          : hit+(2-hit)*(videoFrame-capture.contact)/(capture.poses.length-1-capture.contact))
+          : wristStart !== null ? Math.min(2,wristStart + ms/3200)
           : ms < 1100 ? ms / 2200 - .5 : ms < 3700 ? (ms - 1100) / 2600 : Math.min(2, 1 + (ms - 3700) / 1250);
         scrub.value = u;
         draw();
@@ -1249,7 +1292,7 @@
       frame = requestAnimationFrame(step);
     }
     scrub.addEventListener('input', () => { cancelAnimationFrame(frame); draw(); });
-    $('#volley-side')?.addEventListener('change', draw);
+    $('#volley-side')?.addEventListener('change', () => capture?.sample ? showMotion(sample()) : draw());
     $('#style').addEventListener('change', () => {
       const compareHit = volley && Math.abs(Number(scrub.value) - lastHit) <= .025;
       lastHit = hitTime();
@@ -1281,6 +1324,7 @@
     });
     stopScreen = () => {
       stopped = true;
+      if (volley) disposeVideo();
       cancelAnimationFrame(frame);
       observer.disconnect();
       canvas.removeEventListener('webglcontextlost', lost);
