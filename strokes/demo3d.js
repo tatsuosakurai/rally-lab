@@ -1,4 +1,4 @@
-/* global twoHandedPose, twoHandTurn, Core, THREE, turnWrist, guideFreeElbow, createRacketFrame, createRacketGrip, createFreeHand, createAthleteBody, createPlayerHead, createPlayerShoe */
+/* global oneHandedPose, twoHandedPose, backhandTurn, gripOffset, Core, THREE, turnWrist, guideFreeElbow, createRacketFrame, createRacketGrip, createFreeHand, createAthleteBody, createPlayerHead, createPlayerShoe */
 'use strict'
 
 function strokeFrames(settings, style, recovery = false) {
@@ -35,7 +35,7 @@ function strokeFrames(settings, style, recovery = false) {
     }
   }
 
-  const trunk = two ? twoHandTurn(t=>groundstroke(t,style)[0]) : null
+  const trunk = two || grip==='back' ? backhandTurn(t=>groundstroke(t,style)[0]) : null
 
   // 真上の図には高さがないため、足が着く位置を基準に体重移動と振り上げを補う。
   function fromAbove(u, style) {
@@ -56,8 +56,9 @@ function strokeFrames(settings, style, recovery = false) {
       const hop = feet.lift?.[key] || 0
       return { ankle: V((x - 150) * .72, 8 + hop, (y - 188) * .76), yaw: -angle * rad, pitch: -hop * .03 }
     })
-    if (two) {
-      const arms = twoHandedPose(T,u,chest,turn,action.tilt,stroke==='return',style==='tense',gripRotation)
+    if (trunk) {
+      const poseArms = two ? twoHandedPose : oneHandedPose
+      const arms = poseArms(T,u,chest,turn,action.tilt,stroke==='return',style==='tense',gripRotation)
       return {action,hip,chest,turn,shoes,weight:feet.weight,...arms}
     }
     const local = ([x, y], h) => V((x - 150) * .81 + chest.x, h, (y - 185) * .81 + chest.z)
@@ -66,40 +67,24 @@ function strokeFrames(settings, style, recovery = false) {
     const volley = stroke === 'volley'
     const rise = volley ? 0 : follow * (stroke === 'return' ? 12 : 38)
     const wrist = local(j.hand, chest.y - 19 + rise)
-    if (j.support) {
-      wrist.add(V(0,0,-9).applyAxisAngle(up,turn))
-      wrist.z = Math.min(wrist.z, chest.z - 25 * follow)
-    }
     const drive = stroke === 'return' || volley ? style === 'tense' : style === 'loose'
     const release = drive ? progress(u, .6, 1) * active : 0
     const atRest = 1-progress(u,.02,.34)+progress(u,1.1,1.8)
-    const heading = pose.racket + (grip==='back' ? -25 : stroke==='forehand' && style==='tense' ? -48 : 0)*atRest
+    const heading = pose.racket + (stroke==='forehand' && style==='tense' ? -48 : 0)*atRest
     const lift = volley ? .48 : .35 - .52 * load + .36 * follow
-    // バックでも柄の上面は同じ。振り抜くときの回転方向だけを変える。
     const neutral = 1-progress(u,.02,.32)+progress(u,1.15,1.8)
-    const roll = -90 + (grip==='back' || grip==='semi' ? 0 : 35)*neutral + (j.support ? 1 : -1) * (28 * release - (volley ? 8 : 0))
+    const roll = -90 + (grip==='semi' ? 0 : 35)*neutral - (28 * release - (volley ? 8 : 0))
     const rotation = gripRotation(-heading * rad, Math.atan(lift) - Math.PI/2, roll * rad)
     wrist.add(turnWrist(T,rotation,grip,action.wrist))
     const axis = up.clone().applyQuaternion(rotation)
     const balance = other.clone().add(V(...action.arm))
-    let free
-    if (j.support) {
-      const reach = wrist.clone().addScaledVector(axis,23).sub(other)
-      free = other.clone().add(reach.clampLength(0,56))
-      wrist.lerp(free.clone().addScaledVector(axis,-23),1-action.reach)
-      free.lerp(balance,action.reach)
-      // 真横に離すと、スロートからガットの中へ指先が滑り込む。
-      free.z -= 44 * action.reach * (1-action.reach)
-      free.sub(other).clampLength(0,56).add(other)
-    } else {
-      const hold = 21
-      const ready = chest.clone().add(V(5,-17,-27))
-      wrist.lerp(ready, 1 - action.reach)
-      const reach = wrist.clone().addScaledVector(axis,hold).sub(other)
-      const supported = other.clone().add(reach.clampLength(0,54))
-      wrist.lerp(supported.clone().addScaledVector(axis,-hold), 1 - action.reach)
-      free = supported.lerp(balance, action.reach)
-    }
+    const hold = 21
+    const ready = chest.clone().add(V(5,-17,-27))
+    wrist.lerp(ready, 1 - action.reach)
+    const reach = wrist.clone().addScaledVector(axis,hold).sub(other)
+    const supported = other.clone().add(reach.clampLength(0,54))
+    wrist.lerp(supported.clone().addScaledVector(axis,-hold), 1 - action.reach)
+    const free = supported.lerp(balance, action.reach)
     const racket = wrist.clone().addScaledVector(axis, 48)
     return { action, hip, chest, turn, shoulder, other, wrist, racket, rotation, free, shoes, weight: feet.weight }
   }
@@ -148,7 +133,7 @@ function strokeFrames(settings, style, recovery = false) {
     }
     const racket = arm(p.head)
     const windup = progress(u,.12,.38) * (1-progress(u,.48,.75))
-    const roll = throwing ? -65 * (1 - progress(u, .65, .76)) - 72 * windup + 38 * progress(u, .76, 1) - 103 * reset : 0
+    const roll = throwing ? -65 * (1 - progress(u, .59, .76)) - 72 * windup + 38 * progress(u, .76, 1) - 103 * reset : 0
     const rotation = gripRotation(across, -p.racket * rad, roll * rad).premultiply(lift)
     const span = wrist.distanceTo(racket)
     wrist.add(turnWrist(T,rotation,grip,action.wrist))
@@ -193,12 +178,12 @@ function strokeFrames(settings, style, recovery = false) {
     const shoulder = p.other
     const axis = p.free.clone().sub(shoulder).normalize()
     const back = stroke === 'backhand' || (stroke === 'return' && style === 'back')
-    const pole = back ? V(backhand==='one' ? 1 : .4,-1,.05) : V(-1.15, -.85, .28).applyAxisAngle(up, p.turn * .4)
+    const pole = back ? (backhand==='one' ? V(-.6,-1,0).applyAxisAngle(up,p.turn) : V(.4,-1,.05)) : V(-1.15, -.85, .28).applyAxisAngle(up, p.turn * .4)
     pole.addScaledVector(axis, -pole.dot(axis)).normalize()
     p.freeElbow = shoulder.clone().lerp(p.free,.5).addScaledVector(pole,
       Math.sqrt(Math.max(0, 28**2 - shoulder.distanceToSquared(p.free)/4)))
     // 腕が伸び切ると肘の座標から曲げる向きを復元できない。
-    if (back) p.supportPole = pole
+    if (back || stroke==='lob') p.supportPole = pole
 
     const eyes = p.chest.clone().add(V(0,21,-2))
     const focus = contact.racket.clone().sub(contact.chest).sub(V(0,21,-2)).normalize()
@@ -229,6 +214,29 @@ function strokeFrames(settings, style, recovery = false) {
     })
   }
 
+  // 2Dの手の経路は握りの中心。肘が体に引き込まれないよう、手根から肩までの距離を確保する。
+  function extendSwing(p,u) {
+    if (trunk) return
+    const {chest,shoulder,rotation,wrist,action,turn} = p
+    const socket = shoulder.clone().sub(chest).setLength(19).add(chest)
+    const arm = gripOffset(T,grip,false).applyQuaternion(rotation).add(wrist).sub(socket)
+    const hit = action.hit
+    const through = progress(u,hit-.26,hit)*(1-progress(u,hit,hit+.25))
+    const short = stroke==='volley' || stroke==='return'
+    const folded = Math.max(0,1-arm.length()/40)
+    const guide = overhead ? V(25,10,-15) : V(17,-12,-22)
+    const direction = arm.clone().addScaledVector(guide.applyAxisAngle(up,turn),folded)
+    const target = overhead ? 33 : 36+(short ? 13 : 17)*through
+    const reach = arm.length()+.5*(target-arm.length()+Math.hypot(target-arm.length(),3))
+    const delta = direction.setLength(Math.min(59,reach)).sub(arm)
+    const weight = overhead ? (1-progress(u,.32,.5)) : Math.sqrt(action.reach)
+    delta.multiplyScalar(weight)
+    const center = wrist.clone().add(delta)
+    if (stroke==='lob') center.sub(shoulder).clampLength(0,55.9).add(shoulder)
+    p.racket.add(center.clone().sub(wrist))
+    wrist.copy(center)
+  }
+
   const sample = stroke === 'lob' ? fromLob : overhead ? fromSide : fromAbove
   const start = recovery ? -50 : 0
   const end = Core.approach(0, stroke, style).end
@@ -236,6 +244,7 @@ function strokeFrames(settings, style, recovery = false) {
   const frames = Array.from({length: recovery ? 251 : 101}, (_, i) => {
     const u = (i + start) / 100
     const p = sample(Math.max(0, u), style)
+    extendSwing(p,Math.max(0,u))
     if (u >= end) return p
     const step = Core.approach(u, stroke, style)
     const retreat = stroke === 'smash' || (stroke === 'lob' && style === 'back')
@@ -265,6 +274,27 @@ function strokeFrames(settings, style, recovery = false) {
     p.weight = step.weight
     return p
   })
+  // 体の移動をそのまま足に足すと接地中に滑るので、着地点から一歩ずつ構えに戻す。
+  if (recovery && overhead && style==='loose') {
+    const landing = 100-start
+    const serve = stroke==='serve'
+    const first = serve ? .34 : .5, second = serve ? .68 : 1
+    const from = frames[landing].shoes, ready = frames.at(-1).shoes
+    const reset = serve ? {...ready[1],ankle:V(16,8,0),yaw:-.6} : ready[1]
+    function step(a,b,t) {
+      const ankle = a.ankle.clone().lerp(b.ankle,t)
+      ankle.y += 8*Math.sin(Math.PI*t)
+      return {ankle,yaw:a.yaw+(b.yaw-a.yaw)*t,pitch:(a.pitch || 0)*(1-t)}
+    }
+    for (let i=landing+1;i<frames.length-1;i++) {
+      const t = (i-landing)/100
+      frames[i].shoes = [
+        step(from[0],ready[0],progress(t,first,second)),
+        t<=second ? step(from[1],reset,progress(t,0,first)) : step(reset,ready[1],progress(t,second,1))
+      ]
+      frames[i].weight = t<first || t>=second ? 'left' : 'right'
+    }
+  }
   // 荷重表示は一瞬で切り替わる。肩まで寄せると両手打ちが届かなくなるため、腰だけを徐々に支持足へ移す。
   const balance = frames.map(p => {
     const foot = p.weight === 'left' ? p.shoes[0] : p.weight === 'right' ? p.shoes[1] : null
@@ -407,8 +437,8 @@ function createStrokeDemo(canvas, settings) {
       const hip = V(s*10,0,0).applyAxisAngle(up,p.action.hips).add(p.hip)
       const knee = joint(hip,ankle,45,V(s*.16,0,-1).applyAxisAngle(up,yaw*.48+p.action.hips*.25))
       const shoulder = i ? p.shoulder : p.other, wrist = i ? handle.wristPosition(false) : support
-      if (p.swivel) {
-        return {thigh:hip,knee,ankle,shoulder,wrist,palm:handle.handFrame(!i),swivel:p.swivel[i],fixedShoulder:true}
+      if (p.swivel?.[i]!=null) {
+        return {thigh:hip,knee,ankle,shoulder:p.socketOffset ? p.chest.clone().add(p.socketOffset) : shoulder,wrist,palm:handle.handFrame(!i),swivel:p.swivel[i],fixedShoulder:true}
       }
       let elbow = i ? p.elbow : p.freeElbow
       if (i && !elbow) {

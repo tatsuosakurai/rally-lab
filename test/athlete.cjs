@@ -160,6 +160,26 @@ function checkToss(style) {
 checkToss('loose')
 checkToss('tense')
 
+for (const stroke of ['serve','smash']) {
+  const swing = demo(stroke,'loose','two','square',true)
+  for (let j=96;j<=130;j++) {
+    const change = swing[j-1].racket.clone().add(swing[j+1].racket).addScaledVector(swing[j].racket,-2)
+    assert.ok(change.length()<8,stroke+' 頭上での切り返しでラケットが跳ねない')
+  }
+  const recovery = swing.slice(150)
+  for (const [i,foot] of ['left','right'].entries()) {
+    let planted = 0
+    for (const [j,p] of recovery.entries()) {
+      const shoe = p.shoes[i]
+      if (p.weight===foot) assert.ok(shoe.sole<.01,stroke+' 支持足が浮かない')
+      if (!j) continue
+      const prev = recovery[j-1].shoes[i]
+      if (shoe.sole<.05 && prev.sole<.05) planted += shoe.ankle.distanceTo(prev.ankle)
+    }
+    assert.ok(planted<.5,stroke+' 着地後に足が滑らない '+foot)
+  }
+}
+
 for (const [stroke,style] of [['backhand','loose'],['backhand','tense'],['return','back'],['smash','tense']]) {
   const hand = ctx.createFreeHand(T,0xe79c68)
   const swing = demo(stroke,style,'one')
@@ -314,6 +334,19 @@ function checkTwoHands(arms,frame,label) {
   }
 }
 
+// 肘と手首が外でも、その間の前腕がシャツを突き抜けることがある。
+function checkForearm(torso,elbow,wrist,label) {
+  for (const j of [0,2,4,6,8,9]) {
+    const center = torso(j,0).lerp(torso(j,10),.5)
+    const side = torso(j,5).sub(center), depth = torso(j,0).sub(center)
+    const up = side.clone().cross(depth).normalize()
+    const local = v=>new T.Vector3(v.dot(side)/side.lengthSq(),v.dot(up)/7,v.dot(depth)/depth.lengthSq())
+    const start = local(elbow.clone().sub(center)), span = local(wrist.clone().sub(elbow))
+    const t = Math.max(0,Math.min(1,-start.dot(span)/span.lengthSq()))
+    assert.ok(start.addScaledVector(span,t).length()>1.1,label+' 前腕が胴体に入らない')
+  }
+}
+
 function checkClearance(stroke,style,backhand,hand,foreGrip='eastern') {
   const size = {clientWidth:680,width:680,clientHeight:460,height:460}
   const demo3d = ctx.createStrokeDemo(size,{stroke,backhand,hand,foreGrip,stance:'square'})
@@ -345,22 +378,32 @@ function checkClearance(stroke,style,backhand,hand,foreGrip='eastern') {
     if (frame===Math.round(pose.action.hit*100)) {
       assert.ok(ball.visible && ball.position.distanceTo(rails[0].parent.position)<1e-5,label+' 表示した球が面の中央に当たる')
     }
-    if (foreGrip==='eastern' && !freeHand.visible && frame>=1 && frame<100) {
+    if ((backhand==='one' || !freeHand.visible) && frame>=1 && frame<100) {
       const acceleration = swing[frame+49].racket.clone().add(swing[frame+51].racket).addScaledVector(pose.racket,-2)
       assert.ok(acceleration.length()<2,label+' 切り返しでラケットの速度が急変しない')
     }
     const arms = []
     for (const [i,gripping] of [model.getObjectByName('support'),main].entries()) {
-      if (!gripping.visible) continue
       const elbow = new T.Vector3().applyMatrix4(bands[i].matrixWorld)
       const wrist = new T.Vector3(0,1,0).applyMatrix4(bands[i].matrixWorld)
       const socket = new T.Vector3().applyMatrix4(sleeves[i].matrixWorld)
+      checkForearm(torso,elbow,wrist,label)
+      const flex = socket.clone().sub(elbow).angleTo(wrist.clone().sub(elbow))*180/Math.PI
+      assert.ok(flex>44,label+' 肘を折り畳みすぎない '+flex)
+      assert.ok(Math.abs(elbow.distanceTo(wrist)-28)<.5,label+' 前腕の長さを保つ')
+      if (previous[i]) assert.ok(previous[i].distanceTo(elbow)<10,label+' 肘が跳ねない')
+      previous[i] = elbow
+      if (!gripping.visible) continue
       arms.push({socket,elbow,wrist,gripping})
       const knuckle = new T.Vector3(3.55,.06,0).applyMatrix4(gripping.matrixWorld)
       const angle = knuckle.sub(wrist).angleTo(wrist.clone().sub(elbow))*180/Math.PI
       assert.ok(angle<80,label+' 前腕から中指の付け根までの折れ角 '+angle)
-      if (previous[i]) assert.ok(previous[i].distanceTo(elbow)<10,label+' 肘が跳ねない')
-      previous[i] = elbow
+      if (backhand==='one') {
+        assert.ok(angle<62,label+' 片手で握る手首が折れすぎない')
+        if (frame===60) assert.ok(flex>(style==='tense'?105:140),label+' 片手バックの打点までに肘を伸ばす')
+      } else if (freeHand.visible && frame===Math.round(pose.action.hit*100)) {
+        assert.ok(flex>100,label+' 打点で肘を引き込まない')
+      }
       for (const j of [2,4,6,8]) {
         const center = torso(j,0).lerp(torso(j,10),.5)
         const side = torso(j,5).sub(center)
@@ -419,6 +462,7 @@ for (const {stroke,style} of variants) {
   if (Core.gripFor({stroke,foreGrip:'semi'},style).grip==='semi')
     checkClearance(stroke,style,'two','left','semi')
   if (stroke==='backhand'||style==='back'&&stroke==='return') {
+    checkClearance(stroke,style,'one','right')
     checkClearance(stroke,style,'one','left')
     checkClearance(stroke,style,'two','left')
   }

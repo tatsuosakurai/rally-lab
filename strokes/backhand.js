@@ -34,7 +34,7 @@ function sampleSwing(track,u) {
     span*t*(1-t)*((1-t)*slope(j-1,i+1)-t*slope(j,i+1)))
 }
 
-function twoHandTurn(sample) {
+function backhandTurn(sample) {
   const track = [0,.4,.5,.6,1].map(t=>[t,-sample(t).trunk*Math.PI/180])
   return u=>sampleSwing(track,u)[0]
 }
@@ -73,9 +73,9 @@ function twoHandedPose(T,u,chest,turn,tilt,compact,tense,rotationFor) {
   }
 }
 
-// 両手を柄に固定したまま動かせる肘の位置は、肩と手首を結ぶ軸の周りの円になる。
+// 手を柄に固定したまま動かせる肘の位置は、肩と手首を結ぶ軸の周りの円になる。
 // 候補を一つに切り替えると境界で肘が跳ぶので、手の甲と小指側への折れに応じて重みを変える。
-function guideTwoHandElbow(T,shoulder,wrist,palm,side,turn,swivel,scale=1) {
+function guideGripElbow(T,shoulder,wrist,palm,side,turn,swivel,scale=1) {
   const angle = swivel*Math.PI/180
   const axis = wrist.clone().sub(shoulder)
   const radius = Math.sqrt(Math.max(0,(28*scale)**2-axis.lengthSq()*.25))
@@ -100,4 +100,80 @@ function guideTwoHandElbow(T,shoulder,wrist,palm,side,turn,swivel,scale=1) {
     weight += w
   }
   return mid.addScaledVector(pole.applyAxisAngle(axis,sum/weight),radius)
+}
+
+// 片手は打ち手が胸の前を横切ってから外に伸びる。補助手は二股から離れ、逆方向に開く。
+const oneHandSwing = [
+  [0,    1,-25,-34, -42, 25, -96, 36],
+  [.30,  5,-21,-39, -68, 15, -98, 44],
+  [.40, 10,-22,-41, -77,  6,-100, 40],
+  [.50, 32,-26,-47, -66, -6, -96, 35],
+  [.60, 61,-19,-38, -20, 10, -90, 24],
+  [.70, 75, -6,-23,  27, 22, -80, 19],
+  [.85, 79, 11,-10,  73, 34, -67, 18],
+  [1,   75, 22, -5,  93, 41, -61, 15]
+]
+
+const oneHandRecovery = [
+  [0,...oneHandSwing.at(-1).slice(1)],
+  [.32, 64,  4,-28,  64, 35,-71,24],
+  [.58, 33,-16,-42,   5, 26,-84,35],
+  [.82,  7,-24,-37, -36, 23,-95,35],
+  [1,...oneHandSwing[0].slice(1)]
+]
+
+function oneHandSample(u) {
+  return u<=1 ? sampleSwing(oneHandSwing,u) : sampleSwing(oneHandRecovery,Math.min(1,u-1))
+}
+
+function oneHandedPose(T,u,chest,turn,tilt,compact,tense,rotationFor) {
+  const up = new T.Vector3(0,1,0), rad = Math.PI/180
+  const [x,y,z,heading,lift,roll,swivel] = oneHandSample(u)
+  const phase = (a,b)=>{
+    const t = Math.min(1,Math.max(0,(u-a)/(b-a)))
+    return t*t*(3-2*t)
+  }
+  const drive = phase(.38,.6)*(1-phase(1,1.48))
+  const finish = phase(.6,1)*(1-phase(1,1.58))
+  const local = rotationFor(-(heading-(compact ? 38*finish : tense ? 40*drive-30*finish : 0))*rad,
+    (lift-90-(compact ? 12*finish : 0))*rad,roll*rad)
+  const rotation = local.clone().premultiply(local.clone().setFromAxisAngle(up,turn))
+  const axis = up.clone().applyQuaternion(local)
+  const world = point=>point.applyAxisAngle(up,turn).add(chest)
+  const rise = 19*Math.sin(tilt)
+  const socket = new T.Vector3(19,rise,-3+4*drive)
+  // 図解の肩から柄までの距離と、立体の肩関節から手根までの距離は異なる。
+  const shoulder = new T.Vector3(34*.81,27*Math.sin(tilt),0)
+  const other = new T.Vector3(-19,-rise,-2)
+  const handle = new T.Vector3(x-(tense ? 22*drive-12*finish : compact ? 6*finish : 0),
+    y-(compact ? 20*finish : 0),z-(tense ? 5*drive : compact ? 16*finish : 0))
+  handle.sub(shoulder).clampLength(0,55.9).add(shoulder)
+  const heel = gripOffset(T,'back',false).applyQuaternion(local)
+  handle.add(heel).sub(socket).clampLength(0,55.2).add(socket).sub(heel)
+  const hold = handle.clone().addScaledVector(axis,23).sub(other)
+  if (u<=.4 || u>=1.97) {
+    hold.clampLength(0,55.5)
+    handle.copy(hold).add(other).addScaledVector(axis,-23)
+  }
+  // 直線で肩の前を横切ると肘が潰れるので、方向と肩からの距離を別々に補間する。
+  const start = u<1 ? Math.min(u,.4) : Math.max(u,1.97)
+  if (start!==u) {
+    const [a,b,c,h,l,r] = oneHandSample(start)
+    const supportAxis = up.clone().applyQuaternion(rotationFor(-h*rad,(l-90)*rad,r*rad))
+    const anchor = new T.Vector3(a,b,c).addScaledVector(supportAxis,23).sub(other)
+    hold.lerp(anchor,phase(.4,.445)*(1-phase(1.84,1.97)))
+  }
+  const release = phase(.43,.68)*(1-phase(1.52,1.97))
+  const balance = new T.Vector3(-53,-6+9*finish,-12)
+  const distance = Math.min(55.5,hold.length()+(balance.length()-hold.length())*release)
+  const direction = hold.normalize()
+  const arc = direction.clone().cross(balance).normalize()
+  direction.applyAxisAngle(arc,direction.angleTo(balance)*release)
+  const retreat = phase(.435,.50)*(1-phase(.50,.64))
+  const free = direction.multiplyScalar(distance-(tense ? 11 : 4)*retreat).add(other)
+  return {
+    shoulder:world(shoulder),other:world(other),rotation,free:world(free),
+    wrist:world(handle.clone()),racket:world(handle.addScaledVector(axis,48)),
+    socketOffset:socket.applyAxisAngle(up,turn),swivel:[null,swivel]
+  }
 }

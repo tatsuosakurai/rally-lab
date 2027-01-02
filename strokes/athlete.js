@@ -1,4 +1,4 @@
-/* global guideTwoHandElbow, playerSurface, createAthleteTorso */
+/* global guideGripElbow, playerSurface, createAthleteTorso */
 'use strict'
 
 function createAthleteBody(T,parent,{skin,kit,navy,white,scale=1,compact=false}) {
@@ -104,7 +104,7 @@ function createAthleteBody(T,parent,{skin,kit,navy,white,scale=1,compact=false})
     const elbow = new T.Vector3(), pole = new T.Vector3()
     return ({elbow:guide,wrist,elbowBias,thigh:hip,knee,ankle,palm,swivel},socket,turn) => {
       if (palm) {
-        elbow.copy(guideTwoHandElbow(T,socket,wrist,palm,side,turn,swivel,scale))
+        elbow.copy(guideGripElbow(T,socket,wrist,palm,side,turn,swivel,scale))
       } else {
         // 伸び切る付近で肘の向きが不安定になるので、元の曲げが浅いほど補正を弱める。
         const half = socket.distanceTo(wrist)/2

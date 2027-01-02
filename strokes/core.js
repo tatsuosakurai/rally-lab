@@ -880,7 +880,8 @@
     const shift = retreat ? 38 * (set-recover) : 0;
     const transfer = retreat ? 1.5 : .53;
     const weight = u < .18 || u >= 2 ? 'both' : u < transfer ? 'right' : 'left';
-    const hip = [(retreat ? 10 : 5)*load, 86-21*load, shift + 5*load - 7*phase(.45,.84)*(1-recover)];
+    const stride = retreat ? 5*Math.sin(Math.PI*recover) : 0;
+    const hip = [(retreat ? 10 : 5)*load, 86-21*load-stride, shift + 5*load - 7*phase(.45,.84)*(1-recover)];
     const chest = [hip[0]+4*load, hip[1]+48, hip[2]-7-6*load];
     const add = (a,b) => a.map((v,i) => v+b[i]);
     const shoulder = add(chest,[23*Math.cos(turn),23*Math.sin(action.tilt),-23*Math.sin(turn)]);
@@ -1009,16 +1010,21 @@
     const time = (u - a.u) / (b.u - a.u);
     const t = swingPhase(a.u, b.u, u);
     const throwing = style === 'loose' || style === 'smash';
-    const angle = (name, lag) => {
-      let phase = t;
-      if (throwing && a.u === 0.5 && name !== 'upper') phase += 0.6 * t * (1 - t);
-      if (throwing && a.u === 0.64) phase -= lag * t * (1 - t);
-      return mix(a[name], b[name], phase);
+    const angle = (name) => {
+      if (!throwing || name === 'upper') return mix(a[name], b[name], t);
+      // 頂点と背中側の最下点では速度をゼロにする。打点直前まで加速すると面が急に回るので、前腕から早めに振り出す。
+      if (b.u === 0.5) return mix(a[name], b[name], t + t*t*(1-t));
+      if (a.u === 0.5) return mix(a[name], b[name], ease(t));
+      if (a.u === 0.64) {
+        const ramp = name === 'fore' ? 6 : 4;
+        return mix(a[name], b[name], t * (1 - (1-t)**ramp));
+      }
+      return mix(a[name], b[name], t);
     };
-    const racket = angle('racket', 0.42);
+    const racket = angle('racket');
     const joints = serveJoints({
       shift: mix(a.shift, b.shift, t), lean: mix(a.lean, b.lean, t), toss: mix(a.toss, b.toss, t),
-      upper: angle('upper', 0), fore: angle('fore', 0.22), racket,
+      upper: angle('upper'), fore: angle('fore'), racket,
     });
     const held = a.ball === 'hand' && b.ball === 'hand';
     const [from, to] = [serveBall(a), serveBall(b)];
