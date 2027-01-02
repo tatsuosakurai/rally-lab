@@ -204,6 +204,7 @@ function serveReady(){
  render()
 }
 const guideStroke='stroke-width=".45" vector-effect="non-scaling-stroke"'
+const guideDash='2 2'
 function arc(f,to,three,old=false){
  if(!f)return ''
  let coords=u=>{let q=f.xy?f.xy(u):mix(f.a,f.b,u);return three?project(q,f.z(u)):q}
@@ -214,7 +215,7 @@ function arc(f,to,three,old=false){
   return dots+(to>=f.bounce-.0001?ring(f.land,10,old?'#fff':'#fffa75'):'')
  }
  let pts=Array.from({length:45},(_,i)=>coords(to*i/44).join(',')).join(' '),ink=old?'#fff':'#fffa75'
- let out='<polyline points="'+pts+'" fill="none" stroke="'+ink+'" '+guideStroke+' opacity="'+(old?.72:1)+'" stroke-linecap="round" '+(old?'stroke-dasharray="6 6"':'')+'/>'
+ let out='<polyline points="'+pts+'" fill="none" stroke="'+ink+'" '+guideStroke+' opacity="'+(old?.72:1)+'" stroke-linecap="round" '+(old?'stroke-dasharray="'+guideDash+'"':'')+'/>'
  if(f.land&&to>=f.bounce-.0001)out+=three?oval(f.land,13,ink):ring(f.land,10,ink)
  return out
 }
@@ -819,8 +820,8 @@ if($('guide').checked){
 for(let [o,a,b,c,k] of cones)s+=poly([o,a,b],c,k?.08:.13)+seg(a,b,c,'guide')
 if(h<2)s+=oval(predicted,14,'#ffae81')}
 if(area)s+=poly(area,'#ffffff',.16)+area.map((a,k)=>seg(a,area[(k+1)%area.length],'#ffffffcc','guide')).join('')
-s+=seg(p[role],goal,'white','guide','6 5')+oval(goal,17,'white')
-if(h<2&&!serving())s+=seg(ball,drop||aim,color(h),'guide','8 5')+oval(drop||aim,15,color(h))}
+s+=seg(p[role],goal,'white','guide',guideDash)+oval(goal,17,'white')
+if(h<2&&!serving())s+=seg(ball,drop||aim,color(h),'guide',guideDash)+oval(drop||aim,15,color(h))}
 if(flexible()){let a=hittable();s+=a.map((q,k)=>seg(q,a[(k+1)%4],'#ffffffcc','guide')).join('')}
 return s+arrows(true)
 }
@@ -915,8 +916,8 @@ let s='<rect width="900" height="500" fill="#216453"/><rect x="70" y="74" width=
 if(phase==='ready'){
 if($('guide').checked)s+=layer
 if(area)s+='<polygon points="'+area.join(' ')+'" fill="#ffffff" fill-opacity=".16" stroke="#ffffffcc" '+guideStroke+'/>'
-s+=line(p[role],goal,'white','guide','5 6')+ring(goal,19,'white')
-if(h<2&&!serving())s+=line(ball,drop||aim,color(h),'guide','11 7')+ring(drop||aim,11,color(h))
+s+=line(p[role],goal,'white','guide',guideDash)+ring(goal,19,'white')
+if(h<2&&!serving())s+=line(ball,drop||aim,color(h),'guide',guideDash)+ring(drop||aim,11,color(h))
 if(flexible())s+='<polygon points="'+hittable().join(' ')+'" fill="none" stroke="#ffffffcc" '+guideStroke+'/>'}
 s+=arrows(false);s+=line([455,52],[455,448],'#0b3538aa',12)+line([450,52],[450,448],'white',5)
 players.forEach((q,i)=>{s+=ring(q,23,'#123e39',color(i))+'<text text-anchor="middle" font-size="22" font-weight="bold" fill="#143630" x="'+q[0]+'" y="'+(q[1]+8)+'">'+(i===role?'自':i<2?'味':i===2?'後':'前')+'</text>'})
@@ -1155,7 +1156,7 @@ function spot(three){
   }
   return (three?oval(q,26,c):ring(q,27,c))+'<text text-anchor="'+(place==='left'?'end':place==='right'?'start':'middle')+'" font-size="22" font-weight="700" stroke="#0c302c" stroke-width="4" paint-order="stroke" fill="'+c+'" x="'+(x+dx)+'" y="'+(y+(side?8:place==='up'?(three?-16:-36):three?38:54))+'">'+t+'</text>'}
  let high=to&&(three?project(to)[1]<project(from)[1]:to[1]<=from[1]+1)
- return tag(from,'#ffffff','立っていた位置',three?(to&&project(to)[0]<project(from)[0]-1?'right':'left'):to&&high?'down':to?'up':'down')+(to?(three?seg(from,to,ink,'guide','6 5'):line(from,to,ink,'guide','6 5'))+tag(to,ink,'次はここ',high?'up':'down'):'')
+ return tag(from,'#ffffff','立っていた位置',three?(to&&project(to)[0]<project(from)[0]-1?'right':'left'):to&&high?'down':to?'up':'down')+(to?(three?seg(from,to,ink,'guide',guideDash):line(from,to,ink,'guide',guideDash))+tag(to,ink,'次はここ',high?'up':'down'):'')
 }
 function drill(repeat=false){
  $('retry').textContent='同じ場面をやり直す';$('retry').hidden=sample==='match'
