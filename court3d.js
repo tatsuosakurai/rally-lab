@@ -122,7 +122,7 @@ function createCourt3D(canvas, svg) {
     handle.root.scale.setScalar(playerScale)
     body.add(handle.root)
     const free = createFreeHand(T,skin,true)
-    free.root.scale.setScalar(.33)
+    free.root.scale.setScalar(playerScale)
     body.add(free.root)
     const shoes = [-1,1].map(() => createPlayerShoe(T,body,mesh,appearance).shoe)
     const V = point => new T.Vector3(...point)
@@ -131,20 +131,19 @@ function createCourt3D(canvas, svg) {
       body.position.copy(world(players[i]))
       body.rotation.y = i < 2 ? 0 : Math.PI
       head.position.fromArray(face)
-      head.position.y -= 1.5
+      head.position.y = shoulders[1]+17*playerScale
       const dir = i < 2 ? 1 : -1
       const aim = V([dir*(position[1]-players[i][1]),height,dir*(players[i][0]-position[0])])
         .lerp(V(focus),strike).sub(head.position)
       const yaw = Math.atan2(-aim.x, Math.max(6,-aim.z))
       const pitch = Math.atan2(aim.y, Math.max(5,Math.hypot(aim.x,aim.z)))
-      head.rotation.set(pitch*.76,yaw*.78,0,'YXZ')
+      head.rotation.set(pitch*.76,yaw*.78,(action?.tilt || 0)*.22,'YXZ')
       look(yaw*.22,pitch*.24)
       const joints = limbs.map(({thigh,knee,ankle,toe,pitch,shoulder,elbow,wrist},j) => {
         shoes[j].position.fromArray(ankle)
         shoes[j].rotation.set(pitch,toe,0,'YXZ')
         return {thigh:V(thigh),knee:V(knee),ankle:V(ankle),shoulder:V(shoulder),elbow:V(elbow),wrist:V(wrist)}
       })
-      updateBody({hip:V(hips),chest:V(shoulders),neck:head.position,turn,hips:poses[i].hips,tilt:action?.tilt || 0,limbs:joints})
       const hand = V(limbs[1].wrist)
       frame.position.fromArray(racket)
       const shaft = V(racket).sub(hand).normalize()
@@ -158,7 +157,10 @@ function createCourt3D(canvas, svg) {
       handle.root.position.copy(hand)
       handle.setGrip(grip,two,action?.squeeze)
       free.root.visible = !two
-      if (!two) free.pose(V(limbs[0].wrist),V(limbs[0].elbow),action?.curl ?? .5)
+      joints[1].wrist = handle.wristPosition(false)
+      joints[0].wrist = two ? handle.wristPosition(true)
+        : free.pose(joints[0].wrist,joints[0].elbow,action?.curl ?? .5)
+      updateBody({hip:V(hips),chest:V(shoulders),neck:head.position,turn,hips:poses[i].hips,tilt:action?.tilt || 0,limbs:joints})
     }
   }
   const actors = [0, 1, 2, 3].map(athlete)

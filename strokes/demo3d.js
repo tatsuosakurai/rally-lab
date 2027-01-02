@@ -238,6 +238,23 @@ function strokeFrames(settings, style, recovery = false) {
     p.weight = step.weight
     return p
   })
+  // 荷重表示は一瞬で切り替わる。肩まで寄せると両手打ちが届かなくなるため、腰だけを徐々に支持足へ移す。
+  const balance = frames.map(p => {
+    const foot = p.weight === 'left' ? p.shoes[0] : p.weight === 'right' ? p.shoes[1] : null
+    if (!foot) return V(0,0,0)
+    const shift = foot.ankle.clone().sub(p.hip)
+    shift.y = 0
+    return shift.multiplyScalar(.16).clampLength(0,5)
+  })
+  const radius = 10
+  frames.forEach((p,i) => {
+    const shift = V(0,0,0)
+    for (let j=-radius;j<=radius;j++) {
+      const index = Math.max(0,Math.min(i+j,frames.length-1))
+      shift.addScaledVector(balance[index],radius+1-Math.abs(j))
+    }
+    p.hip.addScaledVector(shift,1/(radius+1)**2)
+  })
   const hit = frames[Math.round(frames[0].action.hit * 100) - start]
   for (const [i, p] of frames.entries()) {
     const u = (i + start) / 100
@@ -332,12 +349,18 @@ function createStrokeDemo(canvas, settings) {
   }
   function position(p, grip) {
     shade.position.set(p.hip.x,.2,p.hip.z)
-    head.position.copy(p.chest)
-    head.position.y += 17
-    head.rotation.set(p.look.pitch,p.look.yaw,0,'YXZ')
+    head.position.copy(p.chest).lerp(p.hip,-.24)
+    head.position.y = p.chest.y + 17
+    head.rotation.set(p.look.pitch,p.look.yaw,p.action.tilt*.22,'YXZ')
     look(p.look.eyesX,p.look.eyesY)
+    racket.position.copy(p.racket)
+    racket.quaternion.copy(p.rotation)
+    handle.root.position.copy(p.wrist)
+    handle.root.quaternion.copy(p.rotation)
+    handle.setGrip(grip.grip, grip.two, p.action.squeeze)
     freeHand.root.visible = !grip.two
-    if (!grip.two) freeHand.pose(p.free, p.freeElbow, p.action.curl, p.point)
+    const support = grip.two ? handle.wristPosition(true)
+      : freeHand.pose(p.free, p.freeElbow, p.action.curl, p.point)
     const joints = limbs.map((parts,i) => {
       const {s,shoe,ring} = parts
       const {ankle,yaw} = p.shoes[i]
@@ -349,17 +372,12 @@ function createStrokeDemo(canvas, settings) {
       ring.position.set(ankle.x,1.2,ankle.z)
       ring.visible = loaded
       const hip = V(s*10,0,0).applyAxisAngle(up,p.action.hips).add(p.hip)
-      const knee = joint(hip,ankle,45,V(s*.3,0,-1).applyAxisAngle(up,yaw*.55))
-      const shoulder = i ? p.shoulder : p.other, wrist = i ? p.wrist : p.free
-      const elbow = i ? p.elbow || joint(shoulder,wrist,28,V(.75,-1,.5)) : p.freeElbow
+      const knee = joint(hip,ankle,45,V(s*.16,0,-1).applyAxisAngle(up,yaw*.48+p.action.hips*.25))
+      const shoulder = i ? p.shoulder : p.other, wrist = i ? handle.wristPosition(false) : support
+      const elbow = i ? p.elbow || joint(shoulder,wrist,28,V(.75,-1,.5).applyAxisAngle(up,p.turn*.45)) : p.freeElbow
       return {thigh:hip,knee,ankle,shoulder,elbow,wrist}
     })
     updateBody({hip:p.hip,chest:p.chest,neck:head.position,turn:p.turn,hips:p.action.hips,tilt:p.action.tilt,limbs:joints})
-    racket.position.copy(p.racket)
-    racket.quaternion.copy(p.rotation)
-    handle.root.position.copy(p.wrist)
-    handle.root.quaternion.copy(p.rotation)
-    handle.setGrip(grip.grip, grip.two, p.action.squeeze)
     ball.visible = !!p.ball
     if (p.ball) ball.position.copy(p.ball)
   }

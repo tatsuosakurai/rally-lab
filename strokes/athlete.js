@@ -14,13 +14,6 @@ function createAthleteBody(T,parent,{skin,kit,navy,white,scale=1,compact=false})
     parent.add(obj)
     return obj
   }
-  const sphere = new T.SphereGeometry(1,n,n/2)
-  function joint(color,width,height,depth) {
-    const obj = part(sphere,color)
-    obj.scale.set(width*scale,height*scale,depth*scale)
-    return obj
-  }
-
   // 長さだけを関節間に合わせる。腕を曲げても袖口や手首の太さを変えない。
   function segment(color,rows) {
     const shape = playerSurface(T,rows.map(([u,w,d=w])=>[u,w,d,0]),n)
@@ -33,27 +26,86 @@ function createAthleteBody(T,parent,{skin,kit,navy,white,scale=1,compact=false})
     }
   }
 
-  // 各断面を骨盤と肩の間で回し、横を向いたときにもウエストと胸の向きを分ける。
+  // 肘と膝は別の球で覆うと屈曲時に継ぎ目が出る。前後の骨と、その二等分線に断面を通す。
+  // t=0,1,2 が付け根、関節、末端。奥行きの偏りは関節が突き出す側を正とする。
+  function flexion(rows) {
+    const count = compact ? 8 : 14
+    const shape = playerSurface(T,rows.map(([t,r,d])=>[t,r,d,0]),count)
+    part(shape,skin).frustumCulled = false
+    const vertices = shape.attributes.position, base = vertices.clone()
+    const first = new T.Vector3(), last = new T.Vector3(), side = new T.Vector3()
+    const along = new T.Vector3(), outward = new T.Vector3(), center = new T.Vector3()
+    return (a,b,c) => {
+      first.subVectors(b,a).normalize()
+      last.subVectors(c,b).normalize()
+      side.crossVectors(first,last)
+      const bend = side.length()
+      if (bend < .0001) {
+        side.set(1,0,0)
+        if (Math.abs(first.x) > .9) side.set(0,0,1)
+        side.addScaledVector(first,-first.dot(side))
+      }
+      side.normalize()
+      for (let j=0;j<rows.length;j++) {
+        const [t,,,offset] = rows[j]
+        if (t < 1) center.lerpVectors(a,b,t)
+        else center.lerpVectors(b,c,t-1)
+        along.lerpVectors(first,last,Math.max(0,Math.min(1,.5+(t-1)*3.8))).normalize()
+        outward.crossVectors(along,side)
+        // 曲げた外側の角を丸め、内側は肘・膝の近くで厚みを逃がす。
+        const fold = Math.max(0,1-Math.abs(t-1)*7)*(.5-.5*first.dot(last))
+        center.addScaledVector(outward,-fold*scale)
+        center.addScaledVector(outward,offset*bend*scale)
+        for (let k=j*count;k<(j+1)*count;k++) {
+          const x = base.getX(k)*scale
+          const z = -base.getZ(k)*scale*(base.getZ(k)>0 ? 1-.65*fold : 1)
+          vertices.setXYZ(k,center.x+x*side.x+z*outward.x,
+            center.y+x*side.y+z*outward.y,center.z+x*side.z+z*outward.z)
+        }
+      }
+      vertices.needsUpdate = true
+      shape.computeVertexNormals()
+    }
+  }
+
+  const shoulders = [new T.Vector3(),new T.Vector3()]
+  const blades = [new T.Vector3(),new T.Vector3()]
+  function shoulderLine({limbs,chest}) {
+    limbs.forEach(({shoulder,wrist},i) => {
+      const socket = shoulders[i].subVectors(shoulder,chest).setLength(19*scale).add(chest)
+      const shift = blades[i].subVectors(wrist,socket)
+      shift.x *= .075
+      shift.z *= .085
+      shift.y = Math.max(-1.4*scale,shift.y*.11)
+      socket.add(shift)
+    })
+  }
+
+  // 骨盤から胸郭へひねりを移し、肩甲骨の動きは腕を伸ばした側だけに伝える。
   function shirt(color,rows) {
     const shape = playerSurface(T,rows.map(([u,w,d])=>[u,w,d,0]),n)
     const obj = part(shape,color)
     obj.frustumCulled = false
     const vertices = shape.attributes.position
     const base = vertices.clone()
-    return ({hip,chest,turn,hips,tilt,limbs}) => {
-      const span = limbs[0].shoulder.distanceTo(limbs[1].shoulder)/(46*scale)
+    return ({hip,chest,turn,hips,tilt}) => {
       for(let j=0;j<rows.length;j++) {
         const [t,,,blend] = rows[j]
         const a = hips+(turn-hips)*blend
         const c = Math.cos(a), s = Math.sin(a)
-        const lean = tilt*blend
+        const lean = Math.sin(tilt)*blend
+        const curve = t>0 && t<1 ? Math.sin(2*Math.PI*t)*1.35*scale : 0
+        const shoulderWeight = Math.max(0,1-Math.abs(t-1)*3.6)
         const midX = hip.x+(chest.x-hip.x)*t
         const midY = hip.y+(chest.y-hip.y)*t
         const midZ = hip.z+(chest.z-hip.z)*t
         for(let k=j*n;k<(j+1)*n;k++) {
-          const x = base.getX(k)*scale*(1+(span-1)*blend*.48)
-          const z = base.getZ(k)*scale
-          vertices.setXYZ(k,midX+x*c+z*s,midY+x*lean,midZ+z*c-x*s)
+          const x = base.getX(k)*scale
+          const z = base.getZ(k)*scale-curve
+          const collarDrop = Math.max(0,t-1.04)*Math.max(0,-z)*1.65
+          const blade = blades[x<0?0:1]
+          const w = shoulderWeight*Math.abs(x)/(21*scale)
+          vertices.setXYZ(k,midX+x*c+z*s+blade.x*w,midY+x*lean+blade.y*w-collarDrop,midZ+z*c-x*s+blade.z*w)
         }
       }
       vertices.needsUpdate = true
@@ -61,56 +113,65 @@ function createAthleteBody(T,parent,{skin,kit,navy,white,scale=1,compact=false})
     }
   }
   const torso = shirt(kit,[
-    [.105,17.8,12.25,0],[.17,18,12,0],[.23,16.9,11.2,.08],
-    [.36,15.9,10.6,.24],[.53,16.7,11.5,.5],[.72,19,12.4,.8],[.84,20.4,12.7,.94],
-    [.97,22.8,10.8,1],[1.055,21,9.1,1],[1.108,14.8,8.4,1],[1.14,10.5,7.7,1]
+    [.105,17.8,12.25,0],[.15,18.1,12.5,0],[.19,17.6,12,.04],
+    [.32,15.9,10.8,.14],[.46,15.8,11,.35],[.6,17.3,12,.6],
+    [.76,19.2,12.6,.82],[.87,20.7,12.65,.96],[.98,21.2,11.5,1],
+    [1.065,20.4,10,1],[1.115,17.8,8.9,1],[1.14,10.5,7.7,1]
   ])
   const collar = shirt(navy,[[1.14,10.5,7.7,1],[1.154,9,7.1,1],[1.175,7.1,6.25,1],[1.163,4.2,4.2,1]])
   const shorts = shirt(navy,[
-    [-.205,8,6.5,0],[-.14,15.8,11.3,0],[-.02,18.4,12.7,0],
+    [-.205,6.5,6,0],[-.15,15,11.4,0],[-.04,18.6,13.2,0],
     [.075,17.8,12.4,0],[.105,17.8,12.25,0]
   ])
-  const neckLine = segment(skin,[[.09,6.6,6],[.4,5.7,5.4],[.7,5.1,5],[1.13,5.4,5.4]])
+  const neckLine = segment(skin,[[.18,7.3,6.7],[.45,6.1,5.6],[.68,5.1,4.9],[1.17,5.35,5.4]])
   function limb() {
-    const socket = new T.Vector3()
-    const sleeve = segment(kit,[[-.2,0],[-.17,3.65],[-.09,6.2],[.045,7.05],[.18,7.15],[.37,6.68],[.44,6.22]])
-    const cuff = segment(white,[[.44,6.22],[.477,6.2],[.48,5.2]])
-    const arm = segment(skin,[[.34,5.45],[.54,5.65],[.66,5.6],[.79,4.6],[.94,3.9],[1.02,3.7]])
-    const elbowCap = joint(skin,3.82,3.84,3.82)
-    const forearm = segment(skin,[[-.02,3.75],[.09,4.35],[.23,4.6],[.39,4.2],[.67,3.2],[.92,2.65],[1.07,2.7]])
-    const wristband = segment(white,[[.72,3.36],[.75,3.45],[.89,3.19],[.91,2.85]])
-    const trouser = segment(navy,[[-.135,6],[-.06,9.4],[.08,10.7],[.31,11.1],[.47,10.7],[.50,10.6]])
-    const trim = segment(kit,[[.5,10.6],[.517,10.52],[.52,8.45]])
-    const thigh = segment(skin,[[.34,9.5],[.49,9.15],[.59,8.5],[.74,7.3],[.88,5.8],[1.01,5.2]])
-    const kneeCap = joint(skin,5.16,5.36,5.27)
-    const calf = segment(skin,[[-.02,5.1],[.12,5.2],[.26,5.95],[.36,6.05],[.49,5.52],[.69,4.05],[.95,3.4],[1,3.5]])
+    const sleeve = segment(kit,[[-.22,0],[-.185,3.8],[-.115,6.15],[.02,7.15],[.14,7.2],[.29,6.7],[.4,6.15]])
+    const cuff = segment(white,[[.4,6.15],[.437,6.15],[.44,5.2]])
+    const arm = flexion([
+      [.32,5.35,5.45,0],[.49,5.3,5.8,-.35],[.61,5,5.65,-.5],[.77,4.2,4.65,-.22],
+      [.88,3.8,3.9,0],[.95,3.7,3.65,.1],[1,3.65,3.6,.15],[1.05,3.8,3.8,.05],
+      [1.14,4.15,4.2,-.2],[1.27,4.4,4.45,-.4],
+      [1.45,3.95,4,-.3],[1.66,3.28,3.2,-.1],[1.84,2.85,2.45,0],[2,2.85,2.35,0],[2.06,2.2,1.85,0]
+    ])
+    const wristband = segment(white,[[.72,3.2],[.74,3.48],[.89,3.18],[.91,2.73]])
+    const trouser = segment(navy,[[-.17,5],[-.08,9.4],[.06,10.8],[.21,10.7],[.37,10],[.46,10.45]])
+    const trim = segment(kit,[[.46,10.45],[.48,10.45],[.483,8.3]])
+    const leg = flexion([
+      [.32,9.2,9.5,0],[.49,8.55,9.05,.45],[.6,8,8.55,.6],[.74,6.75,7,.4],
+      [.87,5.35,5.55,.15],[.95,5.2,5.45,.25],[1,5.1,5.3,.35],[1.05,4.95,5.15,.18],[1.12,4.8,4.9,0],
+      [1.21,5.3,5.45,-.58],[1.32,5.8,6.2,-1.05],[1.43,5.65,5.9,-1.05],
+      [1.55,4.95,5.15,-.62],[1.68,3.9,4.05,-.3],[1.85,3.2,3.5,0]
+    ])
     const sock = segment(white,[[.62,4.55],[.64,4.95],[.71,4.78],[.9,3.9],[1.025,4.18]])
     const stripe = segment(kit,[[.66,5],[.692,4.91]])
-    return (l,chest) => {
-      const {shoulder,elbow,wrist,thigh:hip,knee,ankle} = l
-      // 肩関節の内側まで袖を延ばし、腕を上げても胸元に隙間を作らない。
-      socket.copy(shoulder).lerp(chest,.19)
+    const elbow = new T.Vector3(), pole = new T.Vector3()
+    return ({elbow:guide,wrist,thigh:hip,knee,ankle},socket) => {
+      // 伸び切る付近で肘の向きが不安定になるので、元の曲げが浅いほど補正を弱める。
+      const half = socket.distanceTo(wrist)/2
+      elbow.lerpVectors(socket,wrist,.5)
+      axis.subVectors(wrist,socket).normalize()
+      pole.subVectors(guide,elbow)
+      pole.addScaledVector(axis,-axis.dot(pole))
+      const bend = Math.sqrt(Math.max(0,(28*scale)**2-half**2))
+      elbow.addScaledVector(pole,bend/Math.max(13*scale,pole.length()))
       sleeve(socket,elbow)
       cuff(socket,elbow)
-      arm(socket,elbow)
-      elbowCap.position.copy(elbow)
-      forearm(elbow,wrist)
+      arm(socket,elbow,wrist)
       wristband(elbow,wrist)
       trouser(hip,knee)
       trim(hip,knee)
-      thigh(hip,knee)
-      kneeCap.position.copy(knee)
-      calf(knee,ankle)
+      leg(hip,knee,ankle)
       sock(knee,ankle)
       stripe(knee,ankle)
     }
   }
   const sides = [limb(),limb()]
   return pose => {
+    shoulderLine(pose)
     torso(pose)
     collar(pose)
     shorts(pose)
     neckLine(pose.chest,pose.neck)
-    sides.forEach((draw,i)=>draw(pose.limbs[i],pose.chest))
+    sides.forEach((draw,i)=>draw(pose.limbs[i],shoulders[i]))
   }
 }

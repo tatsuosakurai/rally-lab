@@ -8,6 +8,7 @@ function createRacketGrip(T, skin, compact = false, preview = false) {
   const cylinder = new T.CylinderGeometry(1,1,1,compact ? 6 : 12)
   const octagon = new T.CylinderGeometry(1,1,1,8,1,false,Math.PI/8)
   const colors = new Map()
+  const heel = V(2,-1,-2.9)
   function part(parent, shape, color, size, pos) {
     if (!colors.has(color)) colors.set(color, new T.MeshStandardMaterial({color,roughness:.78}))
     const piece = new T.Mesh(shape, colors.get(color))
@@ -73,7 +74,7 @@ function createRacketGrip(T, skin, compact = false, preview = false) {
       knuckles.push({pivot:thumb, thumb:true})
     } else {
       if (preview) {
-        const start = V(2,-1,-2.9), end = V(7,-4,-9)
+        const start = heel, end = V(7,-4,-9)
         const wrist = part(palm,new T.CylinderGeometry(2.72,2.21,start.distanceTo(end),24),skin,[1,1,1],start.clone().lerp(end,.5).toArray())
         wrist.quaternion.setFromUnitVectors(up,end.clone().sub(start).normalize())
         const cuff = part(palm,cylinder,0x19c4cc,[2.86,1.7,2.86],end.toArray())
@@ -101,7 +102,13 @@ function createRacketGrip(T, skin, compact = false, preview = false) {
     support.rotation.y = -Math.PI/2
     support.visible = two
   }
-  return { root, setGrip }
+  // 柄の軸を手首とみなすと、握りを変えても前腕が同じ場所に刺さってしまう。
+  function wristPosition(left) {
+    const palm = left ? support : main
+    return heel.clone().multiply(palm.scale).applyQuaternion(palm.quaternion).add(palm.position)
+      .multiply(root.scale).applyQuaternion(root.quaternion).add(root.position)
+  }
+  return { root, setGrip, wristPosition }
 }
 
 // 面の中心を原点、先端を +Y、面の法線を +Z とするフレーム（cm）。柄は手首から17cmまで別部品。
@@ -199,12 +206,12 @@ function createFreeHand(T, skin, compact = false) {
     part.position.set(x,y,z)
     parent.add(part)
   }
-  pad(root,0,0,0,4.1,4.9,2.2)
+  pad(root,0,0,0,4.1,5.1,1.65)
   const fingers = [6.6,7.2,6.7,5.4,5.2].map((length,i) => {
     const thumb = i === 4
     const base = new T.Group()
     root.add(base)
-    base.position.set(thumb ? 3 : (1.5-i)*1.78,thumb ? -1.5 : 3,thumb ? .6 : 0)
+    base.position.set(thumb ? 3 : (1.5-i)*1.78,thumb ? -1.45 : 3.6,thumb ? .55 : 0)
     const joints = []
     let parent = base
     for (const fraction of compact ? [1] : (thumb ? [.56,.44] : [.46,.31,.23])) {
@@ -212,7 +219,7 @@ function createFreeHand(T, skin, compact = false) {
       parent.add(bone)
       if (joints.length) bone.position.y = joints.at(-1).length
       const span = length * fraction, r = thumb ? 1.22 : .94 - .05 * joints.length
-      pad(bone,0,span/2,0,r,span/2+.52,r)
+      pad(bone,0,span/2,0,r,span/2+.36,r)
       joints.push({bone, length:span})
       parent = bone
     }
@@ -220,7 +227,8 @@ function createFreeHand(T, skin, compact = false) {
   })
   function pose(hand, elbow, curl, point = 0) {
     root.position.copy(hand)
-    root.quaternion.setFromUnitVectors(up, hand.clone().sub(elbow).normalize())
+    const axis = hand.clone().sub(elbow).normalize()
+    root.quaternion.setFromUnitVectors(up, axis)
     root.rotateY(.72 - .9 * curl)
     fingers.forEach(({base,joints},i) => {
       const thumb = i === 4
@@ -228,9 +236,10 @@ function createFreeHand(T, skin, compact = false) {
       base.rotation.z = thumb ? -.87 + .48*bend : (i-1.5)*(.16 - .12*bend)
       base.rotation.y = thumb ? -.45 : 0
       joints.forEach(({bone},j) => {
-        bone.rotation.x = thumb ? .38 + bend*.65 : .08 + bend * (j === 1 ? 1.4 : 1)
+        bone.rotation.x = thumb ? .38 + bend*.65 : .08 + bend * (j === 1 ? 1.25 : j === 2 ? .64 : 1)
       })
     })
+    return axis.multiplyScalar(-3.6*root.scale.y).add(hand)
   }
   return {root,pose}
 }
