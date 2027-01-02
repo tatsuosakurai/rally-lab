@@ -1,4 +1,4 @@
-/* global THREE, frame, render, createRacketFrame, createRacketGrip, createFreeHand, createAthleteBody, createPlayerHead, createPlayerShoe */
+/* global THREE, frame, render, turnWrist, createRacketFrame, createRacketGrip, createFreeHand, createAthleteBody, createPlayerHead, createPlayerShoe */
 'use strict'
 
 function tennisBallGeometry(T) {
@@ -152,6 +152,11 @@ function createCourt3D(canvas, svg) {
       } else {
         frame.rotation.set(Math.atan2(-Math.hypot(shaft.x,shaft.z),shaft.y),-Math.atan2(shaft.x,-shaft.z),0,'YXZ')
         frame.rotateY(-Math.PI/2)
+      }
+      if (action?.wrist) {
+        const span = hand.distanceTo(frame.position)
+        hand.add(turnWrist(T,frame.quaternion,grip,action.wrist,playerScale))
+        frame.position.set(0,span,0).applyQuaternion(frame.quaternion).add(hand)
       }
       handle.root.quaternion.copy(frame.quaternion)
       handle.root.position.copy(hand)

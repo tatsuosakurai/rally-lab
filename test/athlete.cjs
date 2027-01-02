@@ -1,7 +1,8 @@
 const assert = require('node:assert/strict')
 const vm = require('node:vm')
 const {readFileSync} = require('node:fs')
-const {demo,measure} = require('../tools/motion.cjs')
+const {demo,measure,variants} = require('../tools/motion.cjs')
+const Core = require('../strokes/core.js')
 
 const ctx = vm.createContext({AbortController})
 for (const file of ['vendor/three/three.min.js','strokes/features.js','strokes/athlete.js','strokes/grip.js'])
@@ -69,6 +70,68 @@ function checkGrip(compact,preview) {
 checkGrip(false,false)
 checkGrip(false,true)
 checkGrip(true,false)
+
+function checkWrist(stroke,style,backhand,foreGrip) {
+  const swing = demo(stroke,style,backhand,'square',true)
+  const {grip,two} = Core.gripFor({stroke,backhand,foreGrip},style)
+  const hand = ctx.createRacketGrip(T,0xe79c68,false,true)
+  const label = [stroke,style,backhand,foreGrip].join('/')
+  const hit = 50+Math.round(swing[0].action.hit*100)
+  const bend = swing.map(p=>p.action.wrist.extension)
+  assert.ok(Math.max(...bend.slice(0,hit))>0 && Math.min(...bend.slice(hit))<0,label+' 打点の前後でしなりが戻る')
+  const time = swing[0].action.hit
+  function speedGap(h) {
+    const speed = dt => {
+      const motion = Core.bodyAction(time+dt,stroke,style).wrist
+      const q = new T.Group().quaternion
+      ctx.turnWrist(T,q,grip,motion)
+      return new T.Vector3(q.x,q.y,q.z).multiplyScalar(2/dt)
+    }
+    assert.ok(speed(h).length()>.01,label+' 打点で手首だけが止まらない')
+    return speed(-h).distanceTo(speed(h))
+  }
+  assert.ok(speedGap(.0005)<.6*speedGap(.001),label+' 打点の直前と直後の角速度が同じ値に近づく')
+  let pivot, previous
+  for (const [i,p] of swing.entries()) {
+    hand.showWrist(grip,two,p.action)
+    const rotation = hand.root.quaternion
+    const heel = hand.wristPosition(false)
+    pivot ??= heel
+    assert.ok(heel.distanceTo(pivot)<1e-6,label+' 手首の支点がずれない')
+    if (previous) assert.ok(previous.angleTo(rotation)<.08,label+' 手首の回転が連続する')
+    previous = rotation.clone()
+    if (i===hit || i===swing.length-1)
+      assert.ok(Math.abs(rotation.w-1)<1e-6,label+' 打点と構えで基本軌道に一致する')
+  }
+  return Math.max(...bend)-Math.min(...bend)
+}
+for (const {stroke,style} of variants) checkWrist(stroke,style,'two','eastern')
+const fore = checkWrist('forehand','loose','one','semi')
+assert.ok(fore>.5 && checkWrist('volley','loose','one','eastern')<fore/3,'ボレーはフォアより手首の動きが小さい')
+checkWrist('backhand','loose','one','eastern')
+
+// 単位回転では局所軸と世界軸の掛け順を間違えても差が出ない。
+for (const mirror of [1,-1]) {
+  const model = new T.Group()
+  model.scale.x = mirror
+  model.rotation.y = .8
+  const hand = ctx.createRacketGrip(T,0xe79c68)
+  model.add(hand.root)
+  hand.setGrip('semi',false)
+  for (const scale of [1,.32]) {
+    hand.root.scale.setScalar(scale)
+    hand.root.position.set(3,4,5)
+    hand.root.rotation.set(.7,-.3,.5)
+    const pivot = model.localToWorld(hand.wristPosition(false))
+    const motion = Core.bodyAction(.5,'forehand').wrist
+    const start = hand.root.quaternion.clone()
+    hand.root.position.add(ctx.turnWrist(T,hand.root.quaternion,'semi',motion,scale))
+    assert.ok(model.localToWorld(hand.wristPosition(false)).distanceTo(pivot)<1e-6,'鏡映や縮尺にかかわらず手首が支点になる')
+    const expected = new T.Group()
+    expected.rotation.set(-motion.extension,motion.twist,motion.deviation,'XZY')
+    assert.ok(start.multiply(expected.quaternion).angleTo(hand.root.quaternion)<1e-6,'基本姿勢から局所軸で回転する')
+  }
+}
 
 for (const [stroke,style] of [['forehand','loose'],['backhand','loose'],['return','back']]) {
   for (const hands of ['one','two']) {

@@ -988,8 +988,7 @@
     let yaw = angle, pitch = lesson.view ? 9 : 19;
     const draw = () => {
       const u = Number(scrub.value);
-      $('#motion-phase').textContent = close ? 'グリップ' : phaseAt(u);
-      $('#motion-phase').hidden = close;
+      $('#motion-phase').textContent = phaseAt(u);
       if (flat) {
         const step = Core.approach(u, state.stroke, style());
         diagram.innerHTML = u < step.end ? approachFigure(state.stroke === 'lob' ? u : Math.max(0,u), style(), step)
@@ -1015,9 +1014,11 @@
       flat = view === 'diagram';
       close = view === 'grip';
       if (close) cancelAnimationFrame(frame);
-      for (const el of [scrub, $('label[for="scrub"]'), $('#moments')]) el.hidden = close;
       $('#grip-info').hidden = !close;
-      $('#replay').textContent = close ? '全身で再生' : '見本を再生';
+      $('#replay').textContent = close ? '手首の動きを再生' : '見本を再生';
+      const first = $('#moments button');
+      first.dataset.time = close ? 'load' : '-0.5';
+      first.textContent = close ? '打点前' : '開始';
       if (!flat) {
         const grip = Core.gripFor(state, style());
         const gripView = grip.two ? -20 : { eastern: -55, semi: -82, continental: -5, back: 38 }[grip.grip];
@@ -1028,7 +1029,7 @@
       canvas.hidden = flat;
       weight.hidden = flat || close;
       diagram.hidden = !flat;
-      hint.textContent = close ? '黄緑の点は利き手の人差し指の付け根、帯はその下の面です。ドラッグで裏側や底からも確認できます。' : flat ? (lesson.view || '真上から見た動きです。上がネット側です。') + '白い足に体重が乗っています。'
+      hint.textContent = close ? '利き手の前腕を固定して手首の動きを見せています。黄緑の点は人差し指の付け根、帯はその下の面です。ドラッグで裏側も見られます。' : flat ? (lesson.view || '真上から見た動きです。上がネット側です。') + '白い足に体重が乗っています。'
         : 'ドラッグで視点を変更。黄色い輪は体重が乗る足です。';
       draw();
     }
@@ -1069,9 +1070,11 @@
     function replay() {
       cancelAnimationFrame(frame);
       const start = performance.now();
+      const wristStart = close ? hitTime() - .4 : null;
       const step = (now) => {
         const ms = Math.max(0, now - start);
-        const u = ms < 1100 ? ms / 2200 - .5 : ms < 3700 ? (ms - 1100) / 2600 : Math.min(2, 1 + (ms - 3700) / 1250);
+        const u = wristStart !== null ? Math.min(2,wristStart + ms/3200)
+          : ms < 1100 ? ms / 2200 - .5 : ms < 3700 ? (ms - 1100) / 2600 : Math.min(2, 1 + (ms - 3700) / 1250);
         scrub.value = u;
         draw();
         if (u < 2) frame = requestAnimationFrame(step);
@@ -1080,16 +1083,13 @@
     }
     scrub.addEventListener('input', () => { cancelAnimationFrame(frame); draw(); });
     $('#style').addEventListener('change', () => close ? draw() : replay());
-    $('#replay').addEventListener('click', () => {
-      if (close) selectView('angle');
-      replay();
-    });
+    $('#replay').addEventListener('click', replay);
     $('#moments').addEventListener('click', event => {
       const time = event.target.dataset.time;
       if (!time) return;
       cancelAnimationFrame(frame);
-      if (close) selectView('angle');
-      scrub.value = time === 'hit' ? hitTime() : Number(time);
+      scrub.value = time === 'load' ? hitTime() - (['serve','smash'].includes(state.stroke) ? .15 : .1)
+        : time === 'hit' ? hitTime() : Number(time);
       draw();
     });
     $('#fore-grip').addEventListener('change', event => {

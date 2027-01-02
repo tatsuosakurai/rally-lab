@@ -1,5 +1,21 @@
 'use strict'
 
+const gripAngle = grip => ({back:0,continental:1,eastern:2,semi:3})[grip]*Math.PI/4
+const gripHeel = T => new T.Vector3(2.25,-1,3.15)
+
+// 柄を原点に回すと手の付け根まで円を描いてしまう。回転前後の差で支点を保つ。
+function turnWrist(T, rotation, grip, motion, scale = 1) {
+  const pivot = gripHeel(T).applyAxisAngle(new T.Vector3(0,1,0),gripAngle(grip)).multiplyScalar(scale)
+  const offset = pivot.clone().applyQuaternion(rotation)
+  const {extension, deviation, twist, high, back} = motion
+  const x = high ? deviation : back ? extension : -extension
+  const z = high ? -extension : deviation
+  rotation.multiply(rotation.clone().setFromAxisAngle(new T.Vector3(1,0,0),x))
+  rotation.multiply(rotation.clone().setFromAxisAngle(new T.Vector3(0,0,1),z))
+  rotation.multiply(rotation.clone().setFromAxisAngle(new T.Vector3(0,1,0),twist))
+  return offset.sub(pivot.applyQuaternion(rotation))
+}
+
 // 柄の中心を原点、ヘッド方向を +Y、面の法線を +Z とする。利き手はモデル全体で反転する。
 function createRacketGrip(T, skin, compact = false, preview = false) {
   const root = new T.Group()
@@ -8,7 +24,7 @@ function createRacketGrip(T, skin, compact = false, preview = false) {
   const cylinder = new T.CylinderGeometry(1,1,1,compact ? 6 : 12)
   const octagon = new T.CylinderGeometry(1,1,1,8,1,false,Math.PI/8)
   const colors = new Map()
-  const heel = V(2.25,-1,3.15)
+  const heel = gripHeel(T)
   function part(parent, shape, color, size, pos) {
     if (!colors.has(color)) colors.set(color, new T.MeshStandardMaterial({color,roughness:.78}))
     const piece = new T.Mesh(shape, colors.get(color))
@@ -35,6 +51,7 @@ function createRacketGrip(T, skin, compact = false, preview = false) {
   const up = V(0,1,0)
   // +Y は小指から人差し指へ。右手の四指は +X の面から -Z へ巻き、親指は反対側から添える。
   const fingers = []
+  const forearm = preview ? new T.Group() : null
   function digit(palm,name,y,endY,start,end,radius) {
     const thumb = name==='thumb'
     const sides = compact ? 6 : 12, steps = compact ? 9 : 20
@@ -92,10 +109,13 @@ function createRacketGrip(T, skin, compact = false, preview = false) {
     digit(palm,'little',-2.58,-3.38,13,-145,.85)
     digit(palm,'thumb',-1.62,1.55,60,170,1.17)
     if (preview) {
-      const end = V(7,-4,9)
-      const wrist = part(palm,new T.CylinderGeometry(2.72,2.21,heel.distanceTo(end),24),skin,[1,1,1],heel.clone().lerp(end,.5).toArray())
-      wrist.quaternion.setFromUnitVectors(up,end.clone().sub(heel).normalize())
-      const cuff = part(palm,cylinder,0x19c4cc,[2.86,1.7,2.86],end.toArray())
+      const arm = left ? new T.Group() : forearm
+      palm.add(arm)
+      arm.position.copy(heel)
+      const end = V(7,-4,9).sub(heel)
+      const wrist = part(arm,new T.CylinderGeometry(2.72,2.21,end.length(),24),skin,[1,1,1],end.clone().multiplyScalar(.5).toArray())
+      wrist.quaternion.setFromUnitVectors(up,end.clone().normalize())
+      const cuff = part(arm,cylinder,0x19c4cc,[2.86,1.7,2.86],end.toArray())
       cuff.quaternion.copy(wrist.quaternion)
       if (!left) part(palm,sphere,0xdcff42,[.48,.48,.48],[3.64,3.77,0])
     }
@@ -105,7 +125,7 @@ function createRacketGrip(T, skin, compact = false, preview = false) {
   function setGrip(grip, two, squeeze = 1) {
     const open = 1+.055*(1-squeeze)
     for (const finger of fingers) finger.scale.set(open,1,open)
-    const angle = ({back:0,continental:1,eastern:2,semi:3})[grip] * Math.PI/4
+    const angle = gripAngle(grip)
     main.rotation.y = mark.rotation.y = angle
     support.rotation.y = -Math.PI/2
     support.visible = two
@@ -116,7 +136,14 @@ function createRacketGrip(T, skin, compact = false, preview = false) {
     return heel.clone().multiply(palm.scale).applyQuaternion(palm.quaternion).add(palm.position)
       .multiply(root.scale).applyQuaternion(root.quaternion).add(root.position)
   }
-  return { root, setGrip, wristPosition }
+  function showWrist(grip,two,action) {
+    setGrip(grip,two,action.squeeze)
+    root.quaternion.identity()
+    root.position.copy(turnWrist(T,root.quaternion,grip,action.wrist))
+    // 拡大図では前腕を固定し、握りを変えても同じ支点で手の動きを見せる。
+    forearm.quaternion.copy(root.quaternion).multiply(main.quaternion).invert().multiply(main.quaternion)
+  }
+  return { root, setGrip, wristPosition, showWrist }
 }
 
 // 面の中心を原点、先端を +Y、面の法線を +Z とするフレーム（cm）。柄は手首から17cmまで別部品。

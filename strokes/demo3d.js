@@ -1,9 +1,10 @@
-/* global Core, THREE, createRacketFrame, createRacketGrip, createFreeHand, createAthleteBody, createPlayerHead, createPlayerShoe */
+/* global Core, THREE, turnWrist, createRacketFrame, createRacketGrip, createFreeHand, createAthleteBody, createPlayerHead, createPlayerShoe */
 'use strict'
 
 function strokeFrames(settings, style, recovery = false) {
   const T = THREE
   const { stroke, backhand } = settings
+  const { grip } = Core.gripFor(settings,style)
   const vertical = ['serve', 'smash', 'lob'].includes(stroke)
   const overhead = stroke === 'serve' || stroke === 'smash'
   const V = (x, y, z) => new T.Vector3(x, y, z)
@@ -62,6 +63,7 @@ function strokeFrames(settings, style, recovery = false) {
     // バックでも柄の上面は同じ。振り抜くときの回転方向だけを変える。
     const roll = -90 + (j.support ? 1 : -1) * (28 * release - (volley ? 8 : 0))
     const rotation = gripRotation(-heading * rad, Math.atan(lift) - Math.PI/2, roll * rad)
+    wrist.add(turnWrist(T,rotation,grip,action.wrist))
     const axis = up.clone().applyQuaternion(rotation)
     const balance = other.clone().add(V(...action.arm))
     let free
@@ -75,7 +77,7 @@ function strokeFrames(settings, style, recovery = false) {
       if (!two) {
         free.lerp(balance, letGo)
         // 真横に離すと、スロートからガットの中へ指先が滑り込む。
-        free.z -= 30 * letGo * (1 - letGo)
+        free.z -= 44 * letGo * (1 - letGo)
         free.sub(other).clampLength(0,56).add(other)
       }
     } else {
@@ -101,6 +103,8 @@ function strokeFrames(settings, style, recovery = false) {
     const {turn,weight,action} = p
     const pose = {turn,weight,action,rotation:gripRotation(p.yaw,p.pitch,p.roll)}
     for (const key of ['hip','chest','shoulder','other','wrist','free','racket']) pose[key] = V(...p[key])
+    pose.wrist.add(turnWrist(T,pose.rotation,grip,action.wrist))
+    pose.racket.copy(up).applyQuaternion(pose.rotation).multiplyScalar(48).add(pose.wrist)
     pose.shoes = p.feet.map(({x,y,z,yaw}) => ({ankle:V(x,y,z),yaw}))
     return pose
   }
@@ -138,6 +142,9 @@ function strokeFrames(settings, style, recovery = false) {
     const racket = arm(p.head)
     const roll = throwing ? -65 * (1 - progress(u, .65, .76)) + 38 * progress(u, .76, 1) - 103 * reset : 0
     const rotation = gripRotation(across, -p.racket * rad, roll * rad).premultiply(lift)
+    const span = wrist.distanceTo(racket)
+    wrist.add(turnWrist(T,rotation,grip,action.wrist))
+    racket.copy(up).applyQuaternion(rotation).multiplyScalar(span).add(wrist)
     let ball = p.ball && offset(p.ball, 8).add(shoulder)
     if (ball) {
       ball.z += advance
@@ -178,10 +185,12 @@ function strokeFrames(settings, style, recovery = false) {
     const shoulder = p.other
     const axis = p.free.clone().sub(shoulder).normalize()
     const back = stroke === 'backhand' || (stroke === 'return' && style === 'back')
-    const pole = back ? V(.2,-1,.05) : V(-1.15, -.85, .28).applyAxisAngle(up, p.turn * .4)
+    const pole = back ? V(.4,-1,.05) : V(-1.15, -.85, .28).applyAxisAngle(up, p.turn * .4)
     pole.addScaledVector(axis, -pole.dot(axis)).normalize()
     p.freeElbow = shoulder.clone().lerp(p.free,.5).addScaledVector(pole,
       Math.sqrt(Math.max(0, 28**2 - shoulder.distanceToSquared(p.free)/4)))
+    // 腕が伸び切ると肘の座標から曲げる向きを復元できない。
+    if (back) p.supportPole = pole
 
     const eyes = p.chest.clone().add(V(0,21,-2))
     const focus = contact.racket.clone().sub(contact.chest).sub(V(0,21,-2)).normalize()
@@ -344,9 +353,11 @@ function createStrokeDemo(canvas, settings) {
   const handle = createRacketGrip(T, skin)
   model.add(handle.root)
   const preview = createRacketGrip(T, skin, false, true)
-  preview.root.position.y = 140
-  preview.root.scale.x = mirror
-  scene.add(preview.root)
+  const closeUp = new T.Group()
+  closeUp.position.y = 140
+  closeUp.scale.x = mirror
+  closeUp.add(preview.root)
+  scene.add(closeUp)
   const ball = mesh(model, sphere, 0xeeff2d, [4.6,4.6,4.6])
   const trail = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({color:0xffff89}))
   model.add(trail)
@@ -355,7 +366,10 @@ function createStrokeDemo(canvas, settings) {
   function joint(a,b,length,bend) {
     const axis = b.clone().sub(a).normalize()
     bend.addScaledVector(axis,-axis.dot(bend)).normalize()
-    return a.clone().lerp(b,.5).addScaledVector(bend, Math.sqrt(Math.max(0,length**2-a.distanceToSquared(b)/4)))
+    // 伸び切り付近で平方根の傾きが急になるため、わずかに曲げを残す。
+    const slack = length**2-a.distanceToSquared(b)/4
+    const depth = Math.sqrt((slack+Math.hypot(slack,length))*.5)
+    return a.clone().lerp(b,.5).addScaledVector(bend,depth)
   }
   function position(p, grip) {
     shade.position.set(p.hip.x,.2,p.hip.z)
@@ -384,7 +398,8 @@ function createStrokeDemo(canvas, settings) {
       const hip = V(s*10,0,0).applyAxisAngle(up,p.action.hips).add(p.hip)
       const knee = joint(hip,ankle,45,V(s*.16,0,-1).applyAxisAngle(up,yaw*.48+p.action.hips*.25))
       const shoulder = i ? p.shoulder : p.other, wrist = i ? handle.wristPosition(false) : support
-      const elbow = i ? p.elbow || joint(shoulder,wrist,28,V(.75,-1,.5).applyAxisAngle(up,p.turn*.45)) : p.freeElbow
+      const elbow = i ? p.elbow || joint(shoulder,wrist,28,V(.75,-1,.5).applyAxisAngle(up,p.turn*.45))
+        : p.supportPole ? shoulder.clone().lerp(wrist,.5).addScaledVector(p.supportPole,18) : p.freeElbow
       return {thigh:hip,knee,ankle,shoulder,elbow,wrist}
     })
     updateBody({hip:p.hip,chest:p.chest,neck:head.position,turn:p.turn,hips:p.action.hips,tilt:p.action.tilt,limbs:joints})
@@ -392,11 +407,12 @@ function createStrokeDemo(canvas, settings) {
     if (p.ball) ball.position.copy(p.ball)
   }
 
-  let frames, lastStyle, lastStance, start, lastView
+  let frames, lastStyle, lastStance, lastGrip, start, lastView
   function prepare(style) {
     lastView = null
     lastStyle = style
     lastStance = settings.stance
+    lastGrip = settings.foreGrip
     frames = strokeFrames(settings, style, true)
     if (!racket) {
       racket = createRacketFrame(T, frames[0].wrist.distanceTo(frames[0].racket))
@@ -408,12 +424,12 @@ function createStrokeDemo(canvas, settings) {
     trail.geometry = new T.BufferGeometry().setFromPoints(tips.slice(1).flatMap((point,i) => [tips[i],point]))
   }
   function draw(u, style, yaw, pitch, close = false) {
-    if (style !== lastStyle || settings.stance !== lastStance) prepare(style)
+    if (style !== lastStyle || settings.stance !== lastStance || settings.foreGrip !== lastGrip) prepare(style)
     const index = Math.round(u*100), p = frames[index + 50]
     const grip = Core.gripFor(settings, style)
     model.visible = !close
-    preview.root.visible = close
-    if (close) preview.setGrip(grip.grip, grip.two)
+    closeUp.visible = close
+    if (close) preview.showWrist(grip.grip, grip.two, p.action)
     else position(p, grip)
     trail.geometry.setDrawRange(0,index > 100 ? 0 : Math.max(0,index-start)*2)
     const width = canvas.clientWidth, height = canvas.clientHeight

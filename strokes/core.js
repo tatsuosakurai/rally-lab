@@ -1207,6 +1207,34 @@
     serve: [[0, [4,-30,-32]], [.19, [0,-50,-14]], [.36, [1,22,-50]], [.53, [2,53,-13]], [.59, [3,52,-15]], [.7, [5,14,-42]], [.78, [12,-10,-28]], [1, [8,-20,-26]]],
     smash: [[0, READY_HAND], [.32, [4,44,-29]], [.52, [2,51,-20]], [.63, [-1,37,-34]], [.76, [12,-10,-29]], [1, [8,-20,-26]]],
   };
+  // 見本の基本軌道に加える回転量。関節の絶対角や個人の可動域を示す値ではない。
+  function wristAction(u, stroke, style, hit) {
+    const high = stroke === 'serve' || stroke === 'smash';
+    const back = stroke === 'backhand' || (stroke === 'return' && style === 'back');
+    const [layback, drop, follow, roll] = high ? [16, 9, 18, 13]
+      : stroke === 'volley' ? [4, -3, 2, 2]
+      : stroke === 'return' ? [9, 4, 5, 4]
+      : back ? [12, 6, 8, 5]
+      : stroke === 'lob' ? [13, 9, 8, 4] : [23, 12, 14, 5];
+    const phase = (a,b) => ease((u-a)/(b-a));
+    const peak = hit - (high ? .15 : .105);
+    const duration = high ? .16 : .19;
+    const load = phase(peak-.22,peak) * (1-phase(peak,hit));
+    const release = phase(hit,hit+duration) * (1-phase(Math.max(1,hit+.21),1.65));
+    // 打点で手首だけが静止しないよう、打点前後の角速度をつなぐ。
+    const speed = Math.min(layback/(hit-peak),follow/duration);
+    const t = clamp((u-peak)/(hit-peak)), v = clamp((u-hit)/duration);
+    const through = speed*((hit-peak)*t*t*(1-t)-duration*v*(1-v)**2);
+    const rad = Math.PI/180 * (style === 'tense' ? .35 : 1);
+    const side = back ? -1 : 1;
+    return {
+      extension: (layback*load-follow*release+through)*rad,
+      deviation: drop*(load-.55*release)*rad,
+      twist: side*roll*(release-load*.45)*rad,
+      high, back
+    };
+  }
+
   function bodyAction(u, stroke, style = 'loose', turn = 0) {
     const back = stroke === 'backhand' || (stroke === 'return' && style === 'back');
     const high = stroke === 'serve' || stroke === 'smash';
@@ -1239,7 +1267,8 @@
     const squeeze = phase(hit - .11, hit) * (1 - phase(hit, hit + .18));
     const curl = high ? (stroke === 'serve' ? .68 * (1 - phase(.28,.4)) : .5 * (1 - phase(.04,.28))) + .45 * phase(.64,.8)
       : .68 * (1 - reach) + .32 * phase(hit, .98);
-    return { arm, reach, hit, hips, tilt, loading, heel, squeeze, curl: mix(curl, stroke === 'serve' ? .68 : .5, recovery) };
+    return { arm, reach, hit, hips, tilt, loading, heel, squeeze, wrist: wristAction(u,stroke,style,hit),
+      curl: mix(curl, stroke === 'serve' ? .68 : .5, recovery) };
   }
 
   function gripFor({ stroke, backhand, foreGrip }, style) {

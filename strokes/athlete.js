@@ -78,6 +78,14 @@ function createAthleteBody(T,parent,{skin,kit,navy,white,scale=1,compact=false})
       shift.z *= .085
       shift.y = Math.max(-1.4*scale,shift.y*.11)
       socket.add(shift)
+      // 高い打点で腕だけが伸びないよう、届かない分を肩甲骨の移動で補う。
+      axis.subVectors(wrist,socket)
+      const extra = Math.min(4*scale,axis.length()-55*scale)
+      if (extra>0) {
+        axis.setLength(extra)
+        socket.add(axis)
+        shift.add(axis)
+      }
     })
   }
 
@@ -152,8 +160,9 @@ function createAthleteBody(T,parent,{skin,kit,navy,white,scale=1,compact=false})
       axis.subVectors(wrist,socket).normalize()
       pole.subVectors(guide,elbow)
       pole.addScaledVector(axis,-axis.dot(pole))
-      const bend = Math.sqrt(Math.max(0,(28*scale)**2-half**2))
-      elbow.addScaledVector(pole,bend/Math.max(13*scale,pole.length()))
+      const slack = (28*scale)**2-half**2
+      const bend = Math.sqrt(.5*(slack+Math.hypot(slack,18*scale*scale)))
+      elbow.addScaledVector(pole,bend/Math.max(4*scale,pole.length()))
       sleeve(socket,elbow)
       cuff(socket,elbow)
       arm(socket,elbow,wrist)
