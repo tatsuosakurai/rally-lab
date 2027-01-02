@@ -1,4 +1,4 @@
-/* global wristGuide, gripAngle, turnWrist, createGripHand */
+/* global upperGripAngle, wristGuide, gripAngle, turnWrist, createGripHand */
 'use strict'
 
 // 柄の中心を原点、ヘッド方向を +Y、面の法線を +Z とする。利き手はモデル全体で反転する。
@@ -41,7 +41,7 @@ function createRacketGrip(T, skin, compact = false, preview = false) {
     for (const bend of fingers) bend(squeeze)
     const angle = gripAngle(grip)
     main.rotation.y = mark.rotation.y = angle
-    support.rotation.y = -Math.PI/2
+    support.rotation.y = upperGripAngle
     support.visible = two
   }
   // 柄の軸を手首とみなすと、握りを変えても前腕が同じ場所に刺さってしまう。
@@ -50,11 +50,16 @@ function createRacketGrip(T, skin, compact = false, preview = false) {
     return (left ? upper : lower).heel.clone().multiply(palm.scale).applyQuaternion(palm.quaternion).add(palm.position)
       .multiply(root.scale).applyQuaternion(root.quaternion).add(root.position)
   }
-  function elbowBias(left,grip,two,stroke,turn) {
+  function handFrame(left) {
     const {heel,palm} = left ? upper : lower
     const axis = heel.clone().sub(V(3.55,.06,0)).multiply(palm.scale)
       .applyQuaternion(palm.quaternion).applyQuaternion(root.quaternion).normalize()
-    return wristGuide(axis,grip,two,left,stroke,turn)
+    const normal = V(1,0,0).applyQuaternion(palm.quaternion).applyQuaternion(root.quaternion)
+    normal.addScaledVector(axis,-normal.dot(axis)).normalize()
+    return {axis,normal,across:axis.clone().cross(normal)}
+  }
+  function elbowBias(grip,stroke,turn) {
+    return wristGuide(handFrame(false).axis,grip,stroke,turn)
   }
   function showWrist(grip,two,action,forearms) {
     setGrip(grip,two,action.squeeze)
@@ -70,7 +75,7 @@ function createRacketGrip(T, skin, compact = false, preview = false) {
     align(lower,forearms?.[1])
     if (two) align(upper,forearms?.[0])
   }
-  return { root, setGrip, wristPosition, elbowBias, showWrist }
+  return { root, setGrip, wristPosition, handFrame, elbowBias, showWrist }
 }
 
 // 面の中心を原点、先端を +Y、面の法線を +Z とするフレーム（cm）。柄は手首から17cmまで別部品。

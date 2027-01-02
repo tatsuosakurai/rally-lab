@@ -104,6 +104,14 @@ async function testDemo(browser) {
     await page.check('#stroke [value=' + name + ']')
     await visible()
     if (name === 'backhand') {
+      await page.check('#hands [value=two]')
+      await page.click('[data-view="front"]')
+      await scrub(.6)
+      const contact = await model.screenshot()
+      await scrub(1)
+      assert.ok(!contact.equals(await model.screenshot()),'両手バックの打点から振り抜く')
+      await scrub(.6)
+      assert.ok(contact.equals(await model.screenshot()),'巻き戻しても両手バックの姿勢が変わらない')
       await page.check('#hands [value=one]')
       await visible()
     }

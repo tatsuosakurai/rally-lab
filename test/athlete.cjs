@@ -5,7 +5,7 @@ const {demo,measure,variants} = require('../tools/motion.cjs')
 const Core = require('../strokes/core.js')
 
 const ctx = vm.createContext({AbortController})
-for (const file of ['vendor/three/three.min.js','strokes/features.js','strokes/torso.js','strokes/athlete.js','strokes/wrist.js','strokes/hand.js','strokes/grip.js'])
+for (const file of ['vendor/three/three.min.js','strokes/features.js','strokes/backhand.js','strokes/torso.js','strokes/athlete.js','strokes/wrist.js','strokes/hand.js','strokes/grip.js'])
   vm.runInContext(readFileSync(file,'utf8'),ctx,{filename:file})
 const T = ctx.THREE
 const frames = demo('serve','loose','two','square',true)
@@ -283,6 +283,37 @@ ctx.THREE = {...T,WebGLRenderer:class {
 }}
 vm.runInContext(readFileSync('strokes/demo3d.js','utf8'),ctx)
 
+function checkTwoHands(arms,frame,label) {
+  const [upper,lower] = arms
+  const a = new T.Vector3(), b = new T.Vector3()
+  for (const arm of arms) {
+    const {socket,elbow,wrist,gripping} = arm
+    const length = v=>elbow.distanceTo(v)
+    assert.ok(Math.abs(length(socket)-28)<.001 && Math.abs(length(wrist)-28)<.001,label+' 上腕と前腕が伸縮しない')
+    const forearm = elbow.clone().sub(wrist).normalize()
+    const angle = socket.clone().sub(elbow).angleTo(forearm.clone().negate())*180/Math.PI
+    assert.ok(angle>65 && angle<150,label+' 肘の内角 '+angle)
+    if (frame===60) assert.ok(angle>105,label+' 打点で肘を開く')
+    const axis = wrist.clone().sub(a.set(3.55,.06,0).applyMatrix4(gripping.matrixWorld)).normalize()
+    const normal = b.set(1,0,0).transformDirection(gripping.matrixWorld)
+    normal.addScaledVector(axis,-axis.dot(normal)).normalize()
+    const bend = Math.atan2(forearm.dot(normal),forearm.dot(axis))*180/Math.PI
+    const deviation = Math.asin(forearm.dot(axis.cross(normal)))*180/Math.PI
+    assert.ok(Math.abs(bend)<66 && Math.abs(deviation)<41,label+' 手首の曲げと横倒し '+[bend,deviation])
+  }
+  if (frame===0 || frame===200) {
+    assert.ok(Math.abs(upper.elbow.y-lower.elbow.y)<7,label+' 構えで両肘がそろう')
+    for (const arm of arms) assert.ok(arm.elbow.y<arm.socket.y-14,label+' 肘を下げて構える')
+  }
+  // 一方の腕の途中がもう一方の手首をかすめる場合は、肘同士の距離だけでは見逃す。
+  const axis = lower.wrist.clone().sub(lower.elbow)
+  for (let j=0;j<=12;j++) {
+    a.lerpVectors(upper.elbow,upper.wrist,j/12).sub(lower.elbow)
+    b.copy(axis).multiplyScalar(Math.min(1,Math.max(0,a.dot(axis)/axis.lengthSq())))
+    assert.ok(a.distanceTo(b)>7,label+' 両前腕が交差しない')
+  }
+}
+
 function checkClearance(stroke,style,backhand,hand,foreGrip='eastern') {
   const size = {clientWidth:680,width:680,clientHeight:460,height:460}
   const demo3d = ctx.createStrokeDemo(size,{stroke,backhand,hand,foreGrip,stance:'square'})
@@ -293,6 +324,9 @@ function checkClearance(stroke,style,backhand,hand,foreGrip='eastern') {
   const palm = freeHand.getObjectByName('palm')
   const rails = model.getObjectByName('strings').parent.children.filter(c=>c.name==='throat')
   const bands = model.children.filter(c=>c.name==='wristband')
+  const sleeves = model.children.filter(c=>c.name==='sleeve')
+  const ball = model.getObjectByName('ball')
+  const swing = demo(stroke,style,backhand,'square',true)
   const jersey = model.getObjectByName('jersey').geometry.attributes.position
   const torso = (j,k)=>new T.Vector3().fromBufferAttribute(jersey,j*20+k).applyMatrix4(model.matrixWorld)
   const previous = []
@@ -307,10 +341,21 @@ function checkClearance(stroke,style,backhand,hand,foreGrip='eastern') {
     demo3d.draw(frame/100,style,36,18)
     model.updateMatrixWorld()
     const label = [stroke,style,backhand,hand,foreGrip,frame].join('/')
+    const pose = swing[frame+50]
+    if (frame===Math.round(pose.action.hit*100)) {
+      assert.ok(ball.visible && ball.position.distanceTo(rails[0].parent.position)<1e-5,label+' 表示した球が面の中央に当たる')
+    }
+    if (foreGrip==='eastern' && !freeHand.visible && frame>=1 && frame<100) {
+      const acceleration = swing[frame+49].racket.clone().add(swing[frame+51].racket).addScaledVector(pose.racket,-2)
+      assert.ok(acceleration.length()<2,label+' 切り返しでラケットの速度が急変しない')
+    }
+    const arms = []
     for (const [i,gripping] of [model.getObjectByName('support'),main].entries()) {
       if (!gripping.visible) continue
       const elbow = new T.Vector3().applyMatrix4(bands[i].matrixWorld)
       const wrist = new T.Vector3(0,1,0).applyMatrix4(bands[i].matrixWorld)
+      const socket = new T.Vector3().applyMatrix4(sleeves[i].matrixWorld)
+      arms.push({socket,elbow,wrist,gripping})
       const knuckle = new T.Vector3(3.55,.06,0).applyMatrix4(gripping.matrixWorld)
       const angle = knuckle.sub(wrist).angleTo(wrist.clone().sub(elbow))*180/Math.PI
       assert.ok(angle<80,label+' 前腕から中指の付け根までの折れ角 '+angle)
@@ -336,6 +381,7 @@ function checkClearance(stroke,style,backhand,hand,foreGrip='eastern') {
         assert.ok(actual.distanceTo(local)<1e-5,label+' 拡大図の前腕の向きが全身と一致する')
       }
     }
+    if (!freeHand.visible) checkTwoHands(arms,frame,label)
     for (const band of bands) {
       const inverse = band.matrixWorld.clone().invert()
       for (const finger of fingers) {
@@ -372,6 +418,9 @@ for (const {stroke,style} of variants) {
   checkClearance(stroke,style,'two','right')
   if (Core.gripFor({stroke,foreGrip:'semi'},style).grip==='semi')
     checkClearance(stroke,style,'two','left','semi')
-  if (stroke==='backhand'||style==='back'&&stroke==='return') checkClearance(stroke,style,'one','left')
+  if (stroke==='backhand'||style==='back'&&stroke==='return') {
+    checkClearance(stroke,style,'one','left')
+    checkClearance(stroke,style,'two','left')
+  }
 }
 console.log('左右の握り、トス、関節とメッシュ、7種目の各251コマで指とリストバンド・掌とフレームの干渉を確認')

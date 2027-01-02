@@ -1,4 +1,4 @@
-/* global gripHeel, playerSurface */
+/* global gripHeel, upperGripHeight, playerSurface */
 'use strict'
 
 // 指節の長さと関節の位置は指ごとに異なる。付け根を固定し、遠い関節ほど大きく開く。
@@ -65,11 +65,12 @@ function createGripFinger(T,mesh,nail,name,base,tip,angles,radius,compact) {
 
 function createGripPalm(T,compact,heel) {
   // 中手骨の付け根から手根へ断面を絞る。球を重ねると握った手の甲に段差が出る。
+  const spread = heel.x-5.4
   const rows = [
     [-1.1,3.45,0,0,0],[-.68,3.45,0,1.04,3.35],[0,3.55,.06,1.58,4.03],
     [.8,3.63,.05,1.68,4.14],[1.8,3.75,0,1.85,4.16],
-    [2.6,3.85,.18,2.04,4.04],[2.6+.35*(heel.z-2.6),4.18,.43,2.07,3.75],
-    [2.6+.7*(heel.z-2.6),4.6,.74,2.14,3.22],[heel.z,heel.x,1,2.27,2.64],
+    [2.6,3.85,.18,2.04,4.04],[2.6+.35*(heel.z-2.6),4.18+spread*.3,.43,2.07,3.75],
+    [2.6+.7*(heel.z-2.6),4.6+spread*.68,.74,2.14,3.22],[heel.z,heel.x,1,2.27,2.64],
     [heel.z+.9,heel.x,1,1.9,2.12],[heel.z+1.55,heel.x,1,0,0]
   ]
   const sides = compact ? 10 : 20
@@ -92,7 +93,7 @@ function createGripHand(T,skin,compact,preview,part,left) {
   const palm = new T.Group()
   palm.name = left ? 'support' : 'main'
   if (left) {
-    palm.position.y = 9
+    palm.position.y = upperGripHeight
     palm.scale.z = -1
   }
   part(palm,createGripPalm(T,compact,heel),skin,[1,1,1],[0,0,0]).name = 'palm'

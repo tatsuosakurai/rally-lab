@@ -1,4 +1,4 @@
-/* global playerSurface, createAthleteTorso */
+/* global guideTwoHandElbow, playerSurface, createAthleteTorso */
 'use strict'
 
 function createAthleteBody(T,parent,{skin,kit,navy,white,scale=1,compact=false}) {
@@ -36,7 +36,8 @@ function createAthleteBody(T,parent,{skin,kit,navy,white,scale=1,compact=false})
     const vertices = shape.attributes.position, base = vertices.clone()
     const first = new T.Vector3(), last = new T.Vector3(), side = new T.Vector3()
     const along = new T.Vector3(), outward = new T.Vector3(), center = new T.Vector3()
-    return (a,b,c) => {
+    const across = new T.Vector3()
+    return (a,b,c,palm) => {
       first.subVectors(b,a).normalize()
       last.subVectors(c,b).normalize()
       side.crossVectors(first,last)
@@ -47,8 +48,9 @@ function createAthleteBody(T,parent,{skin,kit,navy,white,scale=1,compact=false})
         side.addScaledVector(first,-first.dot(side))
       }
       side.normalize()
+      if (palm) across.copy(palm.across).addScaledVector(last,-last.dot(palm.across)).normalize()
       for (let j=0;j<rows.length;j++) {
-        const [t,,,offset] = rows[j]
+        const [t,width,depth,offset] = rows[j]
         if (t < 1) center.lerpVectors(a,b,t)
         else center.lerpVectors(b,c,t-1)
         along.lerpVectors(first,last,Math.max(0,Math.min(1,.5+(t-1)*3.8))).normalize()
@@ -57,9 +59,17 @@ function createAthleteBody(T,parent,{skin,kit,navy,white,scale=1,compact=false})
         const fold = Math.max(0,1-Math.abs(t-1)*7)*(.5-.5*first.dot(last))
         center.addScaledVector(outward,-fold*scale)
         center.addScaledVector(outward,offset*bend*scale)
+        // 肘の曲げ面に断面を固定すると、掌を返しても手首の幅が肘と同じ向きに残る。
+        const twist = palm ? Math.min(1,Math.max(0,(t-1.3)/.7)) : 0
+        const ux = across.dot(side), uz = across.dot(outward)
         for (let k=j*count;k<(j+1)*count;k++) {
-          const x = base.getX(k)*scale
-          const z = -base.getZ(k)*scale*(base.getZ(k)>0 ? 1-.65*fold : 1)
+          let x = base.getX(k)*scale
+          let z = -base.getZ(k)*scale*(base.getZ(k)>0 ? 1-.65*fold : 1)
+          if (twist) {
+            const radial = ux*x/width+uz*z/depth
+            x += twist*(width-depth)*(ux*radial-x/width)
+            z += twist*(width-depth)*uz*radial
+          }
           vertices.setXYZ(k,center.x+x*side.x+z*outward.x,
             center.y+x*side.y+z*outward.y,center.z+x*side.z+z*outward.z)
         }
@@ -71,8 +81,8 @@ function createAthleteBody(T,parent,{skin,kit,navy,white,scale=1,compact=false})
 
   const updateTorso = createAthleteTorso(T,part,{n,scale,kit,navy})
   const neckLine = segment(skin,[[.18,7.3,6.7],[.45,6.1,5.6],[.68,5.1,4.9],[1.17,5.35,5.4]])
-  function limb() {
-    const sleeve = segment(kit,[[-.22,0],[-.185,3.8],[-.115,6.15],[.02,7.15],[.14,7.2],[.29,6.7],[.4,6.15]])
+  function limb(side) {
+    const sleeve = segment(kit,[[-.22,0],[-.185,3.8],[-.115,6.15],[.02,7.15],[.14,7.2],[.29,6.7],[.4,6.15]],'sleeve')
     const cuff = segment(white,[[.4,6.15],[.437,6.15],[.44,5.2]])
     const arm = flexion([
       [.32,5.35,5.45,0],[.49,5.3,5.8,-.35],[.61,5,5.65,-.5],[.77,4.2,4.65,-.22],
@@ -92,23 +102,27 @@ function createAthleteBody(T,parent,{skin,kit,navy,white,scale=1,compact=false})
     const sock = segment(white,[[.62,4.55],[.64,4.95],[.71,4.78],[.9,3.9],[1.025,4.18]])
     const stripe = segment(kit,[[.66,5],[.692,4.91]])
     const elbow = new T.Vector3(), pole = new T.Vector3()
-    return ({elbow:guide,wrist,elbowBias,thigh:hip,knee,ankle},socket) => {
-      // 伸び切る付近で肘の向きが不安定になるので、元の曲げが浅いほど補正を弱める。
-      const half = socket.distanceTo(wrist)/2
-      elbow.lerpVectors(socket,wrist,.5)
-      axis.subVectors(wrist,socket).normalize()
-      pole.subVectors(guide,elbow)
-      pole.addScaledVector(axis,-axis.dot(pole))
-      if (elbowBias) {
-        pole.normalize().add(elbowBias)
-        pole.addScaledVector(axis,-axis.dot(pole)).multiplyScalar(18*scale)
+    return ({elbow:guide,wrist,elbowBias,thigh:hip,knee,ankle,palm,swivel},socket,turn) => {
+      if (palm) {
+        elbow.copy(guideTwoHandElbow(T,socket,wrist,palm,side,turn,swivel,scale))
+      } else {
+        // 伸び切る付近で肘の向きが不安定になるので、元の曲げが浅いほど補正を弱める。
+        const half = socket.distanceTo(wrist)/2
+        elbow.lerpVectors(socket,wrist,.5)
+        axis.subVectors(wrist,socket).normalize()
+        pole.subVectors(guide,elbow)
+        pole.addScaledVector(axis,-axis.dot(pole))
+        if (elbowBias) {
+          pole.normalize().add(elbowBias)
+          pole.addScaledVector(axis,-axis.dot(pole)).multiplyScalar(18*scale)
+        }
+        const slack = (28*scale)**2-half**2
+        const bend = Math.sqrt(.5*(slack+Math.hypot(slack,18*scale*scale)))
+        elbow.addScaledVector(pole,bend/Math.max(4*scale,pole.length()))
       }
-      const slack = (28*scale)**2-half**2
-      const bend = Math.sqrt(.5*(slack+Math.hypot(slack,18*scale*scale)))
-      elbow.addScaledVector(pole,bend/Math.max(4*scale,pole.length()))
       sleeve(socket,elbow)
       cuff(socket,elbow)
-      arm(socket,elbow,wrist)
+      arm(socket,elbow,wrist,palm)
       wristband(elbow,wrist)
       trouser(hip,knee)
       trim(hip,knee)
@@ -118,10 +132,10 @@ function createAthleteBody(T,parent,{skin,kit,navy,white,scale=1,compact=false})
       return elbow
     }
   }
-  const sides = [limb(),limb()]
+  const sides = [limb(-1),limb(1)]
   return pose => {
     const shoulders = updateTorso(pose)
     neckLine(pose.chest,pose.neck)
-    return sides.map((draw,i)=>draw(pose.limbs[i],shoulders[i]))
+    return sides.map((draw,i)=>draw(pose.limbs[i],shoulders[i],pose.turn))
   }
 }

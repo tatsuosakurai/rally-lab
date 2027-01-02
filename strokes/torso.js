@@ -15,8 +15,15 @@ function createAthleteTorso(T,part,{n,scale,kit,navy}) {
   const axis = new T.Vector3()
   const shoulders = [new T.Vector3(),new T.Vector3()]
   const blades = [new T.Vector3(),new T.Vector3()]
-  function shoulderLine({limbs,chest}) {
-    limbs.forEach(({shoulder,wrist},i) => {
+  function shoulderLine({limbs,chest,turn,tilt}) {
+    limbs.forEach(({shoulder,wrist,fixedShoulder},i) => {
+      if (fixedShoulder) {
+        shoulders[i].copy(shoulder)
+        const half = (i ? 19 : -19)*scale
+        const rest = axis.set(Math.cos(turn),Math.sin(tilt),-Math.sin(turn)).multiplyScalar(half)
+        blades[i].subVectors(shoulder,chest).sub(rest)
+        return
+      }
       const socket = shoulders[i].subVectors(shoulder,chest).setLength(19*scale).add(chest)
       const shift = blades[i].subVectors(wrist,socket)
       shift.x *= .075
@@ -33,7 +40,6 @@ function createAthleteTorso(T,part,{n,scale,kit,navy}) {
       }
     })
   }
-
 
   const center = new T.Vector3(), lateral = new T.Vector3(), back = new T.Vector3()
   function section(pelvis,ribs,t) {

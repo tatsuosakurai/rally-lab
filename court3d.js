@@ -1,4 +1,4 @@
-/* global THREE, frame, render, turnWrist, guideGripElbow, guideFreeElbow, createRacketFrame, createRacketGrip, createFreeHand, createAthleteBody, createPlayerHead, createPlayerShoe */
+/* global THREE, frame, render, turnWrist, guideFreeElbow, createRacketFrame, createRacketGrip, createFreeHand, createAthleteBody, createPlayerHead, createPlayerShoe */
 'use strict'
 
 function tennisBallGeometry(T) {
@@ -162,15 +162,13 @@ function createCourt3D(canvas, svg) {
       handle.root.position.copy(hand)
       handle.setGrip(grip,two,action?.squeeze)
       free.root.visible = !two
-      joints[1].elbowBias = handle.elbowBias(false,grip,two,high ? 'serve' : null,turn)
-      if (two) joints[0].elbowBias = handle.elbowBias(true,grip,two,high ? 'serve' : null,turn)
+      if (!two) joints[1].elbowBias = handle.elbowBias(grip,high ? 'serve' : null,turn)
       joints[1].wrist = handle.wristPosition(false)
       joints[0].wrist = two ? handle.wristPosition(true)
         : free.pose(joints[0].wrist,joints[0].elbow,action?.curl ?? .5,0,0,high ? null : handle.root,action?.reach)
-      if (two) joints.forEach(({shoulder,wrist,elbow},side)=>{
-        const mid = shoulder.clone().lerp(wrist,.5)
-        const guide = guideGripElbow(T,elbow.clone().sub(mid),frame.quaternion,side===0)
-        elbow.copy(mid).addScaledVector(guide,18*playerScale)
+      if (two) joints.forEach((limb,side)=>{
+        limb.palm = handle.handFrame(side===0)
+        limb.swivel = side ? 41 : 25+24*strike
       })
       if (!two && !high && action)
         joints[0].elbow = guideFreeElbow(T,joints[0].elbow,frame.quaternion,action.reach,playerScale)
