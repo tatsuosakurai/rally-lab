@@ -77,6 +77,44 @@ test('球を打つ段階は残り時間を示して終わる', () => {
 
 const { variants, demo, measure, face, shaft } = require('../../tools/motion.cjs');
 
+test('全7種目でスプリット着地後に左右交互の2歩で移動し、振り抜いてから構えに戻る', () => {
+  for (const { stroke, style } of variants) {
+    const frames = demo(stroke, style, 'two', 'square', true);
+    const at = u => frames[Math.round(100 * u) + 50];
+    const label = stroke + '/' + style;
+    assert.equal(frames.length, 251);
+    assert.ok(measure(frames).ok, label);
+    assert.ok(at(-.4).shoes.every(s => s.ankle.y > 12), label);
+    assert.ok(at(-.3).shoes.every(s => s.ankle.y < 8.01), label);
+    assert.ok(at(-.3).hip.y < at(-.5).hip.y);
+    const end = require('../core.js').approach(0, stroke, style).end;
+    const first = stroke === 'backhand' || (stroke === 'return' && style === 'back') ? 0 : 1;
+    for (const [t, foot] of [[.25, first], [.75, 1 - first]]) {
+      const p = at(-.27 + (end + .27) * t);
+      assert.ok(p.shoes[foot].ankle.y > 17, label);
+      assert.ok(p.shoes[1 - foot].ankle.y < 8.01, label);
+    }
+    assert.ok(at(end).hip.distanceTo(at(-.5).hip) > 18, label);
+    assert.ok(at(2).shoes.every(s => Math.abs(s.ankle.y - 8) < .001));
+    assert.ok(at(2).rotation.angleTo(at(-.5).rotation) < .00001, label);
+    if (stroke === 'serve') assert.ok(at(-.05).shoes.every((s,i) => s.ankle.distanceTo(at(0).shoes[i].ankle) < .001));
+  }
+});
+
+test('フォアは打点の後に面が逆戻りせず、スタンスに応じて右足が前へ出る', () => {
+  for (const stance of Object.keys(STANCES)) {
+    const frames = demo('forehand', 'loose', 'two', stance);
+    const angle = p => Math.atan2(shaft(p).x, -shaft(p).z);
+    for (let i = 61; i <= 100; i++) assert.ok(angle(frames[i]) < angle(frames[i-1]));
+    const advance = frames[60].shoes[1].ankle.z - frames[100].shoes[1].ankle.z;
+    if (stance === 'square') assert.ok(advance > 50);
+    if (stance === 'semi') assert.ok(advance > 20 && advance < 50);
+    if (stance === 'open') assert.ok(advance < 8);
+  }
+  const finish = demo('serve')[100];
+  assert.ok(finish.shoes[0].ankle.y < 8.01 && finish.shoes[1].ankle.y > 25);
+});
+
 test('3D見本の全種目で柄と面が一緒に動き、途中で反転しない', () => {
   for (const { stroke, style } of variants) {
     const frames = demo(stroke, style);

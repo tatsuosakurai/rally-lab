@@ -793,14 +793,19 @@
 
   // 真上から見た角度。0度がネット方向、時計回りが正。u は 0=構え、0.4=引き終わり、0.6=打点、1=振り終わり、2=構えに戻る。
   const JOINTS = {
-    loose: { trunk: [0, 70, -50, 0], arm: [20, 140, -70, 0.028], racket: [-20, 170, -130, 0.068] },
+    loose: { trunk: [0, 70, -50, 0], arm: [20, 140, -70, 0.028], racket: [-20, 170, -130, 0.068, -85] },
     tense: { trunk: [0, 25, -15, 0], arm: [20, 125, -20, 0], racket: [55, 160, 15, 0] },
   };
   function poseAt(u, style = 'loose') {
-    const angle = ([ready, back, end, delay]) => {
-      if (u > 1) return mix(end, ready, ease(u - 1));
+    const angle = ([ready, back, target, delay, finish = target]) => {
+      if (u > 1) return mix(finish, ready, ease(u - 1));
       if (u <= 0.4) return mix(ready, back, ease(u / 0.4));
-      return mix(back, end, ease((u - 0.4 - delay) / 0.4));
+      const swing = (v) => mix(back, target, ease((v - 0.4 - delay) / 0.4));
+      if (u <= 0.6) return swing(u);
+      // 打点の速度を引き継ぎ、腕と面の別々の補正で最後に逆向きに戻るのを防ぐ。
+      const hit = swing(0.6), t = (0.2 - delay) / 0.4;
+      const power = 6 * t * (1 - t) * (target - back) / (finish - hit);
+      return mix(hit, finish, 1 - ((1 - u) / 0.4) ** power);
     };
     const joints = JOINTS[style];
     return { trunk: angle(joints.trunk), arm: angle(joints.arm), racket: angle(joints.racket) };
@@ -811,7 +816,7 @@
   const BACK_READY = { trunk: 0, arm: -45, reach: 48, racket: -15, free: null };
   const BACK_KEYS = {
     two: {
-      loose: [[0.4, { trunk: -80, arm: -100, reach: 52, racket: -170, free: null }], [0.5, { trunk: -45, arm: -82, reach: 52, racket: -150, free: null }], [0.6, { trunk: -20, arm: -50, reach: 52, racket: -90, free: null }], [1, { trunk: 25, arm: 10, reach: 35, racket: 120, free: null }]],
+      loose: [[0.4, { trunk: -80, arm: -100, reach: 52, racket: -170, free: null }], [0.5, { trunk: -45, arm: -82, reach: 52, racket: -150, free: null }], [0.6, { trunk: -20, arm: -50, reach: 52, racket: -90, free: null }], [1, { trunk: 25, arm: 10, reach: 35, racket: 38, free: null }]],
       short: [[0.4, { trunk: -45, arm: -75, reach: 52, racket: -115, free: null }], [0.6, { trunk: -20, arm: -50, reach: 52, racket: -90, free: null }], [1, { trunk: 5, arm: -15, reach: 48, racket: -20, free: null }]],
       tense: [[0.4, { trunk: -20, arm: -95, reach: 50, racket: -150, free: null }], [0.6, { trunk: -12, arm: -62, reach: 50, racket: -90, free: null }], [1, { trunk: 0, arm: -30, reach: 50, racket: -30, free: null }]],
     },
@@ -822,6 +827,11 @@
     },
   };
   // 見本では打点を越えて振り抜き、運ぶ練習では打点で止める。
+  function swingPhase(start, end, u) {
+    const t = (u - start) / (end - start);
+    if (start === 1) return ease(t);
+    return end === 1 ? t * (2 - t) : t;
+  }
   function backhandPose(u, style = 'loose', hands = 'two') {
     const stops = style.endsWith('carry');
     const swingKeys = BACK_KEYS[hands][stops ? style.replace(/-?carry$/, '') || 'loose' : style];
@@ -829,7 +839,7 @@
     const keys = [[0, BACK_READY], ...moves, [2, BACK_READY]];
     const next = Math.max(1, keys.findIndex(([at]) => at >= u));
     const [[start, a], [end, b]] = [keys[next - 1], keys[next]];
-    const t = (u - start) / (end - start);
+    const t = swingPhase(start, end, u);
     const pose = Object.fromEntries(['trunk', 'arm', 'reach', 'racket'].map((name) => [name, mix(a[name], b[name], t)]));
     const shoulder = polar(BODY, 90 + pose.trunk, 34);
     const other = polar(BODY, 270 + pose.trunk, 34);
@@ -849,7 +859,7 @@
     const keys = style === 'short-carry' ? RETURN_KEYS.map(([at, key]) => [at, at === 1 ? RETURN_KEYS[2][1] : key]) : RETURN_KEYS;
     const next = Math.max(1, keys.findIndex(([at]) => at >= u));
     const [[start, a], [end, b]] = [keys[next - 1], keys[next]];
-    return Object.fromEntries(Object.keys(a).map((name) => [name, mix(a[name], b[name], (u - start) / (end - start))]));
+    return Object.fromEntries(Object.keys(a).map((name) => [name, mix(a[name], b[name], swingPhase(start, end, u))]));
   }
   const returnFeet = (u, side = 'fore', hands = 'two') => (side === 'back' ? backhandFeet(u, hands) : forehandFeet(u, 'square'));
 
@@ -950,13 +960,13 @@
     const keys = SERVE_KEYS[style].map((key) => ({ shift: 0, ...key }));
     const next = Math.max(1, keys.findIndex((key) => key.u >= u));
     const [a, b] = [keys[next - 1], keys[next]];
-    const t = (u - a.u) / (b.u - a.u);
+    const time = (u - a.u) / (b.u - a.u);
+    const t = swingPhase(a.u, b.u, u);
     const throwing = style === 'loose' || style === 'smash';
     const angle = (name, lag) => {
       let phase = t;
       if (throwing && a.u === 0.5 && name !== 'upper') phase += 0.6 * t * (1 - t);
       if (throwing && a.u === 0.64) phase -= lag * t * (1 - t);
-      if (throwing && a.u === 0.76) phase += t * (1 - t);
       return mix(a[name], b[name], phase);
     };
     const racket = angle('racket', 0.42);
@@ -966,7 +976,7 @@
     });
     const held = a.ball === 'hand' && b.ball === 'hand';
     const [from, to] = [serveBall(a), serveBall(b)];
-    const ball = held ? joints.tossHand : from && to && from.map((value, i) => mix(value, to[i], t));
+    const ball = held ? joints.tossHand : from && to && from.map((value, i) => mix(value, to[i], time));
     return { ...joints, shift: mix(a.shift, b.shift, t), racket, ball, weight: t < 0.5 ? a.weight : b.weight };
   }
 
@@ -992,6 +1002,7 @@
   const VOLLEY_DEMO = { loose: ['ready', 'set', 'hit'], tense: ['ready', 'swingBack', 'swingEnd'] };
   function volleyDemoPose(u, style) {
     const [ready, middle, end] = VOLLEY_DEMO[style];
+    if (u > 1) return volleyPose(end, ready, u - 1);
     return u <= 0.5 ? volleyPose(ready, middle, u / 0.5) : volleyPose(middle, end, (u - 0.5) / 0.4);
   }
   // 足の位置は [横, 縦, つま先の向き]。向きは0度がネット方向、時計回りが正。weight は体重の乗る足。右利きの場合の値。
@@ -1000,12 +1011,12 @@
     square: {
       back: { left: [108, 182, 40], right: [190, 216, 80], weight: 'right' },
       hit: { left: [136, 138, 40], right: [190, 216, 70], weight: 'left' },
-      end: { left: [136, 138, 40], right: [186, 208, 30], weight: 'left' },
+      end: { left: [136, 138, 40], right: [204, 133, 8], weight: 'left' },
     },
     semi: {
       back: { left: [98, 176, 25], right: [212, 210, 55], weight: 'right' },
       hit: { left: [98, 176, 25], right: [212, 210, 40], weight: 'right' },
-      end: { left: [98, 176, 10], right: [206, 202, 5], weight: 'left' },
+      end: { left: [98, 176, 10], right: [201, 165, 5], weight: 'left' },
     },
     open: {
       back: { left: [92, 188, 5], right: [214, 190, 40], weight: 'right' },
@@ -1015,8 +1026,8 @@
     backhand: {
       back: { left: [110, 216, -80], right: [192, 182, -40], weight: 'left' },
       hit: { left: [110, 216, -70], right: [164, 138, -40], weight: 'right' },
-      two: { left: [114, 208, -30], right: [164, 138, -40], weight: 'right' },
-      one: { left: [110, 216, -70], right: [164, 138, -40], weight: 'right' },
+      two: { left: [96, 143, -8], right: [164, 138, -40], weight: 'right' },
+      one: { left: [108, 199, -45], right: [164, 138, -40], weight: 'right' },
     },
     serve: {
       ready: { left: [150, 146, 45], right: [150, 216, 90], weight: 'both' },
@@ -1049,9 +1060,43 @@
   }
   function groundstrokeFeet(u, { back, hit, end }) {
     if (u <= 0.4) return mixFeet(FEET.ready, back, u / 0.3);
-    if (u <= 0.6) return mixFeet(back, hit, (u - 0.4) / 0.12);
-    if (u <= 1) return mixFeet(hit, end, (u - 0.6) / 0.4);
-    return mixFeet(end, FEET.ready, u - 1);
+    if (u <= 0.6) {
+      const t = (u - 0.4) / 0.12;
+      const feet = mixFeet(back, hit, t);
+      const moving = back.weight === 'right' ? 'left' : 'right';
+      if (t < 1 && Math.abs(hit[moving][1] - back[moving][1]) > 10) {
+        feet.lift = { [moving]: 7 * Math.sin(Math.PI * ease(t)) };
+        feet.weight = back.weight;
+      }
+      return feet;
+    }
+    if (u <= 1) {
+      const feet = mixFeet(hit, end, (u - 0.6) / 0.4);
+      const moving = hit.weight === 'left' ? 'right' : 'left';
+      const stride = Math.abs(end[moving][1] - hit[moving][1]);
+      const phase = ease((u - (stride > 60 ? 0.62 : 0.74)) / (stride > 60 ? 0.38 : 0.26));
+      if (stride > 10) {
+        feet[moving] = hit[moving].map((x, i) => mix(x, end[moving][i], phase));
+        feet.lift = { [moving]: Math.min(13, stride * 0.26) * Math.sin(Math.PI * phase) };
+        feet.weight = moving === 'left' ? 'right' : 'left';
+      }
+      return feet;
+    }
+    return recoverFeet(end, u - 1);
+  }
+
+  function recoverFeet(end, t) {
+    const feet = mixFeet(end, FEET.ready, t);
+    const first = end.weight === 'right' ? 'right' : 'left';
+    feet.lift = {};
+    for (const key of ['left', 'right']) {
+      const phase = ease((t - (key === first ? 0 : 0.5)) * 2);
+      feet[key] = end[key].map((x, i) => mix(x, FEET.ready[key][i], phase));
+      const distance = Math.hypot(...end[key].slice(0, 2).map((x, i) => x - FEET.ready[key][i]));
+      feet.lift[key] = Math.min(9, distance * 0.24) * Math.sin(Math.PI * phase);
+      if (feet.lift[key] > 0.2) feet.weight = key === 'left' ? 'right' : 'left';
+    }
+    return feet;
   }
   const volleyFootKey = { ready: 'ready', set: 'set', hit: 'hit', swingBack: 'set', swingEnd: 'set' };
   function volleyFeet(from, to, ratio, side = 'fore') {
@@ -1060,11 +1105,63 @@
   }
   function volleyDemoFeet(u, style) {
     const [ready, middle, end] = VOLLEY_DEMO[style];
-    return u <= 0.5 ? volleyFeet(ready, middle, u / 0.5) : volleyFeet(middle, end, (u - 0.5) / 0.4);
+    if (u > 1) return recoverFeet(volleyFeet(middle, end, 1), u - 1);
+    if (u <= 0.5) return volleyFeet(ready, middle, u / 0.5);
+    const t = (u - 0.5) / 0.4;
+    const feet = volleyFeet(middle, end, t);
+    if (style === 'loose' && t < 1) {
+      feet.lift = { left: 9 * Math.sin(Math.PI * ease(t)) };
+      feet.weight = 'right';
+    }
+    return feet;
+  }
+  function sideSteps(u, motion) {
+    const serve = motion === 'loose';
+    const smash = motion === 'smash';
+    const lob = motion === 'lob' || motion === 'lob-flat';
+    const follow = ease((u - (lob ? 0.6 : 0.76)) / (lob ? 0.4 : 0.24));
+    const recover = ease(u - 1);
+    const step = follow * (1 - recover);
+    const front = (serve ? 19 : smash ? 12 : 0) * step;
+    const rear = serve ? -12 * step + 34 * Math.sin(Math.PI * recover)
+      : (smash ? 49 : lob ? 23 : 0) * step;
+    const lift = serve ? 26 * step : (smash ? 14 : lob ? 7 : 0) * Math.sin(Math.PI * follow);
+    return { front, rear, lift, landing: (serve || smash ? 7 : 0) * Math.sin(Math.PI * follow) };
   }
   const sideAt = (stage, rep) => (rep <= stage.reps / 2 ? 'fore' : 'back');
 
-  const core = { joints, returnPose, returnFeet, RETURN_WALL, BODY, BACKHANDS, stageFor, backhandPose, backhandFeet, polar, servePose, serveFeet: FEET.serve, smashFeet: { ...FEET.serve, ready: FEET.ready }, PHASES, TESTS, PLAN_MONTHS, monthsSince, phaseAt, targetOf, latestTest, weakestStroke, menuFor, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt };
+  // 負の区間を助走に使い、既存の練習の打点時刻は動かさない。
+  function approach(u, stroke, style) {
+    const back = stroke === 'backhand' || (stroke === 'return' && style === 'back');
+    const retreat = stroke === 'smash' || (stroke === 'lob' && style === 'back');
+    const end = stroke === 'serve' ? -0.06 : retreat ? (stroke === 'smash' ? 0.5 : 0.4) : 0.3;
+    const split = ease((u + 0.5) / 0.2);
+    const travel = clamp((u + 0.27) / (end + 0.27));
+    const first = ease(travel * 2), second = ease(travel * 2 - 1);
+    const hop = Math.sin(Math.PI * split) * 7;
+    const startX = (back ? 1 : -1) * (retreat ? 22 : stroke === 'serve' ? 16 : stroke === 'volley' ? 30 : 50);
+    const startZ = retreat ? -12 : stroke === 'volley' ? 44 : stroke === 'return' ? 12 : stroke === 'serve' ? 18 : 32;
+    const left = back ? first : second, right = back ? second : first;
+    const remaining = 1 - ease(travel);
+    const phase = u < -0.3 ? 'スプリットステップ' : u <= -0.27 ? '着地'
+      : travel < 0.5 ? '1歩目' : travel < 1 ? '2歩目' : u < 0 ? '静止' : '';
+    return { end, left, right, phase, hop, startX, startZ, width: 23 + 8 * split,
+      x: startX * remaining, z: startZ * remaining,
+      y: hop - 7 * split * remaining - 2 * Math.sin(2 * Math.PI * travel) ** 2,
+      weight: hop > 0.2 ? 'air' : travel === 0 || travel === 1 ? 'both' : (travel < 0.5) === back ? 'right' : 'left' };
+  }
+
+  function gripFor({ stroke, backhand, foreGrip }, style) {
+    if (stroke === 'backhand' || (stroke === 'return' && style === 'back')) {
+      return backhand === 'one' ? { grip: 'back', two: false, label: '片手バックのイースタン' }
+        : { grip: 'continental', two: true, label: '下の手はコンチネンタル、上の手はイースタン' };
+    }
+    if (['serve', 'smash', 'volley'].includes(stroke))
+      return { grip: 'continental', two: false, label: 'コンチネンタル' };
+    return foreGrip === 'semi' ? { grip: 'semi', two: false, label: 'セミウエスタン' }
+      : { grip: 'eastern', two: false, label: 'フォアのイースタン' };
+  }
+  const core = { approach, gripFor, sideSteps, joints, returnPose, returnFeet, RETURN_WALL, BODY, BACKHANDS, stageFor, backhandPose, backhandFeet, polar, servePose, serveFeet: FEET.serve, smashFeet: { ...FEET.serve, ready: FEET.ready }, PHASES, TESTS, PLAN_MONTHS, monthsSince, phaseAt, targetOf, latestTest, weakestStroke, menuFor, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt };
   if (typeof module !== 'undefined') module.exports = core;
   else root.Core = core;
 })(globalThis);

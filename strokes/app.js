@@ -71,6 +71,7 @@
   // ---- 図 ----
   const at = (point) => point.map((n) => n.toFixed(1)).join(' ');
   function trail(poseOf, from, u) {
+    if (u > 1) return '';
     const points = [];
     for (let v = from; v <= u; v += 0.01) points.push(at(joints(poseOf(v)).tip));
     return `<polyline class="trail" points="${points.join(' ')}"/>`;
@@ -102,20 +103,36 @@
   }
   const mirror = () => (state.hand === 'left' ? 'transform="translate(320 0) scale(-1 1)"' : '');
   // 横から見た図は、左利きなら反対側から見た姿になるので反転しない。
-  function serveFigure(u, style = 'loose') {
+  function serveFigure(u, style = 'loose', entry) {
     const pose = servePose(u, style);
     const points = [];
     if (!['toss', 'point'].includes(style) && u <= 1) for (let v = 0.5; v <= u; v += 0.01) points.push(at(servePose(v, style).tip));
-    const foot = (x, key, name) => {
+    const steps = Core.sideSteps(u, style);
+    const rear = [112 + pose.shift + steps.rear, 306 - steps.lift - steps.landing];
+    const front = [180 + pose.shift + steps.front, 306 - steps.landing];
+    if (entry) {
+      const target = servePose(Math.max(0, entry.end), style).shift;
+      const move = target * (1 - entry.z / entry.startZ) - pose.shift - entry.z;
+      for (const key of ['hip','shoulder','tossHand','elbow','hand','head','throat']) {
+        pose[key][0] += move;
+        pose[key][1] -= entry.y;
+      }
+      for (const [foot, t, x] of [[front, entry.left, 180], [rear, entry.right, 112]]) {
+        foot[0] = (x - entry.startZ) * (1 - t) + (x + target) * t;
+        foot[1] -= entry.hop + 12 * Math.sin(Math.PI * t);
+      }
+      pose.weight = {left:'front',right:'back'}[entry.weight] || entry.weight;
+    }
+    const foot = ([x,y], key, name) => {
       const loaded = pose.weight === key || pose.weight === 'both';
-      return `<rect x="${x - 14}" y="308" width="34" height="14" rx="7" fill="${loaded ? '#fff' : '#174a86'}" stroke="#fff" stroke-width="2"/><text x="${x + 3}" y="341" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">${name}</text>`;
+      return `<rect x="${x - 14}" y="${y + 2}" width="34" height="14" rx="7" fill="${loaded ? '#fff' : '#174a86'}" stroke="#fff" stroke-width="2"/><text x="${x + 3}" y="341" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">${name}</text>`;
     };
     const limb = (from, to, color, width) => `<path d="M${at(from)}L${at(to)}" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>`;
     return `<svg viewBox="-15 0 350 350" role="img" aria-label="横から見た${/lob/.test(style) ? 'ロブ' : /smash|point/.test(style) ? 'スマッシュ' : 'サーブ'}の動き。右がネット側">
       <path class="court-line" d="M-15 323H335"/>
       <polyline class="trail" points="${points.join(' ')}"/>
-      ${limb(pose.hip, [112 + pose.shift, 306], '#6f9fd3', 15)}${limb(pose.hip, [180 + pose.shift, 306], '#6f9fd3', 15)}
-      ${foot(112 + pose.shift, 'back', '後ろ')}${foot(180 + pose.shift, 'front', '前')}
+      ${limb(pose.hip, rear, '#6f9fd3', 15)}${limb(pose.hip, front, '#6f9fd3', 15)}
+      ${foot(rear, 'back', '後ろ')}${foot(front, 'front', '前')}
       ${limb(pose.shoulder, pose.tossHand, '#6f9fd3', 11)}
       ${limb(pose.hip, pose.shoulder, '#6f9fd3', 24)}
       <circle cx="${pose.shoulder[0].toFixed(1)}" cy="${pose.shoulder[1] - 34}" r="16" fill="#9fc4ec"/>
@@ -197,7 +214,7 @@
         <path class="court-line" d="M-15 20H335M160 20V50"/>
         ${extra}
         ${footprints(feet)}
-        <g transform="translate(0 ${-(pose.step || 0)})">
+        <g transform="translate(${pose.enterX || 0} ${(pose.enterY || 0) - (pose.step || 0)})">
         <line x1="${j.other[0]}" y1="${j.other[1]}" x2="${j.shoulder[0]}" y2="${j.shoulder[1]}" stroke="#6f9fd3" stroke-width="22" stroke-linecap="round"/>
         <circle cx="${BODY[0]}" cy="${BODY[1]}" r="15" fill="#0f3566"/>
         ${j.support ? `<path d="M${at(j.other)}L${at(j.support)}" stroke="#6f9fd3" stroke-width="11" stroke-linecap="round"/>` : ''}
@@ -845,6 +862,26 @@
     return threeReady;
   }
 
+  function approachFigure(u, style, step) {
+    const { stroke, backhand, stance } = state;
+    if (stroke === 'serve') return serveFigure(u, style, step);
+    if (stroke === 'smash') return serveFigure(u, style === 'loose' ? 'smash' : 'smash-late', step);
+    if (stroke === 'lob') return serveFigure(u, { loose:'lob', back:'lob-back', tense:'lob-flat' }[style], step);
+    const side = style === 'back' ? 'back' : 'fore';
+    const [pose, feet] = stroke === 'volley' ? [volleyDemoPose(u, style), volleyDemoFeet(step.end, style)]
+      : stroke === 'backhand' ? [backhandPose(u, style, backhand), backhandFeet(step.end, backhand, style)]
+      : stroke === 'return' ? [style === 'tense' ? poseAt(u) : returnPose(u, 'short', side, backhand), returnFeet(step.end, side, backhand)]
+      : [poseAt(u, style), forehandFeet(step.end, stance)];
+    for (const key of ['left', 'right']) {
+      const t = step[key];
+      const [x,y,yaw] = feet[key];
+      const start = 150 + step.startX + (key === 'left' ? -step.width : step.width);
+      feet[key] = [start * (1-t) + x*t, (188 + step.startZ) * (1-t) + y*t - step.hop - 10*Math.sin(Math.PI*t), yaw*t];
+    }
+    return figure({ ...pose, enterX:step.x, enterY:step.z }, { ...feet, weight:step.weight }, '',
+      strokeName(stroke), stroke === 'return' ? backWall : '');
+  }
+
   function learn() {
     const lesson = LESSONS[state.stroke];
     app.innerHTML = `
@@ -858,18 +895,27 @@
           <div class="viewer">
             <div id="views" role="group" aria-label="見本の視点" hidden>
               <button data-view="angle">斜め</button><button data-view="side">横</button>
-              <button data-view="rear">後ろ</button><button data-view="diagram">図解</button>
+              <button data-view="rear">後ろ</button><button data-view="grip">握り</button><button data-view="diagram">図解</button>
             </div>
             <div class="figure" id="demo">
               <canvas id="model" role="img" aria-describedby="view-hint" hidden></canvas>
               <span id="weight" hidden></span>
+              <span id="motion-phase"></span>
               <div id="diagram"></div>
+            </div>
+            <div id="grip-info" hidden>
+              <strong id="grip-name"></strong>
+              <form id="fore-grip">${radios('foreGrip', [['eastern','イースタン'],['semi','セミウエスタン']], state.foreGrip || 'eastern')}</form>
             </div>
             <p id="view-hint" class="small muted"></p>
           </div>
           <label for="scrub">指で動かして確かめる</label>
-          <input id="scrub" type="range" min="0" max="1" step="0.01" value="${lesson.start}">
+          <input id="scrub" type="range" min="-0.5" max="2" step="0.01" value="-0.5">
+          <div id="moments">
+            <button data-time="-0.5">開始</button><button data-time="hit">打点</button><button data-time="1">振り終わり</button><button data-time="2">構え</button>
+          </div>
           <button class="primary wide" id="replay">見本を再生</button>
+          <p class="small muted">${state.stroke === 'serve' ? '最初のジャンプと2歩は位置を整える練習です。両足を止めてからトスを上げます。' : 'スプリットステップで着地し、2歩で位置を合わせます。打ち終えたら次の球に備えます。'}</p>
           <p id="explain"></p>
           <p class="small muted">動きの順番を示すための見本です。3Dでは図にない奥行きや関節の曲がりを補っています。実測した動きではありません。</p>
         </div>
@@ -888,16 +934,34 @@
     const views = $('#views');
     const hint = $('#view-hint');
     const weight = $('#weight');
-    let frame, model, stopped = false, flat = true, drag;
+    let frame, model, stopped = false, flat = true, close = false, drag;
+    const hitTime = () => ['serve','smash'].includes(state.stroke) ? .76 : state.stroke === 'volley' && style() === 'loose' ? .9 : .6;
+    const phaseAt = u => {
+      const step = Core.approach(u, state.stroke, style());
+      if (step.phase) return step.phase;
+      if (u < hitTime() - .025) return '準備';
+      if (u <= hitTime() + .025) return '打点';
+      if (u <= 1) return '振り抜き';
+      return u < 1.98 ? '戻り' : '構え';
+    };
     let yaw = lesson.view ? 72 : 36, pitch = lesson.view ? 9 : 19;
     const draw = () => {
       const u = Number(scrub.value);
-      if (flat) diagram.innerHTML = lesson.figure(u, style());
+      $('#motion-phase').textContent = close ? 'グリップ' : phaseAt(u);
+      $('#motion-phase').hidden = close;
+      if (flat) {
+        const step = Core.approach(u, state.stroke, style());
+        diagram.innerHTML = u < step.end ? approachFigure(Math.max(0,u), style(), step)
+          : lesson.figure(Math.max(0,u), style());
+      }
       else {
         try {
-          const foot = model.draw(u, style(), yaw, pitch);
-          weight.textContent = '体重　' + foot;
-          canvas.setAttribute('aria-label', strokeName(state.stroke) + 'の立体見本。体重は' + foot);
+          const grip = Core.gripFor(state, style());
+          $('#grip-name').textContent = grip.label;
+          $('#fore-grip').hidden = !['eastern','semi'].includes(grip.grip);
+          const foot = model.draw(u, style(), yaw, pitch, close);
+          weight.textContent = foot === '空中' ? '両足が浮く' : '体重　' + foot;
+          canvas.setAttribute('aria-label', close ? grip.label + 'の握り方' : strokeName(state.stroke) + 'の立体見本。体重は' + foot);
         } catch (error) {
           fallback(error);
           return;
@@ -908,14 +972,20 @@
     };
     function selectView(view) {
       flat = view === 'diagram';
+      close = view === 'grip';
+      if (close) cancelAnimationFrame(frame);
+      for (const el of [scrub, $('label[for="scrub"]'), $('#moments')]) el.hidden = close;
+      $('#grip-info').hidden = !close;
+      $('#replay').textContent = close ? '全身で再生' : '見本を再生';
       if (!flat) {
-        yaw = { angle: lesson.view ? 72 : 36, side: 90, rear: 180 }[view] * (state.hand === 'left' ? -1 : 1);
-        pitch = view === 'angle' ? (lesson.view ? 9 : 19) : 8;
+        yaw = { angle: lesson.view ? 72 : 36, side: 90, rear: 180, grip: 42 }[view] * (state.hand === 'left' ? -1 : 1);
+        pitch = close ? -12 : view === 'angle' ? (lesson.view ? 9 : 19) : 8;
       }
       for (const button of views.querySelectorAll('button')) button.setAttribute('aria-pressed', button.dataset.view === view);
-      canvas.hidden = weight.hidden = flat;
+      canvas.hidden = flat;
+      weight.hidden = flat || close;
       diagram.hidden = !flat;
-      hint.textContent = flat ? (lesson.view || '真上から見た動きです。上がネット側です。') + '白い足に体重が乗っています。'
+      hint.textContent = close ? '黄緑の点は利き手の人差し指の付け根、帯はその下の面です。ドラッグで裏側や底からも確認できます。' : flat ? (lesson.view || '真上から見た動きです。上がネット側です。') + '白い足に体重が乗っています。'
         : 'ドラッグで視点を変更。黄色い輪は体重が乗る足です。';
       draw();
     }
@@ -939,8 +1009,8 @@
     canvas.addEventListener('pointermove', event => {
       if (!drag || !canvas.hasPointerCapture(event.pointerId)) return;
       yaw = drag.yaw - (event.clientX - drag.x) * .65;
-      pitch = Math.max(2, Math.min(83, drag.pitch + (event.clientY - drag.y) * .42));
-      for (const button of views.querySelectorAll('button')) button.setAttribute('aria-pressed', 'false');
+      pitch = Math.max(close ? -89 : 2, Math.min(close ? 89 : 83, drag.pitch + (event.clientY - drag.y) * .42));
+      if (!close) for (const button of views.querySelectorAll('button')) button.setAttribute('aria-pressed', 'false');
       draw();
     });
     canvas.addEventListener('lostpointercapture', () => { drag = null; });
@@ -957,20 +1027,37 @@
       cancelAnimationFrame(frame);
       const start = performance.now();
       const step = (now) => {
-        const u = Math.min(1, Math.max(0, (now - start) / 2600));
+        const ms = Math.max(0, now - start);
+        const u = ms < 1100 ? ms / 2200 - .5 : ms < 3700 ? (ms - 1100) / 2600 : Math.min(2, 1 + (ms - 3700) / 1250);
         scrub.value = u;
         draw();
-        if (u < 1) frame = requestAnimationFrame(step);
+        if (u < 2) frame = requestAnimationFrame(step);
       };
       frame = requestAnimationFrame(step);
     }
     scrub.addEventListener('input', () => { cancelAnimationFrame(frame); draw(); });
-    $('#style').addEventListener('change', replay);
-    $('#replay').addEventListener('click', replay);
+    $('#style').addEventListener('change', () => close ? draw() : replay());
+    $('#replay').addEventListener('click', () => {
+      if (close) selectView('angle');
+      replay();
+    });
+    $('#moments').addEventListener('click', event => {
+      const time = event.target.dataset.time;
+      if (!time) return;
+      cancelAnimationFrame(frame);
+      if (close) selectView('angle');
+      scrub.value = time === 'hit' ? hitTime() : Number(time);
+      draw();
+    });
+    $('#fore-grip').addEventListener('change', event => {
+      state.foreGrip = event.target.value;
+      save();
+      draw();
+    });
     $('#stance')?.addEventListener('change', (event) => {
       state.stance = event.target.value;
       save();
-      replay();
+      if (!close) replay();
     });
     stopScreen = () => {
       stopped = true;

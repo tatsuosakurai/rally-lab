@@ -18,12 +18,12 @@ const shaft = p => p.racket.clone().sub(p.wrist).normalize()
 const face = p => new THREE.Vector3(0, 0, 1).applyQuaternion(p.rotation)
 const degrees = radians => radians * 180 / Math.PI
 
-function demo(stroke, style = 'loose', backhand = 'two', stance = 'square') {
+function demo(stroke, style = 'loose', backhand = 'two', stance = 'square', full = false) {
   if (!variants.some(v => v.stroke === stroke && v.style === style))
     throw new Error(`種目と打ち方の組み合わせがありません (${stroke}/${style})`)
   if (!Object.hasOwn(Core.BACKHANDS, backhand) || !Object.hasOwn(Core.STANCES, stance))
     throw new Error('バックハンドかスタンスの指定が不正です')
-  return strokeFrames({ stroke, stance, backhand }, style)
+  return strokeFrames({ stroke, stance, backhand }, style, full)
 }
 
 function measure(frames, from = 0, to = frames.length - 1) {

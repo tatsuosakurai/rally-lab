@@ -151,6 +151,7 @@ header :focus-visible { outline:3px solid #d8f036; outline-offset:3px }
 </div></main>
 <script src="vendor/three/three.min.js"></script>
 <script src="strokes/core.js"></script>
+<script src="strokes/grip.js"></script>
 <script src="court3d.js"></script>
 <script>
 const $=id=>document.getElementById(id),court=$('court'),D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),mix=(a,b,u)=>a.map((x,i)=>x+(b[i]-x)*u),step=(a,b,d)=>mix(a,b,Math.min(1,Math.max(0,d)/(D(a,b)||1))),cl=(x,a,b)=>Math.max(a,Math.min(b,x)),rand=Math.random
@@ -745,13 +746,14 @@ function playerPose(q,i){
    feet=back?core.backhandFeet(u):core.forehandFeet(u)
   }
  }
+ const steps=high&&core?core.sideSteps(u,serve?'loose':'smash'):null
  const turn=-(pose?.trunk??(sign*(56*load-72*push)))*rad
  const low=cl((30-height)/20,0,1)*load
  const {dx,dz,effort,hipX,hipZ,lean,sink}=reachPose(dir*(target[1]-base[1]),dir*(base[0]-target[0]),sign,high,low,load,push,strain)
  const shift=sign*(4*load-7*push)+walk.across*3+hipX
  const advance=(volley?7:4)*push+walk.forward*3-hipZ
  const jump=high?cl(height-76,0,8)*strike:0
- const floor=walk.hop+jump
+ const floor=walk.hop+jump+(steps?.landing||0)*.2
  const hip=[shift,23+floor-walk.bend-4*(load-push)-6*low+3*push-sink,-advance]
  const shoulders=[shift+dx*lean,hip[1]+Math.sqrt(225-lean*lean)-2*low,hip[2]-3-5*low+dz*lean]
  const head=[shoulders[0]+dx*lean*.25,shoulders[1]+8,shoulders[2]-2+dz*lean*.25]
@@ -767,6 +769,12 @@ function playerPose(q,i){
   ankle[0]+=hipX+s*effort*3
   ankle[2]+=hipZ+(plant?1:-.4)*dz*effort*9
   if(plant)ankle[1]=2+floor+(ankle[1]-2-floor)*(1-effort)
+  if(steps){
+   ankle[2]-=(s<0?steps.front:steps.rear)*.21
+   if(s>0)ankle[1]+=steps.lift*.22
+  }else if(feet?.lift){
+   ankle[1]+=(feet.lift[s<0?'left':'right']||0)*.22
+  }
   const thigh=around(hip,s,4,turn*.45)
   const knee=offset(mix(thigh,ankle,.5),s*2,0,-5-2*low-walk.bend*.6+3*push)
   const shoulder=around(shoulders,s,7,turn)
@@ -831,7 +839,9 @@ function playerPose(q,i){
   const bend=Math.sqrt(Math.max(0,100-wrist.reduce((d,n,j)=>d+(n-limb.shoulder[j])**2,0)/4))
   limb.elbow=offset(mix(limb.shoulder,wrist,.5),s*bend*.65,-bend*.65,bend*.38)
  }
- return {hip,shoulders,head,turn,limbs,racket}
+ const grip=high||volley||back?'continental':'eastern'
+ const two=back&&!volley&&!high&&Math.hypot(...free.map((n,j)=>n-hand[j]-axis[j]*3))<1.2
+ return {hip,shoulders,head,turn,limbs,racket,grip,two,high}
 }
 function athlete(players,i){
 let q=players[i]
@@ -850,6 +860,10 @@ s+=bone(hip,shoulders,shirt,14)+bone(limbs[0].thigh,limbs[1].thigh,navy,8)
 for(const {shoulder,elbow,wrist} of limbs)s+=bone(shoulder,elbow,shirt,5)+bone(elbow,wrist,skin,3.5)
 s+='<circle cx="'+hx+'" cy="'+hy+'" r="'+5.8*k+'" fill="'+(i<2?navy:skin)+'"/>'+line([hx-5*k,hy-3*k],[hx+5*k,hy-3*k],navy,4*k)
 s+=bone(limbs[1].wrist,mix(limbs[1].wrist,racket,.55),navy,1.6)
+for(const {wrist} of limbs){
+ const [gx,gy]=at(wrist)
+ s+='<circle cx="'+gx+'" cy="'+gy+'" r="'+2.1*k+'" fill="'+skin+'"/>'
+}
 const [wx,wy]=at(limbs[1].wrist)
 s+='<ellipse cx="'+rx+'" cy="'+ry+'" rx="'+5*k+'" ry="'+8*k+'" transform="rotate('+Math.atan2(rx-wx,wy-ry)*180/Math.PI+' '+rx+' '+ry+')" fill="#ffffff44" stroke="white" stroke-width="'+1.3*k+'"/></g>'
 let pose=i===h&&serving()&&(phase==='ready'||phase==='flight'&&flight<.19)

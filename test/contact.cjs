@@ -7,6 +7,9 @@ const document = { getElementById: id => !ids.has(id) ? null : els[id] ??= {
 } }
 const requestAnimationFrame = fn => queue.push(fn)
 const performance = { now: () => 0 }
+// 自動ミスの抽選で受球確認より先にミス演出へ移るため、ミスは下で明示的に起こす。
+const Math = Object.create(globalThis.Math)
+Math.random = () => .999
 globalThis.Core = require('../strokes/core.js')
 
 eval(source.split('<script>')[1].split('</script>')[0] + `

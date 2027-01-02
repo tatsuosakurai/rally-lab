@@ -1,7 +1,7 @@
-/* global Core, THREE */
+/* global Core, THREE, createRacketGrip */
 'use strict'
 
-function strokeFrames(settings, style) {
+function strokeFrames(settings, style, recovery = false) {
   const T = THREE
   const { stroke, backhand } = settings
   const vertical = ['serve', 'smash', 'lob'].includes(stroke)
@@ -40,11 +40,13 @@ function strokeFrames(settings, style) {
     const j = Core.joints(pose)
     const turn = -pose.trunk * rad
     const load = Math.sin(Math.PI * clamp(u / .8))
-    const follow = progress(u, .56, .94)
+    const active = 1 - progress(u, 1, 2)
+    const follow = progress(u, .56, 1) * active
     const step = pose.step || 0
-    const hip = V((feet.left[0] + feet.right[0] - 300) * .22, 85 - 9 * load, -step * .75)
-    const chest = V(hip.x, hip.y + 48, -8 - step)
-    const local = ([x, y], h) => V((x - 150) * .81 + hip.x, h, (y - 185) * .81 - 8 - step)
+    const advance = stroke === 'volley' ? 0 : (376 - feet.left[1] - feet.right[1]) * .22 * progress(u, .6, 1)
+    const hip = V((feet.left[0] + feet.right[0] - 300) * .22, 85 - 9 * load, -step * .75 - advance)
+    const chest = V(hip.x, hip.y + 48, -8 - step - advance)
+    const local = ([x, y], h) => V((x - 150) * .81 + hip.x, h, (y - 185) * .81 + chest.z)
     const shoulder = local(j.shoulder, chest.y)
     const other = local(j.other, chest.y)
     const volley = stroke === 'volley'
@@ -52,8 +54,8 @@ function strokeFrames(settings, style) {
     const wrist = local(j.hand, chest.y - 19 + rise)
     if (j.support) wrist.z = Math.min(wrist.z, chest.z - 25 * follow)
     const drive = stroke === 'return' || volley ? style === 'tense' : style === 'loose'
-    const release = drive ? progress(u, .6, .9) : 0
-    const heading = pose.racket + (pose.arm - pose.racket) * release * .75
+    const release = drive ? progress(u, .6, 1) * active : 0
+    const heading = pose.racket
     const lift = volley ? .48 : .35 - .52 * load + .36 * follow
     const roll = (j.support ? 1 : -1) * (90 + 28 * release - (volley ? 8 : 0))
     const rotation = gripRotation(-heading * rad, Math.atan(lift) - Math.PI/2, roll * rad)
@@ -62,7 +64,7 @@ function strokeFrames(settings, style) {
     if (j.support) {
       const two = backhand === 'two'
       const hold = two ? 9 : 23
-      const letGo = two ? 0 : progress(u, .4, stroke === 'return' ? .6 : .5)
+      const letGo = two ? 0 : progress(u, .4, stroke === 'return' ? .6 : .5) * active
       const reach = wrist.clone().addScaledVector(axis, hold).sub(other)
       free = other.clone().add(reach.clampLength(0, 56))
       wrist.lerp(free.clone().addScaledVector(axis, -hold), 1 - letGo)
@@ -72,9 +74,11 @@ function strokeFrames(settings, style) {
       }
     }
     const racket = wrist.clone().addScaledVector(axis, 48)
-    const shoes = [feet.left, feet.right].map(([x, y, angle]) => ({
-      ankle: V((x - 150) * .72, 8, (y - 188) * .76), yaw: -angle * rad
-    }))
+    const shoes = ['left','right'].map(key => {
+      const [x, y, angle] = feet[key]
+      const hop = feet.lift?.[key] || 0
+      return { ankle: V((x - 150) * .72, 8 + hop, (y - 188) * .76), yaw: -angle * rad, pitch: -hop * .03 }
+    })
     return { hip, chest, turn, shoulder, other, wrist, racket, rotation, free, shoes, weight: feet.weight }
   }
 
@@ -86,11 +90,14 @@ function strokeFrames(settings, style) {
     const load = Math.sin(Math.PI * clamp(u / (overhead ? .76 : .64)))
     const bend = load * (overhead ? 10 : 17)
     const shift = -p.shift * .88
-    const hip = V(0, 86 - bend, (147 - p.hip[0]) * .88)
-    const chest = V(0, hip.y + 49, (147 - p.shoulder[0]) * .88)
+    const steps = Core.sideSteps(u, motion)
+    const advance = steps.front + Math.max(0, steps.rear) * .22
+    const hip = V(0, 86 - bend + steps.landing, (147 - p.hip[0]) * .88 - advance)
+    const chest = V(0, hip.y + 49, (147 - p.shoulder[0]) * .88 - advance)
     const throwing = overhead && style === 'loose'
-    const finish = throwing ? progress(u, .76, 1) : 0
-    const turn = -(stroke === 'serve' ? 1.18 : 1.15 * progress(u, 0, .35)) * (1 - progress(u, .5, .83)) + .4 * finish
+    const reset = progress(u, 1, 2)
+    const finish = throwing ? progress(u, .76, 1) * (1 - reset) : 0
+    const turn = -(stroke === 'serve' ? 1.18 : 1.15 * progress(u, 0, .35)) * (1 - progress(u, .5, .83)) + .4 * finish - (stroke === 'serve' ? 1.18 * reset : 0)
     const shoulder = V(23, 0, 0).applyAxisAngle(up, turn).add(chest)
     const other = chest.clone().multiplyScalar(2).sub(shoulder)
     const across = .95 * finish
@@ -100,23 +107,61 @@ function strokeFrames(settings, style) {
     const wrist = arm(p.hand)
     const free = offset(p.tossHand, -5).add(other)
     const racket = arm(p.head)
-    const roll = throwing ? -65 * (1 - progress(u, .65, .76)) + 38 * progress(u, .76, .92) : 0
+    const roll = throwing ? -65 * (1 - progress(u, .65, .76)) + 38 * progress(u, .76, 1) - 103 * reset : 0
     const rotation = gripRotation(across, -p.racket * rad, roll * rad)
     let ball = p.ball && offset(p.ball, 8).add(shoulder)
+    if (ball) {
+      ball.z += advance
+      ball.y -= steps.landing
+    }
     if (ball && stroke === 'serve' && u <= .5) {
       const start = offset(p.ball, -5).add(other)
       ball = start.lerp(ball, progress(u, .36, .5))
     }
     const shoes = [
-      { ankle: V(-16, 8, shift - 29), yaw: -.42 },
-      { ankle: V(16, 8, shift + 29), yaw: -1.15 }
+      { ankle: V(-16, 8 + steps.landing, shift - 29 - steps.front), yaw: -.42 + .3 * finish },
+      { ankle: V(16, 8 + steps.lift + steps.landing, shift + 29 - steps.rear), yaw: -1.15 + .95 * finish, pitch: -steps.lift * .03 }
     ]
-    const weight = { front: 'left', back: 'right', both: 'both' }[p.weight]
+    const weight = steps.landing > .5 ? 'air' : steps.lift > 1 ? 'left' : { front: 'left', back: 'right', both: 'both' }[p.weight]
     return { hip, chest, turn, shoulder, other, wrist, elbow, racket, rotation, free, shoes, weight, ball }
   }
 
   const sample = vertical ? fromSide : fromAbove
-  return Array.from({length:101},(_,i) => sample(i/100,style))
+  const start = recovery ? -50 : 0
+  const end = Core.approach(0, stroke, style).end
+  const planted = sample(Math.max(0, end), style).shoes
+  return Array.from({length: recovery ? 251 : 101}, (_, i) => {
+    const u = (i + start) / 100
+    const p = sample(Math.max(0, u), style)
+    if (u >= end) return p
+    const step = Core.approach(u, stroke, style)
+    const retreat = stroke === 'smash' || (stroke === 'lob' && style === 'back')
+    const shift = (planted[0].ankle.z + planted[1].ankle.z) / 2
+    const depth = retreat ? shift * (1 - step.z / step.startZ) - (p.shoes[0].ankle.z + p.shoes[1].ankle.z) / 2 : 0
+    const offset = V(step.x, step.y, step.z + depth)
+    for (const key of ['hip','chest','shoulder','other','elbow','wrist','racket','free']) p[key]?.add(offset)
+    if (stroke === 'serve') p.ball?.add(offset)
+    p.shoes = planted.map(({ankle,yaw}, j) => {
+      const t = j ? step.right : step.left
+      const start = V(step.startX + (j ? 1 : -1) * step.width, 8, step.startZ)
+      const foot = start.lerp(ankle, t)
+      const lift = Math.sin(Math.PI * t)
+      foot.y += step.hop + 11 * lift
+      return { ankle: foot, yaw: yaw * t, pitch: -.24 * lift }
+    })
+    const down = p.shoes.reduce((sink, {ankle}, j) => {
+      const hip = V(j ? 10 : -10,0,0).applyAxisAngle(up,p.turn*.55).add(p.hip)
+      const reach = (ankle.x - hip.x)**2 + (ankle.z - hip.z)**2
+      return Math.max(sink, hip.y - ankle.y - Math.sqrt(Math.max(0, 89**2 - reach)))
+    }, 0)
+    if (down > 0) {
+      for (const key of ['hip','chest','shoulder','other','elbow','wrist','racket','free'])
+        if (p[key]) p[key].y -= down
+      if (stroke === 'serve') p.ball.y -= down
+    }
+    p.weight = step.weight
+    return p
+  })
 }
 
 function createStrokeDemo(canvas, settings) {
@@ -223,7 +268,12 @@ function createStrokeDemo(canvas, settings) {
   }
   racket.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(strings),
     new T.LineBasicMaterial({color:white, transparent:true, opacity:.65})))
-  const grip = bone(navy, 2.5)
+  const handle = createRacketGrip(T, skin)
+  model.add(handle.root)
+  const preview = createRacketGrip(T, skin, false, true)
+  preview.root.position.y = 140
+  preview.root.scale.x = mirror
+  scene.add(preview.root)
   const throat = [bone(lime,1.3),bone(lime,1.3)]
   const ball = mesh(model, sphere, 0xeeff2d, [4.6,4.6,4.6])
   const trail = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({color:0xffff89}))
@@ -235,7 +285,7 @@ function createStrokeDemo(canvas, settings) {
     bend.addScaledVector(axis,-axis.dot(bend)).normalize()
     return a.clone().lerp(b,.5).addScaledVector(bend, Math.sqrt(Math.max(0,length**2-a.distanceToSquared(b)/4)))
   }
-  function position(p) {
+  function position(p, grip) {
     pelvis.position.copy(p.hip)
     pelvis.rotation.y = p.turn * .55
     shade.position.set(p.hip.x,.2,p.hip.z)
@@ -255,7 +305,7 @@ function createStrokeDemo(canvas, settings) {
       const {ankle,yaw} = p.shoes[i]
       const loaded = p.weight === 'both' || p.weight === (i ? 'right' : 'left')
       shoe.position.copy(ankle)
-      shoe.rotation.y = yaw
+      shoe.rotation.set(p.shoes[i].pitch || 0, yaw, 0, 'YXZ')
       parts.upper.material = loaded ? parts.sole.material : colors.get(navy)
       parts.shade.position.set(ankle.x,.3,ankle.z)
       ring.position.set(ankle.x,1.2,ankle.z)
@@ -274,13 +324,16 @@ function createStrokeDemo(canvas, settings) {
       parts.arm(shoulder.clone().lerp(elbow,.48),elbow)
       parts.elbow.position.copy(elbow)
       parts.forearm(elbow,wrist)
+      parts.palm.visible = !i && !grip.two
       parts.palm.position.copy(wrist)
     })
     const axis = p.racket.clone().sub(p.wrist).normalize()
     racket.position.copy(p.racket)
     racket.quaternion.copy(p.rotation)
     const neck = p.wrist.clone().addScaledVector(axis,17)
-    grip(p.wrist.clone().addScaledVector(axis,-6),neck)
+    handle.root.position.copy(p.wrist)
+    handle.root.quaternion.copy(p.rotation)
+    handle.setGrip(grip.grip, grip.two)
     throat.forEach((draw,i) => draw(neck,V(i ? 7 : -7,-16,0).applyQuaternion(racket.quaternion).add(p.racket)))
     ball.visible = !!p.ball
     if (p.ball) ball.position.copy(p.ball)
@@ -291,29 +344,37 @@ function createStrokeDemo(canvas, settings) {
     lastView = null
     lastStyle = style
     lastStance = settings.stance
-    frames = strokeFrames(settings, style)
+    frames = strokeFrames(settings, style, true)
     start = vertical ? 50 : ['forehand','backhand'].includes(stroke) ? 40 : 0
-    const tips = frames.slice(start).map(p => p.racket.clone().lerp(p.wrist,-19/p.racket.distanceTo(p.wrist)))
+    const tips = frames.slice(start + 50,151).map(p => p.racket.clone().lerp(p.wrist,-19/p.racket.distanceTo(p.wrist)))
     trail.geometry.dispose()
     trail.geometry = new T.BufferGeometry().setFromPoints(tips.slice(1).flatMap((point,i) => [tips[i],point]))
   }
-  function draw(u, style, yaw, pitch) {
+  function draw(u, style, yaw, pitch, close = false) {
     if (style !== lastStyle || settings.stance !== lastStance) prepare(style)
-    const index = Math.round(u*100), p = frames[index]
-    position(p)
-    trail.geometry.setDrawRange(0,Math.max(0,index-start)*2)
+    const index = Math.round(u*100), p = frames[index + 50]
+    const grip = Core.gripFor(settings, style)
+    model.visible = !close
+    preview.root.visible = close
+    if (close) preview.setGrip(grip.grip, grip.two)
+    else position(p, grip)
+    trail.geometry.setDrawRange(0,index > 100 ? 0 : Math.max(0,index-start)*2)
     const width = canvas.clientWidth, height = canvas.clientHeight
     const scale = Math.min(2,window.devicePixelRatio)
     if (canvas.width !== Math.floor(width*scale) || canvas.height !== Math.floor(height*scale))
       renderer.setSize(Math.floor(width*scale),Math.floor(height*scale),false)
     camera.aspect = width/height
-    const target = V(0,overhead ? 130 : 85,stroke === 'smash' ? 26 : -5)
+    const target = close ? V(0,146,0) : V(0,overhead ? 130 : 85,stroke === 'smash' ? 26 : -5)
     const elevation = pitch*rad
     camera.position.set(Math.sin(yaw*rad)*Math.cos(elevation),Math.sin(elevation),-Math.cos(yaw*rad)*Math.cos(elevation))
-      .multiplyScalar(700).add(target)
+      .multiplyScalar(close ? 82 : 700).add(target)
     camera.lookAt(target)
     const view = [yaw,pitch,camera.aspect].join()
-    if (lastView !== view) {
+    if (close) {
+      lastView = null
+      camera.zoom = Math.min(1, camera.aspect * 1.12)
+      camera.updateProjectionMatrix()
+    } else if (lastView !== view) {
       // スイングの途中で拡大率が変わらないよう、全行程が収まる倍率を先に求める。
       camera.zoom = 1
       camera.updateProjectionMatrix()
@@ -336,7 +397,7 @@ function createStrokeDemo(canvas, settings) {
     }
     renderer.render(scene,camera)
     const left = (p.weight === 'left') !== (mirror < 0)
-    return p.weight === 'both' ? '両足' : left ? '左足' : '右足'
+    return p.weight === 'air' ? '空中' : p.weight === 'both' ? '両足' : left ? '左足' : '右足'
   }
   function dispose() {
     const resources = new Set()

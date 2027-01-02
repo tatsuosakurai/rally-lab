@@ -172,3 +172,9 @@ dialog::backdrop { background: rgb(15 53 102 / .6); }
 #diagram svg { display: block; }
 #view-hint { margin-top: 5px; }
 #scrub { width: 100%; margin: 0; accent-color: var(--court); }
+#motion-phase { position: absolute; right: 10px; top: 10px; padding: 4px 9px; background: #081c38de; color: var(--ball); font-size: 13px; font-weight: 700; border-radius: 6px; pointer-events: none; }
+#grip-info { padding: 10px 0 4px; }
+#fore-grip { margin-top: 8px; }
+#moments:not([hidden]) { display: flex; gap: 5px; }
+#moments button { flex: 1; min-height: 36px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; color: var(--court); background: white; font: inherit; font-size: 13px; cursor: pointer; }
+#views button { padding-inline: 3px; }

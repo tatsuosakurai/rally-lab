@@ -5,11 +5,12 @@ function main() {
   const string = { type: 'string' }
   const { values } = parseArgs({ options: {
     stroke: string, style: string, backhand: string, stance: string, from: string, to: string,
-    json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' }
+    full: { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' }
   } })
   if (values.help) {
     console.log(`node tools/check-motion.cjs [--stroke 種目] [--style loose|tense|back]
-  [--backhand one|two] [--stance square|semi|open] [--from 0] [--to 100] [--json]
+  [--backhand one|two] [--stance square|semi|open] [--from 0] [--to 100] [--full] [--json]
+--full はスプリットステップから復帰まで（-50〜200）を含む。
 種目  ${[...new Set(variants.map(v => v.stroke))].join(' ')}
 角度は度数。1コマの姿勢変化が20度以上なら終了コード1。`)
     return
@@ -18,11 +19,17 @@ function main() {
     (values.stroke === undefined || values.stroke === stroke) &&
     (values.style === undefined || values.style === style))
   if (!matches.length) throw new Error('該当する種目と打ち方がありません。--help で指定方法を確認できます')
-  const { backhand = 'two', stance = 'square', from = '0', to = '100' } = values
-  if (!/^\d+$/.test(from) || !/^\d+$/.test(to)) throw new Error('コマは整数で指定してください')
+  const start = values.full ? -50 : 0
+  const { backhand = 'two', stance = 'square', from = String(start), to = values.full ? '200' : '100' } = values
+  if (!/^-?\d+$/.test(from) || !/^-?\d+$/.test(to)) throw new Error('コマは整数で指定してください')
   const results = matches.map(({ stroke, style }) => {
-    const frames = demo(stroke, style, backhand, stance)
-    const report = measure(frames, Number(from), Number(to))
+    const frames = demo(stroke, style, backhand, stance, values.full)
+    if (+from < start || +from >= +to || +to >= start + frames.length)
+      throw new Error(`コマは ${start} ≤ from < to ≤ ${start + frames.length - 1} で指定してください`)
+    const report = measure(frames, Number(from) - start, Number(to) - start)
+    report.from += start
+    report.to += start
+    for (const step of report.steps) step.frame += start
     return { stroke, style, backhand, stance, ...report }
   })
   if (values.json) console.log(JSON.stringify(results))

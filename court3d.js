@@ -1,4 +1,4 @@
-/* global THREE, frame, render */
+/* global THREE, frame, render, createRacketGrip */
 'use strict'
 
 function tennisBallGeometry(T) {
@@ -133,7 +133,11 @@ function createCourt3D(canvas, svg) {
         bone.quaternion.setFromUnitVectors(up, limbVector.normalize())
       }
     }
-    const handle = joint(1, navy)
+    const handle = createRacketGrip(T, skin, true)
+    handle.root.scale.setScalar(.33)
+    body.add(handle.root)
+    const free = part(sphere, skin, [1.8,1.9,1.8], [0,0,0])
+    const throat = joint(.7,navy)
     const sides = [-1, 1].map(() => ({
       thigh: joint(3.5, navy), shin: joint(2.15, skin), sock: joint(2.4, white),
       sleeve: joint(2.9, kit), forearm: joint(1.95, skin),
@@ -141,7 +145,7 @@ function createCourt3D(canvas, svg) {
     }))
     const V = point => new T.Vector3(...point)
     return ({players,poses}) => {
-      const {hip:hips,shoulders,head:face,turn,limbs,racket} = poses[i]
+      const {hip:hips,shoulders,head:face,turn,limbs,racket,grip,two,high} = poses[i]
       body.position.copy(world(players[i]))
       body.rotation.y = i < 2 ? 0 : Math.PI
       hip.position.fromArray(hips)
@@ -164,13 +168,19 @@ function createCourt3D(canvas, svg) {
       }
       const hand = V(limbs[1].wrist)
       frame.position.fromArray(racket)
-      handle(hand, hand.clone().lerp(frame.position, .54))
+      throat(hand.clone().lerp(frame.position, .36), hand.clone().lerp(frame.position, .54))
       const shaft = V(racket).sub(hand).normalize()
-      frame.quaternion.setFromUnitVectors(up, shaft)
-      // グリップの方向だけでは面の向きが決まらないため、ネット側に面を向ける。
-      const netNormal = new T.Vector3(0,0,1)
-      const normal = netNormal.clone().applyQuaternion(frame.quaternion)
-      frame.rotateY(Math.atan2(shaft.dot(normal.clone().cross(netNormal)), normal.dot(netNormal)))
+      if (high) {
+        frame.rotation.set(Math.atan2(shaft.z,shaft.y),0,-Math.asin(Math.max(-1,Math.min(1,shaft.x))),'XYZ')
+      } else {
+        frame.rotation.set(Math.atan2(-Math.hypot(shaft.x,shaft.z),shaft.y),-Math.atan2(shaft.x,-shaft.z),0,'YXZ')
+        frame.rotateY(-Math.PI/2)
+      }
+      handle.root.quaternion.copy(frame.quaternion)
+      handle.root.position.copy(hand)
+      handle.setGrip(grip,two)
+      free.visible = !two
+      free.position.fromArray(limbs[0].wrist)
       strings.position.copy(frame.position)
       strings.quaternion.copy(frame.quaternion)
     }

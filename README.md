@@ -61,6 +61,8 @@ npm test
 
 ```sh
 npm run motion
+npm run motion -- --full
+npm run motion -- --full --stroke forehand --from=-50 --to 30
 npm run motion -- --stroke forehand --style loose --from 63 --to 73
 node tools/check-motion.cjs --stroke backhand --backhand one --json
 node tools/check-motion.cjs --help
@@ -68,7 +70,9 @@ node tools/check-motion.cjs --help
 
 「最大」は隣り合うコマで姿勢が最も変わった角度と該当区間です。「ねじれ」は柄の向きを揃えてから測った面の回転の合計で、逆方向は相殺します。「累計」は各回転の絶対値の合計です。1コマの姿勢変化が20度以上なら表示の急変として終了コード1を返します。これは教材の描画を検査する目安です。`--json` では各区間の値も `steps` に含めます。
 
-ほかの検証でも `tools/motion.cjs` の `demo` で見本と同じ101コマを取得し、`measure` で任意の区間を測れます。各コマの `wrist`、`racket`、`ball` などの座標は左右反転前のモデル座標です。
+通常は従来の0〜100コマが対象です。`--full` を付けるとスプリットステップから復帰までの−50〜200コマを測れます。負の値は `--from=-50` と書きます。
+
+ほかの検証でも `tools/motion.cjs` の `demo` で姿勢を取得し、`measure` で任意の区間を測れます。`demo('forehand', 'loose', 'two', 'square', true)` は全251コマを返し、配列の先頭が−50コマ、添字110が打点です。各コマの `wrist`、`racket`、`ball` などの座標は左右反転前のモデル座標です。
 
 ```js
 const { demo, measure } = require('./tools/motion.cjs')
