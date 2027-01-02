@@ -57,6 +57,26 @@ Node.js があれば、追加のインストールなしで動きます。
 npm test
 ```
 
+3D見本のラケットが急に回るときは、ブラウザを開かずに全7種目の姿勢を調べられます。コマ番号は見本のスライダーの値を100倍した整数です。
+
+```sh
+npm run motion
+npm run motion -- --stroke forehand --style loose --from 63 --to 73
+node tools/check-motion.cjs --stroke backhand --backhand one --json
+node tools/check-motion.cjs --help
+```
+
+「最大」は隣り合うコマで姿勢が最も変わった角度と該当区間です。「ねじれ」は柄の向きを揃えてから測った面の回転の合計で、逆方向は相殺します。「累計」は各回転の絶対値の合計です。1コマの姿勢変化が20度以上なら表示の急変として終了コード1を返します。これは教材の描画を検査する目安です。`--json` では各区間の値も `steps` に含めます。
+
+ほかの検証でも `tools/motion.cjs` の `demo` で見本と同じ101コマを取得し、`measure` で任意の区間を測れます。各コマの `wrist`、`racket`、`ball` などの座標は左右反転前のモデル座標です。
+
+```js
+const { demo, measure } = require('./tools/motion.cjs')
+const frames = demo('serve', 'loose')
+const impact = frames[76]
+console.log(impact.ball.distanceTo(impact.racket), measure(frames, 64, 76).peak)
+```
+
 3D表示の回転後のタップ、追尾、視点切り替え、失点後の再挑戦、簡易表示への切り替えは、別途 Chrome で検証できます。ローカルの Chrome と Playwright Core を使います。
 
 ```sh

@@ -1,0 +1,41 @@
+const { parseArgs } = require('node:util')
+const { variants, demo, measure } = require('./motion.cjs')
+
+function main() {
+  const string = { type: 'string' }
+  const { values } = parseArgs({ options: {
+    stroke: string, style: string, backhand: string, stance: string, from: string, to: string,
+    json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' }
+  } })
+  if (values.help) {
+    console.log(`node tools/check-motion.cjs [--stroke 種目] [--style loose|tense|back]
+  [--backhand one|two] [--stance square|semi|open] [--from 0] [--to 100] [--json]
+種目  ${[...new Set(variants.map(v => v.stroke))].join(' ')}
+角度は度数。1コマの姿勢変化が20度以上なら終了コード1。`)
+    return
+  }
+  const matches = variants.filter(({ stroke, style }) =>
+    (values.stroke === undefined || values.stroke === stroke) &&
+    (values.style === undefined || values.style === style))
+  if (!matches.length) throw new Error('該当する種目と打ち方がありません。--help で指定方法を確認できます')
+  const { backhand = 'two', stance = 'square', from = '0', to = '100' } = values
+  if (!/^\d+$/.test(from) || !/^\d+$/.test(to)) throw new Error('コマは整数で指定してください')
+  const results = matches.map(({ stroke, style }) => {
+    const frames = demo(stroke, style, backhand, stance)
+    const report = measure(frames, Number(from), Number(to))
+    return { stroke, style, backhand, stance, ...report }
+  })
+  if (values.json) console.log(JSON.stringify(results))
+  else {
+    console.log(`コマ ${from}〜${to}  バック ${backhand}  スタンス ${stance}`)
+    for (const { stroke, style, peak, twist, totalTwist, ok } of results) {
+      console.log(`${ok ? 'OK' : 'NG'} ${(stroke + '/' + style).padEnd(16)} 最大 ${peak.angle.toFixed(2)}° (${peak.frame - 1}→${peak.frame})  ねじれ ${twist.toFixed(2)}°  累計 ${totalTwist.toFixed(2)}°`)
+    }
+  }
+  if (results.some(row => !row.ok)) process.exitCode = 1
+}
+
+try { main() } catch (error) {
+  console.error(error.message)
+  process.exitCode = 1
+}

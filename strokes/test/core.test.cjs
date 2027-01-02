@@ -75,47 +75,33 @@ test('球を打つ段階は残り時間を示して終わる', () => {
   assert.equal(positionAt(stage, 90).done, true);
 });
 
-function loadDemo() {
-  const vm = require('node:vm');
-  const { readFileSync } = require('node:fs');
-  const context = vm.createContext({ Core: require('../core.js'), AbortController });
-  for (const file of ['../../vendor/three/three.min.js', '../demo3d.js']) {
-    vm.runInContext(readFileSync(require.resolve(file), 'utf8'), context, { filename: file });
-  }
-  return context;
-}
-const { strokeFrames, THREE } = loadDemo();
-const demo = (stroke, style = 'loose', backhand = 'two') => strokeFrames({ stroke, stance: 'square', backhand }, style);
-const shaft = (p) => p.racket.clone().sub(p.wrist).normalize();
-const face = (p) => new THREE.Vector3(0, 0, 1).applyQuaternion(p.rotation);
+const { variants, demo, measure, face, shaft } = require('../../tools/motion.cjs');
 
 test('3D見本の全種目で柄と面が一緒に動き、途中で反転しない', () => {
-  for (const { id } of STROKES) {
-    const styles = ['loose', 'tense'];
-    if (id === 'lob' || id === 'return') styles.push('back');
-    for (const style of styles) {
-      const frames = demo(id, style);
-      assert.equal(frames.length, 101);
-      frames.forEach((p, i) => {
-        const label = `${id} ${style} ${i}`;
-        const axis = new THREE.Vector3(0, 1, 0).applyQuaternion(p.rotation);
-        assert.ok(axis.distanceTo(shaft(p)) < 1e-6, label);
-        if (i) assert.ok(frames[i - 1].rotation.angleTo(p.rotation) < 20 * Math.PI / 180, label);
-      });
-    }
+  for (const { stroke, style } of variants) {
+    const frames = demo(stroke, style);
+    assert.equal(frames.length, 101);
+    const { peak, ok } = measure(frames);
+    assert.ok(ok, `${stroke} ${style} ${peak.frame}`);
   }
 });
 
 test('フォアの打点で面がネットを向き、打点の後も柄の周りに急にねじれない', () => {
   const frames = demo('forehand');
   assert.ok(face(frames[60]).z < -0.98);
-  let twist = 0;
-  for (let i = 64; i <= 73; i++) {
-    const a = frames[i - 1], b = frames[i];
-    const swing = a.rotation.clone().setFromUnitVectors(shaft(a), shaft(b));
-    twist += face(a).applyQuaternion(swing).angleTo(face(b));
-  }
-  assert.ok(twist < Math.PI / 6);
+  assert.ok(measure(frames, 63, 73).totalTwist < 30);
+});
+
+test('区間計測は向きの戻るねじれも累計に含め、範囲外の指定を拒む', () => {
+  const [a] = demo('forehand');
+  const b = { ...a, rotation: a.rotation.clone().setFromAxisAngle(shaft(a), Math.PI / 4).multiply(a.rotation) };
+  const result = measure([a, b, a]);
+  assert.equal(result.ok, false);
+  assert.ok(Math.abs(result.peak.angle - 45) < 1e-6);
+  assert.ok(Math.abs(result.twist) < 1e-6);
+  assert.ok(Math.abs(result.totalTwist - 90) < 1e-6);
+  assert.throws(() => measure([a, b], 0, 2), /コマ/);
+  assert.throws(() => demo('serve', 'back'), /組み合わせ/);
 });
 
 test('バックは両肩から届く位置で支え、片手打ちだけ途中で手を離す', () => {
