@@ -1,4 +1,4 @@
-/* global THREE */
+/* global THREE, frame, render */
 'use strict'
 
 function tennisBallGeometry(T) {
@@ -208,13 +208,15 @@ function createCourt3D(canvas, svg) {
     color: 0x041f21, transparent: true, depthWrite: false
   }), [1, .12, 1], [0, .6, 0])
   const axis = new T.Vector3()
+  let pixelsPerUnit
   function updateBall({ position, height, moving, origin, elapsed, ready }) {
     const [x, y] = position
     ball.position.copy(world(position, height))
-    // 奥でも球を見失わないように表示上の半径に下限を設ける。判定には使わない。
-    const depth = -point.copy(ball.position).applyMatrix4(camera.matrixWorldInverse).z
+    const depth = Math.max(camera.near, -point.copy(ball.position).applyMatrix4(camera.matrixWorldInverse).z)
     const scale = 250 * camera.projectionMatrix.elements[5] / depth
-    const radius = Math.max(5.5, 11 / scale)
+    // 全体表示で奥・ネット・手前が約7・11・17pxになるよう、遠近による差を少し抑える。
+    const diameterPx = Math.min(24, Math.max(6, 9.7 * scale ** .84))
+    const radius = diameterPx / (2 * pixelsPerUnit * scale)
     ball.scale.setScalar(radius)
     ball.position.y = Math.max(radius + .3, height)
     // 追尾視点で選手の頭に打点が隠れるため、打つ前だけ球を手前に描く。
@@ -260,11 +262,13 @@ function createCourt3D(canvas, svg) {
   function resize() {
     const width = svg.clientWidth, height = Math.min(width / 1.8, svg.clientHeight)
     if (!width || !height) return
+    pixelsPerUnit = height / 500
     canvas.style.width = width + 'px'
     canvas.style.height = height + 'px'
     const pixels = Math.min(1800, Math.round(width * window.devicePixelRatio))
     renderer.setSize(pixels, Math.round(pixels * height / width), false)
-    paintScene()
+    // 画面の回転時には球とSVGの弾道マスクを同じ倍率で描き直す。
+    if (!canvas.hidden) render(...frame)
   }
   const observer = new ResizeObserver(resize)
   observer.observe(svg)

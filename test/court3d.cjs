@@ -25,6 +25,28 @@ async function checkCourt(browser, width, height) {
     else await page.mouse.click(...pos)
   }
   assert.ok(await read(() => engine && !$('world').hidden && $('world').getContext('webgl2') !== null))
+  const sizes = await read(() => {
+    const pixelsPerUnit = $('world').getBoundingClientRect().height / 500
+    function diameter(x, options = {}) {
+      const { radius } = engine.draw({
+        players: p, starts: p, focus: p[role], position: [x, 250], origin: [830, 250],
+        height: 36, elapsed: 0, moving: false, toss: 1
+      }, { ...settings, ...options })
+      return radius * 2 * pixelsPerUnit
+    }
+    const result = {
+      far: diameter(830), net: diameter(450), near: diameter(70),
+      tracking: diameter(90, { follow: true }),
+      smallest: diameter(830, { zoom: .65 }),
+      largest: diameter(90, { follow: true, zoom: 1.55 })
+    }
+    render()
+    return result
+  })
+  assert.ok(Math.abs(sizes.far - 7) < 1 && Math.abs(sizes.net - 11) < 1 && Math.abs(sizes.near - 17) < 1,
+    '全体表示では同じ高さでも奥から手前にかけて球が大きく映る')
+  assert.ok(sizes.tracking > sizes.near && sizes.smallest >= 5.99 && sizes.largest <= 24.01,
+    '追尾すると球が大きくなり、ズームの両端でも直径は6〜24pxに収まる')
   const ball = await read(() => {
     const gl = $('world').getContext('webgl2')
     function sample(elapsed) {
