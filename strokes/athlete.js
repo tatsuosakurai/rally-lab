@@ -15,9 +15,10 @@ function createAthleteBody(T,parent,{skin,kit,navy,white,scale=1,compact=false})
     return obj
   }
   // 長さだけを関節間に合わせる。腕を曲げても袖口や手首の太さを変えない。
-  function segment(color,rows) {
+  function segment(color,rows,name='') {
     const shape = playerSurface(T,rows.map(([u,w,d=w])=>[u,w,d,0]),n)
     const obj = part(shape,color)
+    obj.name = name
     return (a,b) => {
       axis.subVectors(b,a)
       obj.position.copy(a)
@@ -141,7 +142,7 @@ function createAthleteBody(T,parent,{skin,kit,navy,white,scale=1,compact=false})
       [1.14,4.15,4.2,-.2],[1.27,4.4,4.45,-.4],
       [1.45,3.95,4,-.3],[1.66,3.28,3.2,-.1],[1.84,2.85,2.45,0],[2,2.85,2.35,0],[2.06,2.2,1.85,0]
     ])
-    const wristband = segment(white,[[.72,3.2],[.74,3.48],[.89,3.18],[.91,2.73]])
+    const wristband = segment(white,[[.72,3.2],[.74,3.48],[.89,3.18],[.91,2.73]],'wristband')
     const trouser = segment(navy,[[-.17,5],[-.08,9.4],[.06,10.8],[.21,10.7],[.37,10],[.46,10.45]])
     const trim = segment(kit,[[.46,10.45],[.48,10.45],[.483,8.3]])
     const leg = flexion([

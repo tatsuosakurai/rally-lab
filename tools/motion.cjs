@@ -4,7 +4,7 @@ const Core = require('../strokes/core.js')
 
 // ブラウザと同じThree.jsのビルドを使い、WebGLを起動せずに姿勢を取り出す。
 const context = vm.createContext({ Core, AbortController })
-for (const file of ['../vendor/three/three.min.js', '../strokes/grip.js', '../strokes/demo3d.js']) {
+for (const file of ['../vendor/three/three.min.js', '../strokes/wrist.js', '../strokes/demo3d.js']) {
   const filename = require.resolve(file)
   vm.runInContext(readFileSync(filename, 'utf8'), context, { filename })
 }

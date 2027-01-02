@@ -1021,7 +1021,7 @@
       first.textContent = close ? '打点前' : '開始';
       if (!flat) {
         const grip = Core.gripFor(state, style());
-        const gripView = grip.two ? -20 : { eastern: -55, semi: -82, continental: -5, back: 38 }[grip.grip];
+        const gripView = grip.two ? -58 : { eastern: -55, semi: -82, continental: -5, back: 38 }[grip.grip];
         yaw = { angle, front: 0, side: 90, rear: 180, grip: gripView }[view] * (state.hand === 'left' ? -1 : 1);
         pitch = close ? -12 : view === 'angle' ? (lesson.view ? 9 : 19) : 8;
       }

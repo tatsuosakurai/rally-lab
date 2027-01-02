@@ -5,7 +5,7 @@ const {demo,measure,variants} = require('../tools/motion.cjs')
 const Core = require('../strokes/core.js')
 
 const ctx = vm.createContext({AbortController})
-for (const file of ['vendor/three/three.min.js','strokes/features.js','strokes/athlete.js','strokes/grip.js'])
+for (const file of ['vendor/three/three.min.js','strokes/features.js','strokes/athlete.js','strokes/wrist.js','strokes/hand.js','strokes/grip.js'])
   vm.runInContext(readFileSync(file,'utf8'),ctx,{filename:file})
 const T = ctx.THREE
 const frames = demo('serve','loose','two','square',true)
@@ -163,9 +163,12 @@ checkToss('tense')
 for (const [stroke,style] of [['backhand','loose'],['backhand','tense'],['return','back'],['smash','tense']]) {
   const hand = ctx.createFreeHand(T,0xe79c68)
   const swing = demo(stroke,style,'one')
+  const handle = new T.Group()
   assert.ok(measure(swing).ok,stroke+' '+style+' 支えた手を離すときも肘が跳ねない')
   for (const [i,p] of swing.entries()) {
-    hand.pose(p.free,p.freeElbow,p.action.curl,p.point)
+    handle.position.copy(p.wrist)
+    handle.quaternion.copy(p.rotation)
+    hand.pose(p.free,p.freeElbow,p.action.curl,p.point,p.toss,stroke==='smash'?null:handle,p.action.reach)
     hand.root.updateMatrixWorld()
     const inverse = p.rotation.clone().invert()
     const crosses = vertices(hand.root).some(v=>{
@@ -193,8 +196,8 @@ function checkBody(scale,compact) {
     previous = wrist
     for (const left of [false,true]) {
       const point = handle.root.worldToLocal(handle.wristPosition(left))
-      assert.ok(Math.abs(point.y-(left?8:-1))<1e-6,'両手の付け根が各グリップの高さにある')
-      assert.ok(Math.hypot(point.x,point.z)>2.05,'手首の付け根が柄に埋まらない')
+      assert.ok(Math.abs(point.y-(left?8.4:-3))<1e-6,'上の手の手首は下の親指にかぶらない位置にある')
+      assert.ok(Math.hypot(point.x,point.z)>6.5,'手首の付け根と指の間に前腕の太さを確保する')
     }
   }
   handle.setGrip('continental',false)
@@ -233,4 +236,73 @@ function checkBody(scale,compact) {
   return initial.divideScalar(scale)
 }
 assert.ok(checkBody(1,false).distanceTo(checkBody(.32,true))<.001,'縮尺を戻すと見本と陣形の胴体が重なる')
-console.log('左右の握りと指先、トス、反対の手、サーブ251コマ、見本と陣形の2縮尺で関節、頂点と法線、メッシュの再利用を確認')
+
+// 関節の案内点と実際のリストバンドの位置は異なる。描画直前のモデルで検査する。
+let scene
+ctx.Core = Core
+ctx.window = {devicePixelRatio:1}
+ctx.THREE = {...T,WebGLRenderer:class {
+  render(model) { scene = model }
+  dispose() {}
+  forceContextLoss() {}
+}}
+vm.runInContext(readFileSync('strokes/demo3d.js','utf8'),ctx)
+
+function checkClearance(stroke,style,backhand,hand) {
+  const size = {clientWidth:680,width:680,clientHeight:460,height:460}
+  const demo3d = ctx.createStrokeDemo(size,{stroke,backhand,hand,stance:'square'})
+  demo3d.draw(0,style,36,18)
+  const main = scene.getObjectByName('main')
+  const model = main.parent.parent
+  const freeHand = model.getObjectByName('freeHand')
+  const palm = freeHand.getObjectByName('palm')
+  const rails = model.getObjectByName('strings').parent.children.filter(c=>c.name==='throat')
+  const bands = model.children.filter(c=>c.name==='wristband')
+  const fingers = [main,model.getObjectByName('support')].filter(h=>h.visible)
+    .flatMap(h=>h.children.filter(c=>['thumb','index','middle','ring','little'].includes(c.name)))
+  assert.equal(rails.length,2)
+  assert.equal(bands.length,2)
+  assert.equal(fingers.length,freeHand.visible?5:10)
+  const point = new T.Vector3()
+  const relative = model.matrixWorld.clone()
+  for (let frame=-50;frame<=200;frame++) {
+    demo3d.draw(frame/100,style,36,18)
+    model.updateMatrixWorld()
+    const label = [stroke,style,backhand,hand,frame].join('/')
+    for (const band of bands) {
+      const inverse = band.matrixWorld.clone().invert()
+      for (const finger of fingers) {
+        const attr = finger.geometry.attributes.position
+        relative.multiplyMatrices(inverse,finger.matrixWorld)
+        for (let j=0;j<attr.count;j++) {
+          const {x,y,z} = point.fromBufferAttribute(attr,j).applyMatrix4(relative)
+          if (y<.08 || y>1) continue
+          // バンド外でも前腕の中心近くまで指が入り込むケースがある。
+          const radius = y>=.74 && y<=.89 ? 3.48-.3*(y-.74)/.15-.15
+            : y>.89 ? 2.3 : y>.4 ? 3.3 : 3.6
+          if (x*x+z*z < radius**2) assert.fail(label+' '+finger.name+' がバンドまたは前腕を貫通')
+        }
+      }
+    }
+    if (!freeHand.visible) continue
+    const inverse = palm.matrixWorld.clone().invert()
+    let nearest = Infinity
+    for (const rail of rails) {
+      relative.multiplyMatrices(inverse,rail.matrixWorld)
+      const attr = rail.geometry.attributes.position
+      for (let j=0;j<attr.count;j++) {
+        point.fromBufferAttribute(attr,j).applyMatrix4(relative)
+        nearest = Math.min(nearest,point.lengthSq())
+      }
+    }
+    assert.ok(nearest>.95**2,label+' 二股が掌を貫通しない')
+    if (stroke==='backhand' && frame>=0 && frame<=40)
+      assert.ok(nearest<1.08**2,label+' 準備でフレームを支える')
+  }
+  demo3d.dispose()
+}
+for (const {stroke,style} of variants) {
+  checkClearance(stroke,style,'two','right')
+  if (stroke==='backhand'||style==='back'&&stroke==='return') checkClearance(stroke,style,'one','left')
+}
+console.log('左右の握り、トス、関節とメッシュ、7種目の各251コマで指とリストバンド・掌とフレームの干渉を確認')

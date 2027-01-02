@@ -1,4 +1,4 @@
-/* global Core, THREE, turnWrist, createRacketFrame, createRacketGrip, createFreeHand, createAthleteBody, createPlayerHead, createPlayerShoe */
+/* global Core, THREE, turnWrist, guideGripElbow, guideFreeElbow, createRacketFrame, createRacketGrip, createFreeHand, createAthleteBody, createPlayerHead, createPlayerShoe */
 'use strict'
 
 function strokeFrames(settings, style, recovery = false) {
@@ -185,7 +185,7 @@ function strokeFrames(settings, style, recovery = false) {
     const shoulder = p.other
     const axis = p.free.clone().sub(shoulder).normalize()
     const back = stroke === 'backhand' || (stroke === 'return' && style === 'back')
-    const pole = back ? V(.4,-1,.05) : V(-1.15, -.85, .28).applyAxisAngle(up, p.turn * .4)
+    const pole = back ? V(backhand==='one' ? 1 : .4,-1,.05) : V(-1.15, -.85, .28).applyAxisAngle(up, p.turn * .4)
     pole.addScaledVector(axis, -pole.dot(axis)).normalize()
     p.freeElbow = shoulder.clone().lerp(p.free,.5).addScaledVector(pole,
       Math.sqrt(Math.max(0, 28**2 - shoulder.distanceToSquared(p.free)/4)))
@@ -384,7 +384,7 @@ function createStrokeDemo(canvas, settings) {
     handle.setGrip(grip.grip, grip.two, p.action.squeeze)
     freeHand.root.visible = !grip.two
     const support = grip.two ? handle.wristPosition(true)
-      : freeHand.pose(p.free, p.freeElbow, p.action.curl, p.point, p.toss)
+      : freeHand.pose(p.free, p.freeElbow, p.action.curl, p.point, p.toss, overhead ? null : handle.root, p.action.reach)
     const joints = limbs.map((parts,i) => {
       const {s,shoe,ring} = parts
       const {ankle,yaw} = p.shoes[i]
@@ -398,8 +398,17 @@ function createStrokeDemo(canvas, settings) {
       const hip = V(s*10,0,0).applyAxisAngle(up,p.action.hips).add(p.hip)
       const knee = joint(hip,ankle,45,V(s*.16,0,-1).applyAxisAngle(up,yaw*.48+p.action.hips*.25))
       const shoulder = i ? p.shoulder : p.other, wrist = i ? handle.wristPosition(false) : support
-      const elbow = i ? p.elbow || joint(shoulder,wrist,28,V(.75,-1,.5).applyAxisAngle(up,p.turn*.45))
-        : p.supportPole ? shoulder.clone().lerp(wrist,.5).addScaledVector(p.supportPole,18) : p.freeElbow
+      let elbow = i ? p.elbow : p.freeElbow
+      if (i && !elbow) {
+        let guide = V(.75,-1,.5).applyAxisAngle(up,p.turn*.45)
+        if (stroke==='lob' && grip.grip==='continental') guide.add(V(1,-1,.45).applyQuaternion(p.rotation))
+        if (grip.two) guide = guideGripElbow(T,guide,p.rotation,false)
+        elbow = joint(shoulder,wrist,28,guide)
+      } else if (!i && p.supportPole) {
+        const guide = grip.two ? guideGripElbow(T,p.supportPole,p.rotation,true) : p.supportPole
+        elbow = shoulder.clone().lerp(wrist,.5).addScaledVector(guide,18)
+      }
+      if (!i && !overhead && !grip.two) elbow = guideFreeElbow(T,elbow,p.rotation,p.action.reach)
       return {thigh:hip,knee,ankle,shoulder,elbow,wrist}
     })
     updateBody({hip:p.hip,chest:p.chest,neck:head.position,turn:p.turn,hips:p.action.hips,tilt:p.action.tilt,limbs:joints})

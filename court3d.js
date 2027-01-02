@@ -1,4 +1,4 @@
-/* global THREE, frame, render, turnWrist, createRacketFrame, createRacketGrip, createFreeHand, createAthleteBody, createPlayerHead, createPlayerShoe */
+/* global THREE, frame, render, turnWrist, guideGripElbow, guideFreeElbow, createRacketFrame, createRacketGrip, createFreeHand, createAthleteBody, createPlayerHead, createPlayerShoe */
 'use strict'
 
 function tennisBallGeometry(T) {
@@ -164,7 +164,14 @@ function createCourt3D(canvas, svg) {
       free.root.visible = !two
       joints[1].wrist = handle.wristPosition(false)
       joints[0].wrist = two ? handle.wristPosition(true)
-        : free.pose(joints[0].wrist,joints[0].elbow,action?.curl ?? .5)
+        : free.pose(joints[0].wrist,joints[0].elbow,action?.curl ?? .5,0,0,high ? null : handle.root,action?.reach)
+      if (two) joints.forEach(({shoulder,wrist,elbow},side)=>{
+        const mid = shoulder.clone().lerp(wrist,.5)
+        const guide = guideGripElbow(T,elbow.clone().sub(mid),frame.quaternion,side===0)
+        elbow.copy(mid).addScaledVector(guide,18*playerScale)
+      })
+      if (!two && !high && action)
+        joints[0].elbow = guideFreeElbow(T,joints[0].elbow,frame.quaternion,action.reach,playerScale)
       updateBody({hip:V(hips),chest:V(shoulders),neck:head.position,turn,hips:poses[i].hips,tilt:action?.tilt || 0,limbs:joints})
     }
   }
