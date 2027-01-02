@@ -97,14 +97,14 @@
     const pose = (v) => backhandPose(v, style, state.backhand);
     return figure(pose(u), backhandFeet(u, state.backhand, style), u > 1 ? '' : trail(pose, 0.4, u), 'バックハンド', u, style);
   };
-  const volleyFigure = (u, style) => figure(volleyDemoPose(u, style), volleyDemoFeet(u, style), trail((v) => volleyDemoPose(v, style), 0, u), 'ボレー', u, style);
+  const volleyFigure = (u, style) => figure(volleyDemoPose(u, style), volleyDemoFeet(u, style), trail((v) => volleyDemoPose(v, style), 0, u), SIDES[Core.VOLLEY_DEMO[style].side] + 'のボレー', u, style);
   function volleyPlayFigure(stage, { phase, ratio, rep }) {
     const hop = phase.hop ? Math.sin(Math.PI * ratio) : 0;
     const shadow = `<circle class="court-line" cx="${BODY[0]}" cy="${BODY[1]}" r="${(52 + hop * 22).toFixed(1)}" opacity="${phase.hop ? 1 : 0}"/>`;
     const side = sideAt(stage, rep);
     const time = {ready:0, set:.5, hit:.9};
     const u = time[phase.from] + (time[phase.to] - time[phase.from]) * ratio;
-    return figure(volleyPose(phase.from, phase.to, ratio, side), volleyFeet(phase.from, phase.to, ratio, side), shadow, 'ボレー', u, side);
+    return figure(volleyPose(phase.from, phase.to, ratio, side), volleyFeet(phase.from, phase.to, ratio, side), shadow, 'ボレー', u, side === 'back' ? 'back' : 'loose');
   }
   const backWall = `<path class="court-line" d="M-15 ${RETURN_WALL}H335"/><text x="160" y="${RETURN_WALL + 24}" text-anchor="middle" font-size="14" fill="#fff">背中側の壁</text>`;
   function returnFigure(u, style) {
@@ -955,10 +955,12 @@
       title: '大きく振らずに、前で受ける',
       figure: volleyFigure,
       start: 0.9,
-      styles: [['loose', '前で受けるボレー'], ['tense', '振り回すボレー']],
+      styles: [['loose', '前で受ける'], ['tense', '振り回す例']],
       explain: {
-        loose: '体の横より前に面を作り、足を踏み出しながら受けます。面を保ったまま、体と一緒に短く前へ動きます。',
-        tense: 'ラケットを後ろまで引いて振ります。面が球を向いている時間が短く、当てるのが難しくなります。',
+        loose: 'フォア側は利き手と反対の足を踏み出します。面を保ったまま、体と一緒に短く前へ運びます。',
+        tense: 'フォア側で足を止め、ラケットを後ろまで引いて振る例です。面が球を向いている時間を見比べましょう。',
+        back: 'バック側は利き手の肩を前に向け、利き手と同じ側の足を踏み出します。握りはそのまま、反対の手を離して体の前で受けます。',
+        'back-tense': 'バック側で足を止め、ラケットを大きく引いて腕で振る例です。打点の前後で面の向きがどう変わるか見比べましょう。',
       },
       points: [
         ['フォア側とバック側で、握りを替えません', '包丁を持つように上から握るコンチネンタルグリップなら、両側を同じ握りで打てます。ネットの近くでは、握り替える時間がほとんどありません。'],
@@ -1080,11 +1082,13 @@
 
   function learn() {
     const lesson = LESSONS[state.stroke];
+    const volley = state.stroke === 'volley';
     app.innerHTML = `
       <div class="wrap">
         <div class="stack lesson">
           ${strokePicker()}
           <h1>${lesson.title}</h1>
+          ${volley ? `<form id="volley-side" aria-label="ボレーの側">${radios('volleySide', Object.entries(SIDES), 'fore')}</form>` : ''}
           <form id="style">${radios('style', lesson.styles, 'loose')}</form>
           ${state.stroke === 'forehand' ? `<form id="stance">${stancePicker()}</form>` : ''}
           ${['backhand', 'return'].includes(state.stroke) ? handsPicker() : ''}
@@ -1122,7 +1126,11 @@
           ${sourceList(lesson.sources)}
         </div>
       </div>`;
-    const style = () => $('#style :checked').value;
+    const style = () => {
+      const swing = $('#style :checked').value;
+      if (volley && $('#volley-side :checked').value === 'back') return swing === 'tense' ? 'back-tense' : 'back';
+      return swing;
+    };
     const scrub = $('#scrub');
     const demo = $('#demo');
     const canvas = $('#model');
@@ -1131,7 +1139,9 @@
     const hint = $('#view-hint');
     const weight = $('#weight');
     let frame, model, stopped = false, flat = true, close = false, drag;
-    const hitTime = () => ['serve','smash'].includes(state.stroke) ? .76 : state.stroke === 'volley' && style() === 'loose' ? .9 : .6;
+    const hitTime = () => volley ? Core.VOLLEY_DEMO[style()].hit : ['serve','smash'].includes(state.stroke) ? .76 : .6;
+    let lastHit = hitTime();
+    if (volley) scrub.value = lastHit;
     const phaseAt = u => {
       const step = Core.approach(u, state.stroke, style());
       if (step.phase) return step.phase;
@@ -1157,7 +1167,8 @@
           $('#fore-grip').hidden = !['eastern','semi'].includes(grip.grip);
           const foot = model.draw(u, style(), yaw, pitch, close);
           weight.textContent = foot === '空中' ? '両足が浮く' : '体重　' + foot;
-          canvas.setAttribute('aria-label', close ? grip.label + 'の握り方' : strokeName(state.stroke) + 'の立体見本。体重は' + foot);
+          const name = volley ? SIDES[Core.VOLLEY_DEMO[style()].side] + 'のボレー' : strokeName(state.stroke);
+          canvas.setAttribute('aria-label', close ? grip.label + 'の握り方' : name + 'の立体見本。体重は' + foot);
         } catch (error) {
           fallback(error);
           return;
@@ -1238,7 +1249,17 @@
       frame = requestAnimationFrame(step);
     }
     scrub.addEventListener('input', () => { cancelAnimationFrame(frame); draw(); });
-    $('#style').addEventListener('change', () => close ? draw() : replay());
+    $('#volley-side')?.addEventListener('change', draw);
+    $('#style').addEventListener('change', () => {
+      const compareHit = volley && Math.abs(Number(scrub.value) - lastHit) <= .025;
+      lastHit = hitTime();
+      if (compareHit) {
+        cancelAnimationFrame(frame);
+        scrub.value = lastHit;
+        draw();
+      } else if (close) draw();
+      else replay();
+    });
     $('#replay').addEventListener('click', replay);
     $('#moments').addEventListener('click', event => {
       const time = event.target.dataset.time;

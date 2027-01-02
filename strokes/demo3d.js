@@ -5,6 +5,7 @@ function strokeFrames(settings, style, recovery = false) {
   const T = THREE
   const { stroke, backhand } = settings
   const { grip,two } = Core.gripFor(settings,style)
+  const backVolley = stroke === 'volley' && Core.backSide(stroke,style)
   const vertical = ['serve', 'smash', 'lob'].includes(stroke)
   const overhead = stroke === 'serve' || stroke === 'smash'
   const V = (x, y, z) => new T.Vector3(x, y, z)
@@ -48,7 +49,7 @@ function strokeFrames(settings, style, recovery = false) {
     const follow = progress(u, .56, 1) * active
     const step = pose.step || 0
     const advance = stroke === 'volley' ? 0 : (376 - feet.left[1] - feet.right[1]) * .22 * progress(u, .6, 1)
-    const lean = (j.support ? -1 : 1) * load
+    const lean = (j.support || backVolley ? -1 : 1) * load
     const hip = V((feet.left[0] + feet.right[0] - 300) * .22 + 6 * lean, 85 - 11 * load, -step * .75 - advance)
     const chest = V(hip.x + 3 * lean, hip.y + 48, -8 - step - advance - 5 * load)
     const shoes = ['left','right'].map(key => {
@@ -67,13 +68,15 @@ function strokeFrames(settings, style, recovery = false) {
     const volley = stroke === 'volley'
     const rise = volley ? 0 : follow * (stroke === 'return' ? 12 : 38)
     const wrist = local(j.hand, chest.y - 19 + rise)
-    const drive = stroke === 'return' || volley ? style === 'tense' : style === 'loose'
+    const drive = volley ? Core.VOLLEY_DEMO[style].end === 'swingEnd' : stroke === 'return' ? style === 'tense' : style === 'loose'
     const release = drive ? progress(u, .6, 1) * active : 0
     const atRest = 1-progress(u,.02,.34)+progress(u,1.1,1.8)
     const heading = pose.racket + (stroke==='forehand' && style==='tense' ? -48 : 0)*atRest
     const lift = volley ? .48 : .35 - .52 * load + .36 * follow
     const neutral = 1-progress(u,.02,.32)+progress(u,1.15,1.8)
-    const roll = -90 + (grip==='semi' ? 0 : 35)*neutral - (28 * release - (volley ? 8 : 0))
+    // バックは同じ握りで反対の面を使うので、構えから開く方向を逆にする。
+    const open = backVolley ? 16*neutral-8 : 8
+    const roll = -90 + (grip==='semi' ? 0 : 35)*neutral - 28*release + (volley ? open : 0)
     const rotation = gripRotation(-heading * rad, Math.atan(lift) - Math.PI/2, roll * rad)
     wrist.add(turnWrist(T,rotation,grip,action.wrist))
     const axis = up.clone().applyQuaternion(rotation)
@@ -177,13 +180,15 @@ function strokeFrames(settings, style, recovery = false) {
     }
     const shoulder = p.other
     const axis = p.free.clone().sub(shoulder).normalize()
-    const back = stroke === 'backhand' || (stroke === 'return' && style === 'back')
-    const pole = back ? (backhand==='one' ? V(-.6,-1,0).applyAxisAngle(up,p.turn) : V(.4,-1,.05)) : V(-1.15, -.85, .28).applyAxisAngle(up, p.turn * .4)
+    const back = Core.backSide(stroke,style)
+    const pole = backVolley ? V(-.35,-1,.55)
+      : back ? (backhand==='one' ? V(-.6,-1,0).applyAxisAngle(up,p.turn) : V(.4,-1,.05))
+      : V(-1.15, -.85, .28).applyAxisAngle(up, p.turn * .4)
     pole.addScaledVector(axis, -pole.dot(axis)).normalize()
     p.freeElbow = shoulder.clone().lerp(p.free,.5).addScaledVector(pole,
       Math.sqrt(Math.max(0, 28**2 - shoulder.distanceToSquared(p.free)/4)))
     // 腕が伸び切ると肘の座標から曲げる向きを復元できない。
-    if (back || stroke==='lob') p.supportPole = pole
+    if ((back && !backVolley) || stroke==='lob') p.supportPole = pole
 
     const eyes = p.chest.clone().add(V(0,21,-2))
     const focus = contact.racket.clone().sub(contact.chest).sub(V(0,21,-2)).normalize()

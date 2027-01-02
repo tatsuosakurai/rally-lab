@@ -88,7 +88,8 @@ test('全7種目でスプリット着地後に左右交互の2歩で移動し、
     assert.ok(at(-.3).shoes.every(s => s.sole < .01 && s.pitch < -.1), label);
     assert.ok(at(-.3).hip.y < at(-.5).hip.y);
     const end = require('../core.js').approach(0, stroke, style).end;
-    const first = stroke === 'backhand' || (stroke === 'return' && style === 'back') ? 0 : 1;
+    const first = stroke === 'backhand' || (stroke === 'return' && style === 'back')
+      || (stroke === 'volley' && ['back','back-tense'].includes(style)) ? 0 : 1;
     for (const [t, foot] of [[.25, first], [.75, 1 - first]]) {
       const p = at(-.27 + (end + .27) * t);
       assert.ok(p.shoes[foot].ankle.y > 17, label);
@@ -156,6 +157,34 @@ test('3D見本の全種目で柄と面が一緒に動き、途中で反転しな
     assert.equal(frames.length, 101);
     const { peak, ok } = measure(frames);
     assert.ok(ok, `${stroke} ${style} ${peak.frame}`);
+  }
+});
+
+test('ボレーは握りを替えず両側で受け、振り回す例では踏み込まずに大きく面を動かす', () => {
+  const {gripFor, joints} = require('../core.js');
+  for (const [model, swing, sign, foot] of [['loose','tense',1,'left'], ['back','back-tense',-1,'right']]) {
+    for (const style of [model, swing]) {
+      const label = 'volley/' + style;
+      const grip = gripFor({stroke:'volley',backhand:'two'},style);
+      assert.equal(grip.grip,'continental');
+      assert.equal(grip.two,false);
+      const frames = demo('volley',style);
+      const time = style === model ? .9 : .6;
+      const hit = frames[time*100];
+      assert.equal(hit.action.hit,time);
+      assert.ok((hit.racket.x-hit.chest.x)*sign > 40 && hit.racket.z < hit.chest.z,label);
+      assert.ok(face(hit).z*sign < -.95 && face(hit).y*sign > 0,label);
+      assert.ok((joints(volleyDemoPose(time,style)).head[0]-150)*sign > 40,label);
+      const angle = frames[50].rotation.angleTo(frames[90].rotation);
+      if (style === model) {
+        assert.ok(angle < .4,label);
+        assert.equal(hit.weight,foot);
+        assert.ok(frames[70].shoes[sign > 0 ? 0 : 1].sole > 5,label);
+      } else {
+        assert.ok(angle > 1.5,label);
+        assert.notEqual(hit.weight,foot);
+      }
+    }
   }
 });
 

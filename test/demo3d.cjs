@@ -35,6 +35,34 @@ async function testRacketFrame(page) {
   }
 }
 
+async function testVolley(page, lefty) {
+  const model = page.locator('#model')
+  const side = value => page.check('#volley-side [value='+value+']')
+  const style = value => page.check('#style [value='+value+']')
+  const view = value => page.click('[data-view="'+value+'"]')
+  await model.waitFor()
+  assert.equal(await page.inputValue('#scrub'),'0.9')
+  assert.match(await page.textContent('#weight'),lefty ? /右足/ : /左足/)
+  const fore = await model.screenshot()
+  await side('back')
+  assert.equal(await page.textContent('#motion-phase'),'打点')
+  assert.match(await page.textContent('#weight'),lefty ? /左足/ : /右足/)
+  assert.ok(!fore.equals(await model.screenshot()))
+  await view('grip')
+  assert.equal(await page.textContent('#grip-name'),'コンチネンタル')
+  await style('tense')
+  assert.equal(await page.inputValue('#scrub'),'0.6')
+  assert.match(await page.textContent('#explain'),/バック側/)
+  await view('diagram')
+  assert.match(await page.getAttribute('#diagram svg','aria-label'),/バック側/)
+  await side('fore')
+  assert.match(await page.getAttribute('#diagram svg','aria-label'),/フォア側/)
+  assert.equal(await page.inputValue('#style :checked'),'tense')
+  await style('loose')
+  assert.equal(await page.inputValue('#scrub'),'0.9')
+  await view('angle')
+}
+
 async function testDemo(browser) {
   const page = await browser.newPage({viewport:{width:390,height:844}})
   const errors = []
@@ -99,6 +127,8 @@ async function testDemo(browser) {
   await page.check('#stance [value=open]')
   await scrub(.6)
   assert.match(await page.textContent('#weight'),/右足/)
+  await page.check('#stroke [value=volley]')
+  await testVolley(page,false)
   await page.setViewportSize({width:1280,height:850})
   for (const name of ['forehand','backhand','volley','serve','return','lob','smash']) {
     await page.check('#stroke [value=' + name + ']')
@@ -134,6 +164,10 @@ async function testDemo(browser) {
   }
   await page.evaluate(() => localStorage.setItem('loose-forehand',JSON.stringify({hand:'left'})))
   await page.reload()
+  await visible()
+  await page.check('#stroke [value=volley]')
+  await testVolley(page,true)
+  await page.check('#stroke [value=forehand]')
   await visible()
   await page.click('[data-view="front"]')
   const frontReady = await model.screenshot()

@@ -69,6 +69,8 @@ npm run --silent position -- input.json
 
 片手バックでは、全身表示でスライダーを動かすと、反対の手がラケットの二股を支えてから離れる様子を確認できます。握りを緩めると、指の付け根を残したまま指先が開きます。
 
+[ボレーの見本](https://tatsuosakurai.github.io/rally-lab/strokes/#learn-volley) は打点から開きます。「フォア側」と「バック側」を切り替えて、同じ握りのまま踏み出す足と使う面が変わる様子を見てください。「前で受ける」と「振り回す例」は両側で選べます。打点で切り替えると、それぞれの球が面に当たる瞬間で比較できます。「見本を再生」で構えから通して見られます。
+
 見本と陣形の3Dは、手首の支点と肘の向きを `strokes/wrist.js`、掌と指の形・動きを `strokes/hand.js`、ラケットと両手の配置を `strokes/grip.js` で共有しています。`node test/athlete.cjs` で、指とリストバンド、手のひらと二股のフレームの重なりを検査できます。
 
 「手首の動きを再生」では、利き手の前腕の位置を固定して、全身の動きに加えた手首の曲げ伸ばし、傾き、ひねりを拡大して見せます。「打点前」「打点」「振り終わり」を順に押すと、フォアでラケットが手より遅れてから追いつく様子と、ボレーで面を安定させる動きを比較できます。
@@ -116,6 +118,8 @@ node --test strokes/test/body3d.test.cjs
 npm run motion
 npm run motion -- --full
 npm run motion -- --full --stroke forehand --from=-50 --to 30
+npm run motion -- --full --stroke volley
+npm run motion -- --full --stroke volley --style back-tense
 npm run motion -- --stroke forehand --style loose --from 63 --to 73
 node tools/check-motion.cjs --stroke backhand --backhand one --json
 node tools/check-motion.cjs --help

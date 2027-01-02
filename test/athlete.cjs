@@ -459,6 +459,7 @@ function checkClearance(stroke,style,backhand,hand,foreGrip='eastern') {
 }
 for (const {stroke,style} of variants) {
   checkClearance(stroke,style,'two','right')
+  if (stroke==='volley') checkClearance(stroke,style,'two','left')
   if (Core.gripFor({stroke,foreGrip:'semi'},style).grip==='semi')
     checkClearance(stroke,style,'two','left','semi')
   if (stroke==='backhand'||style==='back'&&stroke==='return') {

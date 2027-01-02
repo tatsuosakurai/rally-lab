@@ -1045,17 +1045,27 @@
       ready: { trunk: 0, arm: 5, racket: -20, step: 0 },
       set: { trunk: -50, arm: -55, racket: -65, step: 0 },
       hit: { trunk: -35, arm: -35, racket: -82, step: 24 },
+      swingBack: { trunk: -68, arm: -76, racket: -140, step: 0 },
+      swingEnd: { trunk: 8, arm: 18, racket: 25, step: 0 },
     },
   };
   function volleyPose(from, to, ratio, side = 'fore') {
     const [a, b] = [VOLLEY_POSES[side][from], VOLLEY_POSES[side][to]];
     return Object.fromEntries(Object.keys(a).map((key) => [key, mix(a[key], b[key], ease(ratio))]));
   }
-  const VOLLEY_DEMO = { loose: ['ready', 'set', 'hit'], tense: ['ready', 'swingBack', 'swingEnd'] };
+  const VOLLEY_DEMO = {
+    loose: { side: 'fore', middle: 'set', end: 'hit', setAt: .5, hit: .9 },
+    tense: { side: 'fore', middle: 'swingBack', end: 'swingEnd', setAt: .42, hit: .6 },
+    back: { side: 'back', middle: 'set', end: 'hit', setAt: .5, hit: .9 },
+    'back-tense': { side: 'back', middle: 'swingBack', end: 'swingEnd', setAt: .4, hit: .6 },
+  };
+  const backSide = (stroke, style) => stroke === 'backhand' || (stroke === 'return' && style === 'back')
+    || (stroke === 'volley' && VOLLEY_DEMO[style]?.side === 'back');
   function volleyDemoPose(u, style) {
-    const [ready, middle, end] = VOLLEY_DEMO[style];
-    if (u > 1) return volleyPose(end, ready, u - 1);
-    return u <= 0.5 ? volleyPose(ready, middle, u / 0.5) : volleyPose(middle, end, (u - 0.5) / 0.4);
+    const {side, middle, end, setAt} = VOLLEY_DEMO[style];
+    if (u > 1) return volleyPose(end, 'ready', u - 1, side);
+    return u <= setAt ? volleyPose('ready', middle, u / setAt, side)
+      : volleyPose(middle, end, (u - setAt) / (.9 - setAt), side);
   }
   // 足の位置は [横, 縦, つま先の向き]。向きは0度がネット方向、時計回りが正。weight は体重の乗る足。右利きの場合の値。
   const FEET = {
@@ -1156,14 +1166,15 @@
     return mixFeet(feet(from), feet(to), ratio);
   }
   function volleyDemoFeet(u, style) {
-    const [ready, middle, end] = VOLLEY_DEMO[style];
-    if (u > 1) return recoverFeet(volleyFeet(middle, end, 1), u - 1);
-    if (u <= 0.5) return volleyFeet(ready, middle, u / 0.5);
-    const t = (u - 0.5) / 0.4;
-    const feet = volleyFeet(middle, end, t);
-    if (style === 'loose' && t < 1) {
-      feet.lift = { left: 9 * Math.sin(Math.PI * ease(t)) };
-      feet.weight = 'right';
+    const {side, middle, end, setAt} = VOLLEY_DEMO[style];
+    if (u > 1) return recoverFeet(volleyFeet(middle, end, 1, side), u - 1);
+    if (u <= setAt) return volleyFeet('ready', middle, u / setAt, side);
+    const t = (u - setAt) / (.9 - setAt);
+    const feet = volleyFeet(middle, end, t, side);
+    if (end === 'hit' && t < 1) {
+      const front = side === 'back' ? 'right' : 'left';
+      feet.lift = { [front]: 9 * Math.sin(Math.PI * ease(t)) };
+      feet.weight = side === 'back' ? 'left' : 'right';
     }
     return feet;
   }
@@ -1183,7 +1194,7 @@
 
   // 負の区間を助走に使い、既存の練習の打点時刻は動かさない。
   function approach(u, stroke, style) {
-    const back = stroke === 'backhand' || (stroke === 'return' && style === 'back');
+    const back = backSide(stroke, style);
     const retreat = stroke === 'smash' || (stroke === 'lob' && style === 'back');
     const end = stroke === 'serve' ? -0.06 : retreat ? (stroke === 'smash' ? 0.5 : 0.4) : 0.3;
     const split = ease((u + 0.5) / 0.2);
@@ -1208,6 +1219,7 @@
     forehand: [[0, READY_HAND], [.25, [36,-7,-34]], [.42, [50,3,-21]], [.59, [6,1,-43]], [.78, [-5,-12,-39]], [1, [5,-18,-36]]],
     return: [[0, READY_HAND], [.37, [39,-5,-32]], [.6, [6,-5,-40]], [.83, [1,-13,-32]], [1, [5,-13,-31]]],
     volley: [[0, READY_HAND], [.48, [31,-6,-33]], [.8, [9,-2,-40]], [1, [-6,-8,-33]]],
+    volleyBack: [[0, READY_HAND], [.33, [-12,-8,-32]], [.62, [-32,-14,-8]], [.9, [-38,-7,15]], [1, [-38,-9,16]]],
     backhand: [[0, READY_HAND], [.4, [2,-14,27]], [.6, [-19,0,48]], [.92, [-37,7,40]], [1, [-36,4,40]]],
     lob: [[0, READY_HAND], [.38, [41,-7,-34]], [.6, [12,-4,-44]], [.82, [-15,4,-40]], [1, [-27,0,-28]]],
     serve: [[0, [4,-30,-32]], [.19, [0,-50,-14]], [.36, [1,22,-50]], [.53, [2,53,-13]], [.59, [3,52,-15]], [.7, [5,14,-42]], [.78, [12,-10,-28]], [1, [8,-20,-26]]],
@@ -1216,7 +1228,7 @@
   // 見本の基本軌道に加える回転量。関節の絶対角や個人の可動域を示す値ではない。
   function wristAction(u, stroke, style, hit) {
     const high = stroke === 'serve' || stroke === 'smash';
-    const back = stroke === 'backhand' || (stroke === 'return' && style === 'back');
+    const back = backSide(stroke, style);
     const [layback, drop, follow, roll] = high ? [16, 9, 18, 13]
       : stroke === 'volley' ? [4, -3, 2, 2]
       : stroke === 'return' ? [9, 4, 5, 4]
@@ -1231,7 +1243,7 @@
     const speed = Math.min(layback/(hit-peak),follow/duration);
     const t = clamp((u-peak)/(hit-peak)), v = clamp((u-hit)/duration);
     const through = speed*((hit-peak)*t*t*(1-t)-duration*v*(1-v)**2);
-    const rad = Math.PI/180 * (style === 'tense' ? .35 : 1);
+    const rad = Math.PI/180 * (style === 'tense' || style === 'back-tense' ? .35 : 1);
     const side = back ? -1 : 1;
     return {
       extension: (layback*load-follow*release+through)*rad,
@@ -1247,7 +1259,7 @@
       const yaw = set * phase(0, loaded) + (finish - set) * phase(loaded, open);
       return yaw * Math.PI / 180 * (1 - phase(1, 2));
     }
-    const tense = style === 'tense';
+    const tense = style === 'tense' || style === 'back-tense';
     if (stroke === 'forehand') return tense ? swing(-13, 11, .34, .81) : swing(-36, 33, .34, .74);
     if (stroke === 'backhand') {
       if (tense) return swing(11, -3, .35, .78);
@@ -1257,18 +1269,20 @@
     const high = stroke === 'serve' || stroke === 'smash';
     const drive = high ? phase(.41,.76) : phase(.3,.6);
     const release = high ? phase(.76,1.22) : phase(.6,1.2);
-    const side = stroke === 'return' && style === 'back' ? -1 : 1;
+    const side = backSide(stroke, style) ? -1 : 1;
     return .55 * turn + side * (tense || stroke === 'return' ? .17 : .34) * drive * (1 - release);
   }
 
   function bodyAction(u, stroke, style = 'loose', turn = 0, hands = 'two') {
-    const back = stroke === 'backhand' || (stroke === 'return' && style === 'back');
+    const back = backSide(stroke, style);
+    const backVolley = stroke === 'volley' && back;
     const high = stroke === 'serve' || stroke === 'smash';
-    const volley = stroke === 'volley' && style !== 'tense';
+    const volley = stroke === 'volley' ? VOLLEY_DEMO[style] : null;
     const compact = stroke === 'return' && style !== 'tense';
-    const path = ARM_PATHS[back ? 'backhand' : high ? stroke : compact ? 'return' : volley ? 'volley' : stroke === 'lob' ? 'lob' : 'forehand'];
+    const path = ARM_PATHS[backVolley ? 'volleyBack' : back ? 'backhand'
+      : high ? stroke : compact ? 'return' : volley?.end === 'hit' ? 'volley' : stroke === 'lob' ? 'lob' : 'forehand'];
     const phase = (a, b) => ease((u - a) / (b - a));
-    const hit = high ? .76 : volley ? .9 : .6;
+    const hit = high ? .76 : volley?.hit ?? .6;
     const recovery = phase(1, 2);
     const time = stroke === 'smash' && style === 'tense' && u < .63 ? .63 * phase(.34, .63) : u;
     const i = path.findIndex(([t]) => t >= time);
@@ -1276,12 +1290,15 @@
     const [b, end] = path[Math.max(0, i)];
     const arm = u > 1 ? path.at(-1)[1].map((v,j) => mix(v, path[0][1][j], recovery))
       : start.map((v,j) => mix(v, end[j], b === a ? 0 : ease((time - a)/(b - a))));
-    if (back) {
+    if (backVolley) {
+      arm[0] -= 19 * Math.sin(Math.PI * recovery);
+      arm[2] -= 22 * Math.sin(Math.PI * recovery);
+    } else if (back) {
       // 片手バックの戻りで手が肩を突き抜けないよう、体の外を通す。
       arm[0] -= 34 * Math.sin(Math.PI * recovery);
     }
-    const reach = phase(back ? .4 : .04, back ? (compact ? .6 : .55) : .29) * (1 - phase(1.59, 1.97));
-    const height = high ? .5 : volley ? .55 : .39;
+    const reach = (backVolley ? phase(.08,.35) : phase(back ? .4 : .04, back ? (compact ? .6 : .55) : .29)) * (1 - phase(1.59, 1.97));
+    const height = high ? .5 : volley?.end === 'hit' ? .55 : .39;
     const loading = phase(0, height) * (1 - phase(height, hit + .06));
     const side = back ? -1 : 1;
     const hips = pelvisTurn(u, stroke, style, hands, turn, phase);
@@ -1305,7 +1322,7 @@
     return foreGrip === 'semi' ? { grip: 'semi', two: false, label: 'セミウエスタン' }
       : { grip: 'eastern', two: false, label: 'フォアのイースタン' };
   }
-  const core = { lobBody, lobBall, bodyAction, approach, gripFor, sideSteps, joints, returnPose, returnFeet, RETURN_WALL, BODY, BACKHANDS, stageFor, backhandPose, backhandFeet, polar, servePose, serveFeet: FEET.serve, smashFeet: { ...FEET.serve, ready: FEET.ready }, PHASES, TESTS, PLAN_MONTHS, monthsSince, phaseAt, targetOf, latestTest, weakestStroke, menuFor, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt };
+  const core = { VOLLEY_DEMO, backSide, lobBody, lobBall, bodyAction, approach, gripFor, sideSteps, joints, returnPose, returnFeet, RETURN_WALL, BODY, BACKHANDS, stageFor, backhandPose, backhandFeet, polar, servePose, serveFeet: FEET.serve, smashFeet: { ...FEET.serve, ready: FEET.ready }, PHASES, TESTS, PLAN_MONTHS, monthsSince, phaseAt, targetOf, latestTest, weakestStroke, menuFor, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt };
   if (typeof module !== 'undefined') module.exports = core;
   else root.Core = core;
 })(globalThis);

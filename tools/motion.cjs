@@ -11,6 +11,7 @@ for (const file of ['../vendor/three/three.min.js', '../strokes/wrist.js', '../s
 const { strokeFrames, THREE } = context
 const variants = Core.STROKES.flatMap(({ id: stroke }) => {
   const styles = ['loose', 'tense']
+  if (stroke === 'volley') styles.push('back','back-tense')
   if (stroke === 'lob' || stroke === 'return') styles.push('back')
   return styles.map(style => ({ stroke, style }))
 })
