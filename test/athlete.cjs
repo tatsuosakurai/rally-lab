@@ -1,13 +1,117 @@
 const assert = require('node:assert/strict')
 const vm = require('node:vm')
 const {readFileSync} = require('node:fs')
-const {demo} = require('../tools/motion.cjs')
+const {demo,measure} = require('../tools/motion.cjs')
 
 const ctx = vm.createContext({AbortController})
 for (const file of ['vendor/three/three.min.js','strokes/features.js','strokes/athlete.js','strokes/grip.js'])
   vm.runInContext(readFileSync(file,'utf8'),ctx,{filename:file})
 const T = ctx.THREE
 const frames = demo('serve','loose','two','square',true)
+
+function vertices(part) {
+  const points = []
+  part.traverse(obj => {
+    if (!obj.isMesh) return
+    const attr = obj.geometry.attributes.position
+    for (let i=0;i<attr.count;i++)
+      points.push(new T.Vector3().fromBufferAttribute(attr,i).applyMatrix4(obj.matrixWorld))
+  })
+  return points
+}
+
+// 手首が柄の外にあっても、四指が逆向きに巻いたり掌だけが柄に埋まったりする。
+function checkGrip(compact,preview) {
+  const handle = ctx.createRacketGrip(T,0xe79c68,compact,preview)
+  const up = new T.Vector3(0,1,0)
+  const model = new T.Group()
+  model.add(handle.root)
+  for (const mirror of [1,-1]) {
+    model.scale.x = mirror
+    for (const [grip,bevel] of [['back',0],['continental',1],['eastern',2],['semi',3]]) {
+      for (const squeeze of [0,.5,1]) {
+        handle.setGrip(grip,grip==='continental',squeeze)
+        model.updateMatrixWorld()
+        for (const side of ['main','support']) {
+          const palm = model.getObjectByName(side)
+          const right = side==='main'
+          if (!right && grip!=='continental') {
+            assert.equal(palm.visible,false)
+            continue
+          }
+          assert.ok(palm.visible)
+          const label = [compact,preview,mirror,grip,squeeze,side].join('/')
+          const angle = (right ? bevel : -2)*Math.PI/4
+          const across = new T.Vector3(1,0,0).applyAxisAngle(up,angle)
+          across.x *= mirror
+          const curl = up.clone().cross(across).multiplyScalar(mirror*(right?1:-1))
+          const points = name => vertices(palm.getObjectByName(name))
+          const mean = list => list.reduce((sum,p)=>sum.add(p),new T.Vector3()).divideScalar(list.length)
+          const index = mean(points('index'))
+          assert.ok(index.y>mean(points('little')).y, '人差し指がヘッド側 '+label)
+          assert.ok(index.dot(curl)>0 && mean(points('thumb')).dot(curl)<0, '親指と四指が正しい側から巻く '+label)
+          const flat = 2.05*Math.cos(Math.PI/8)
+          const distance = ({x,z}) => Math.max(Math.abs(x),Math.abs(z),(Math.abs(x)+Math.abs(z))/Math.SQRT2)-flat
+          for (const part of palm.children.filter(child=>child.name)) {
+            const surface = vertices(part)
+            const gap = Math.min(...surface.map(distance))
+            assert.ok(gap>-.02 && gap<.35, label+' '+part.name+' 柄との距離 '+gap)
+            if (part.name==='palm') continue
+            const tips = surface.filter(v=>v.dot(across)<-1)
+            const sign = part.name==='thumb' ? -1 : 1
+            assert.ok(tips.length && tips.every(v=>v.dot(curl)*sign>0), label+' '+part.name+' 指先が反対側と交差しない')
+          }
+        }
+      }
+    }
+  }
+}
+checkGrip(false,false)
+checkGrip(false,true)
+checkGrip(true,false)
+
+for (const [stroke,style] of [['forehand','loose'],['backhand','loose'],['return','back']]) {
+  for (const hands of ['one','two']) {
+    const swing = demo(stroke,style,hands)
+    const hit = swing[Math.round(swing[0].action.hit*100)]
+    const top = new T.Vector3(1,0,0).applyQuaternion(hit.rotation)
+    assert.ok(top.y>.9,stroke+' '+hands+' 打点で柄の上面が上を向く')
+  }
+}
+for (const p of frames.slice(65,73)) {
+  assert.ok(p.racket.x-p.shoes[1].ankle.x>20,'サーブの引きでラケットがすねの外を通る')
+}
+
+function checkToss(style) {
+  const hand = ctx.createFreeHand(T,0xe79c68)
+  const x = name => hand.root.getObjectByName(name).position.x
+  assert.ok(x('thumb')<x('index') && x('index')<x('little'),'左手は人差し指の外側に親指がある')
+  for (const p of demo('serve',style,'two','square',true).slice(0,91)) {
+    hand.pose(p.free,p.freeElbow,p.action.curl,p.point,p.toss)
+    hand.root.updateMatrixWorld()
+    const gap = Math.min(...vertices(hand.root).map(v=>v.distanceTo(p.ball)))-4.6
+    assert.ok(gap>-.1,style+' トスで指が球に埋まらない '+gap)
+    if (p.toss===1) assert.ok(gap<.15 && hand.root.position.y<p.ball.y,'球を下から支える')
+  }
+}
+checkToss('loose')
+checkToss('tense')
+
+for (const [stroke,style] of [['backhand','loose'],['backhand','tense'],['return','back'],['smash','tense']]) {
+  const hand = ctx.createFreeHand(T,0xe79c68)
+  const swing = demo(stroke,style,'one')
+  assert.ok(measure(swing).ok,stroke+' '+style+' 支えた手を離すときも肘が跳ねない')
+  for (const [i,p] of swing.entries()) {
+    hand.pose(p.free,p.freeElbow,p.action.curl,p.point)
+    hand.root.updateMatrixWorld()
+    const inverse = p.rotation.clone().invert()
+    const crosses = vertices(hand.root).some(v=>{
+      v.sub(p.racket).applyQuaternion(inverse)
+      return Math.abs(v.z)<1.1 && Math.hypot(v.x,.8*(v.y-1.4))<14.3
+    })
+    assert.ok(!crosses,stroke+' '+style+' '+i+' 反対の手がラケット面を横切らない')
+  }
+}
 
 function checkBody(scale,compact) {
   const parent = new T.Group()
@@ -66,4 +170,4 @@ function checkBody(scale,compact) {
   return initial.divideScalar(scale)
 }
 assert.ok(checkBody(1,false).distanceTo(checkBody(.32,true))<.001,'縮尺を戻すと見本と陣形の胴体が重なる')
-console.log('サーブ251コマ、見本と陣形の2縮尺で関節、頂点と法線、メッシュの再利用を確認')
+console.log('左右の握りと指先、トス、反対の手、サーブ251コマ、見本と陣形の2縮尺で関節、頂点と法線、メッシュの再利用を確認')

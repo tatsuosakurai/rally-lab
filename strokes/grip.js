@@ -8,7 +8,7 @@ function createRacketGrip(T, skin, compact = false, preview = false) {
   const cylinder = new T.CylinderGeometry(1,1,1,compact ? 6 : 12)
   const octagon = new T.CylinderGeometry(1,1,1,8,1,false,Math.PI/8)
   const colors = new Map()
-  const heel = V(2,-1,-2.9)
+  const heel = V(2.25,-1,3.15)
   function part(parent, shape, color, size, pos) {
     if (!colors.has(color)) colors.set(color, new T.MeshStandardMaterial({color,roughness:.78}))
     const piece = new T.Mesh(shape, colors.get(color))
@@ -33,70 +33,78 @@ function createRacketGrip(T, skin, compact = false, preview = false) {
   root.add(mark)
   part(mark,new T.BoxGeometry(),0xdcff42,[.14,22,1.35],[1.91,5,0])
   const up = V(0,1,0)
-  const knuckles = []
-  function digit(parent, points, radius) {
-    const pivot = new T.Group()
-    pivot.position.set(...points[0])
-    parent.add(pivot)
-    const segments = new T.Group()
-    segments.position.copy(pivot.position).negate()
-    pivot.add(segments)
-    knuckles.push({ pivot, thumb: points.length === 4 })
-    parent = segments
-    let prev
-    for (const xyz of points) {
-      const point = V(...xyz)
-      part(parent,sphere,skin,[radius,radius,radius],xyz)
-      if (prev) {
-        const middle = prev.clone().lerp(point,.5)
-        const bone = part(parent,cylinder,skin,[radius,prev.distanceTo(point),radius],middle.toArray())
-        bone.quaternion.setFromUnitVectors(up,point.clone().sub(prev).normalize())
+  // +Y は小指から人差し指へ。右手の四指は +X の面から -Z へ巻き、親指は反対側から添える。
+  const fingers = []
+  function digit(palm,name,y,endY,start,end,radius) {
+    const thumb = name==='thumb'
+    const sides = compact ? 6 : 12, steps = compact ? 9 : 20
+    const vertices = [], indices = []
+    const flat = 2.05*Math.cos(Math.PI/8)
+    for (let i=0;i<=steps;i++) {
+      const t = (1-Math.cos(Math.PI*i/steps))/2
+      const angle = (start+(end-start)*t)*Math.PI/180
+      const x = Math.cos(angle), z = Math.sin(angle)
+      // 柄の角で指が食い込まないよう、八角形の面までの距離から指腹の位置を決める。
+      const surface = flat/Math.max(Math.abs(x),Math.abs(z),(Math.abs(x)+Math.abs(z))/Math.SQRT2)
+      const knuckle = thumb ? 0 : .05*Math.cos(6*Math.PI*(t-.3))
+      const thickness = radius*(1-.15*t+knuckle)
+      const center = surface+thickness+(compact ? .09 : .025)
+      const height = y+(endY-y)*t + (thumb ? -.24 : .18)*Math.sin(t*Math.PI)
+      const cap = Math.max(0,1-Math.min(t,1-t)*(thumb ? 5 : 9))
+      const r = thickness*Math.sqrt(1-cap*cap)
+      for (let j=0;j<sides;j++) {
+        const a = j*2*Math.PI/sides
+        const d = center+r*Math.cos(a)
+        vertices.push(V(x*d,height+r*Math.sin(a),z*d))
+        if (!i) continue
+        const k = i*sides+j, next = i*sides+(j+1)%sides
+        if (thumb) indices.push(k-sides,next,k, k-sides,next-sides,next)
+        else indices.push(k-sides,k,next, k-sides,next,next-sides)
       }
-      prev = point
-      radius *= .94
+    }
+    const shape = new T.BufferGeometry().setFromPoints(vertices)
+    shape.setIndex(indices)
+    shape.computeVertexNormals()
+    const finger = part(palm,shape,skin,[1,1,1],[0,0,0])
+    finger.name = name
+    fingers.push(finger)
+    if (preview && thumb) {
+      const nail = part(finger,sphere,0xffc796,[.14,.64,.79],[-3.38,1.06,2.06])
+      nail.rotation.y = .53
     }
   }
   function hand(left) {
     const palm = new T.Group()
+    palm.name = left ? 'support' : 'main'
     root.add(palm)
     if (left) {
       palm.position.y = 9
       palm.scale.z = -1
     }
-    part(palm,sphere,skin,[2.2,4.25,2.7],[2.8,-.25,-1.65]).rotation.y = .65
-    part(palm,sphere,skin,[2.6,3.1,2.1],[1.45,-.85,-3.1])
-    if (compact) {
-      for (let i=0; i<4; i++) {
-        const pivot = part(palm,sphere,skin,[3,1,1.42],[.4,3-2*i,2.35])
-        knuckles.push({pivot, thumb:false})
-      }
-      const thumb = part(palm,sphere,skin,[1.6,2.8,2.4],[-2.5,.25,-1])
-      knuckles.push({pivot:thumb, thumb:true})
-    } else {
-      if (preview) {
-        const start = heel, end = V(7,-4,-9)
-        const wrist = part(palm,new T.CylinderGeometry(2.72,2.21,start.distanceTo(end),24),skin,[1,1,1],start.clone().lerp(end,.5).toArray())
-        wrist.quaternion.setFromUnitVectors(up,end.clone().sub(start).normalize())
-        const cuff = part(palm,cylinder,0x19c4cc,[2.86,1.7,2.86],end.toArray())
-        cuff.quaternion.copy(wrist.quaternion)
-      }
-      for (let i=0; i<4; i++) {
-        const y = 3.12 - 1.94*i
-        const reach = [1.6,2.05,1.8,1.02][i]
-        digit(palm,[[3.24,y,0],[2.04,y+.12,2.43],[-.6,y-.23,3.02],[-2.6,y-.68,reach],[-2.85,y-.88,reach-1.54]],i === 3 ? .88 : .99)
-      }
-      digit(palm,[[1.6,-1.8,-3.2],[-1.36,-.95,-3.18],[-3.32,.6,-1.72],[-3.72,1.7,.05]],1.23)
-      if (preview) {
-        part(palm,sphere,0xffc796,[.16,.67,.53],[-4.71,1.55,-.08]).rotation.x = .85
-        if (!left) part(palm,sphere,0xdcff42,[.44,.44,.44],[3.43,4,0])
-      }
+    for (const [angle,y,w,h,d] of [[.36,-.05,1.62,4.24,2.55],[1.13,-.86,1.68,3.21,2.65]]) {
+      const pad = part(palm,sphere,skin,[w,h,d],[(2.03+w)*Math.cos(angle),y,(2.03+w)*Math.sin(angle)])
+      pad.name = 'palm'
+      pad.rotation.y = -angle
+    }
+    digit(palm,'index',3.13,2.55,13,-170,.98)
+    digit(palm,'middle',1.14,.46,13,-174,.99)
+    digit(palm,'ring',-.77,-1.4,13,-162,.94)
+    digit(palm,'little',-2.58,-3.38,13,-145,.85)
+    digit(palm,'thumb',-1.62,1.55,60,170,1.17)
+    if (preview) {
+      const end = V(7,-4,9)
+      const wrist = part(palm,new T.CylinderGeometry(2.72,2.21,heel.distanceTo(end),24),skin,[1,1,1],heel.clone().lerp(end,.5).toArray())
+      wrist.quaternion.setFromUnitVectors(up,end.clone().sub(heel).normalize())
+      const cuff = part(palm,cylinder,0x19c4cc,[2.86,1.7,2.86],end.toArray())
+      cuff.quaternion.copy(wrist.quaternion)
+      if (!left) part(palm,sphere,0xdcff42,[.48,.48,.48],[3.64,3.77,0])
     }
     return palm
   }
   const main = hand(false), support = hand(true)
   function setGrip(grip, two, squeeze = 1) {
-    for (const {pivot, thumb} of knuckles)
-      pivot.rotation.y = (thumb ? -.08 : .063) * (1 - squeeze)
+    const open = 1+.055*(1-squeeze)
+    for (const finger of fingers) finger.scale.set(open,1,open)
     const angle = ({back:0,continental:1,eastern:2,semi:3})[grip] * Math.PI/4
     main.rotation.y = mark.rotation.y = angle
     support.rotation.y = -Math.PI/2
@@ -210,8 +218,9 @@ function createFreeHand(T, skin, compact = false) {
   const fingers = [6.6,7.2,6.7,5.4,5.2].map((length,i) => {
     const thumb = i === 4
     const base = new T.Group()
+    base.name = ['index','middle','ring','little','thumb'][i]
     root.add(base)
-    base.position.set(thumb ? 3 : (1.5-i)*1.78,thumb ? -1.45 : 3.6,thumb ? .55 : 0)
+    base.position.set(thumb ? -3 : (i-1.5)*1.78,thumb ? -1.45 : 3.6,thumb ? .55 : 0)
     const joints = []
     let parent = base
     for (const fraction of compact ? [1] : (thumb ? [.56,.44] : [.46,.31,.23])) {
@@ -225,21 +234,29 @@ function createFreeHand(T, skin, compact = false) {
     }
     return {base,joints}
   })
-  function pose(hand, elbow, curl, point = 0) {
+  const cradle = new T.Group()
+  function pose(hand, elbow, curl, point = 0, toss = 0) {
     root.position.copy(hand)
     const axis = hand.clone().sub(elbow).normalize()
     root.quaternion.setFromUnitVectors(up, axis)
     root.rotateY(.72 - .9 * curl)
+    if (toss) {
+      // トスの基準点は球の中心。手のひらを上に向け、球の半径と掌の厚みだけ下げる。
+      cradle.rotation.set(-Math.PI/2,Math.atan2(-axis.x,-axis.z),0,'YXZ')
+      root.quaternion.slerp(cradle.quaternion,toss)
+      root.translateZ(-6.3*toss*root.scale.y)
+      axis.copy(up).applyQuaternion(root.quaternion)
+    }
     fingers.forEach(({base,joints},i) => {
       const thumb = i === 4
-      const bend = i === 0 ? curl * (1-point) : curl + point * .65
-      base.rotation.z = thumb ? -.87 + .48*bend : (i-1.5)*(.16 - .12*bend)
-      base.rotation.y = thumb ? -.45 : 0
+      const bend = (i === 0 ? curl * (1-point) : curl + point * .65) * (1-.06*toss)
+      base.rotation.z = thumb ? .87 - .48*bend : (1.5-i)*(.16 - .12*bend)
+      base.rotation.y = thumb ? .45 - .77*toss : 0
       joints.forEach(({bone},j) => {
         bone.rotation.x = thumb ? .38 + bend*.65 : .08 + bend * (j === 1 ? 1.25 : j === 2 ? .64 : 1)
       })
     })
-    return axis.multiplyScalar(-3.6*root.scale.y).add(hand)
+    return axis.multiplyScalar(-3.6*root.scale.y).add(root.position)
   }
   return {root,pose}
 }

@@ -1019,7 +1019,9 @@
       $('#grip-info').hidden = !close;
       $('#replay').textContent = close ? '全身で再生' : '見本を再生';
       if (!flat) {
-        yaw = { angle, front: 0, side: 90, rear: 180, grip: 42 }[view] * (state.hand === 'left' ? -1 : 1);
+        const grip = Core.gripFor(state, style());
+        const gripView = grip.two ? -20 : { eastern: -55, semi: -82, continental: -5, back: 38 }[grip.grip];
+        yaw = { angle, front: 0, side: 90, rear: 180, grip: gripView }[view] * (state.hand === 'left' ? -1 : 1);
         pitch = close ? -12 : view === 'angle' ? (lesson.view ? 9 : 19) : 8;
       }
       for (const button of views.querySelectorAll('button')) button.setAttribute('aria-pressed', button.dataset.view === view);

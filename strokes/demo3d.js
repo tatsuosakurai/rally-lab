@@ -59,7 +59,8 @@ function strokeFrames(settings, style, recovery = false) {
     const release = drive ? progress(u, .6, 1) * active : 0
     const heading = pose.racket
     const lift = volley ? .48 : .35 - .52 * load + .36 * follow
-    const roll = (j.support ? 1 : -1) * (90 + 28 * release - (volley ? 8 : 0))
+    // バックでも柄の上面は同じ。振り抜くときの回転方向だけを変える。
+    const roll = -90 + (j.support ? 1 : -1) * (28 * release - (volley ? 8 : 0))
     const rotation = gripRotation(-heading * rad, Math.atan(lift) - Math.PI/2, roll * rad)
     const axis = up.clone().applyQuaternion(rotation)
     const balance = other.clone().add(V(...action.arm))
@@ -73,7 +74,8 @@ function strokeFrames(settings, style, recovery = false) {
       wrist.lerp(free.clone().addScaledVector(axis, -hold), 1 - letGo)
       if (!two) {
         free.lerp(balance, letGo)
-        free.x -= 74 * letGo * (1 - letGo)
+        // 真横に離すと、スロートからガットの中へ指先が滑り込む。
+        free.z -= 30 * letGo * (1 - letGo)
         free.sub(other).clampLength(0,56).add(other)
       }
     } else {
@@ -122,13 +124,20 @@ function strokeFrames(settings, style, recovery = false) {
     const other = chest.clone().multiplyScalar(2).sub(shoulder)
     const across = .95 * finish
     const offset = ([x, y], depth) => V(depth, (p.shoulder[1] - y) * .86, (p.shoulder[0] - x) * .86)
-    const arm = point => offset(point, 8).applyAxisAngle(up, across).add(shoulder)
+    // 横図の奥行きを固定すると、引いたラケットがすねを通り抜ける。
+    const outward = stroke === 'serve' && throwing ? .3 * progress(u,.02,.15) * (1-progress(u,.23,.41)) : 0
+    const lift = gripFrame.quaternion.clone().setFromAxisAngle(V(0,0,1),outward)
+    const arm = point => offset(point, 8).applyQuaternion(lift).applyAxisAngle(up, across).add(shoulder)
     const elbow = arm(p.elbow)
     const wrist = arm(p.hand)
     const free = V(...action.arm).add(other)
+    if (stroke === 'smash' && !throwing) {
+      free.x -= 16 * progress(u,.18,.35) * (1-progress(u,.5,.66))
+      free.sub(other).clampLength(0,56).add(other)
+    }
     const racket = arm(p.head)
     const roll = throwing ? -65 * (1 - progress(u, .65, .76)) + 38 * progress(u, .76, 1) - 103 * reset : 0
-    const rotation = gripRotation(across, -p.racket * rad, roll * rad)
+    const rotation = gripRotation(across, -p.racket * rad, roll * rad).premultiply(lift)
     let ball = p.ball && offset(p.ball, 8).add(shoulder)
     if (ball) {
       ball.z += advance
@@ -148,6 +157,7 @@ function strokeFrames(settings, style, recovery = false) {
   function completePose(p, contact, u) {
     const { hit, heel, loading } = p.action
     p.point = stroke === 'smash' ? progress(u,.14,.37) * (1-progress(u,.56,.69)) : 0
+    p.toss = stroke === 'serve' ? 1-progress(u,.36,.53) : 0
     const dt = u - hit
     if (stroke === 'lob') {
       const flight = Core.lobBall(u,style,contact.racket.toArray())
@@ -168,7 +178,7 @@ function strokeFrames(settings, style, recovery = false) {
     const shoulder = p.other
     const axis = p.free.clone().sub(shoulder).normalize()
     const back = stroke === 'backhand' || (stroke === 'return' && style === 'back')
-    const pole = back && backhand === 'one' ? V(-.2,-1,.05) : V(-1.15, -.85, .28).applyAxisAngle(up, p.turn * .4)
+    const pole = back ? V(.2,-1,.05) : V(-1.15, -.85, .28).applyAxisAngle(up, p.turn * .4)
     pole.addScaledVector(axis, -pole.dot(axis)).normalize()
     p.freeElbow = shoulder.clone().lerp(p.free,.5).addScaledVector(pole,
       Math.sqrt(Math.max(0, 28**2 - shoulder.distanceToSquared(p.free)/4)))
@@ -360,7 +370,7 @@ function createStrokeDemo(canvas, settings) {
     handle.setGrip(grip.grip, grip.two, p.action.squeeze)
     freeHand.root.visible = !grip.two
     const support = grip.two ? handle.wristPosition(true)
-      : freeHand.pose(p.free, p.freeElbow, p.action.curl, p.point)
+      : freeHand.pose(p.free, p.freeElbow, p.action.curl, p.point, p.toss)
     const joints = limbs.map((parts,i) => {
       const {s,shoe,ring} = parts
       const {ankle,yaw} = p.shoes[i]
