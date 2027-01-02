@@ -2,6 +2,39 @@ const assert = require('node:assert/strict')
 const { pathToFileURL } = require('node:url')
 const { chromium } = require('playwright-core')
 
+async function testRacketFrame(page) {
+  const cases = await page.evaluate(() => [48, 39.56, 15 / .32].map(distance => {
+    const frame = createRacketFrame(THREE, distance, distance === 15 / .32)
+    frame.updateMatrixWorld()
+    let bottom = Infinity, tip = -Infinity, radius = 0
+    const point = new THREE.Vector3()
+    frame.traverse(node => {
+      if (!node.isMesh) return
+      const vertices = node.geometry.attributes.position
+      for (let i = 0; i < vertices.count; i++) {
+        point.fromBufferAttribute(vertices,i).applyMatrix4(node.matrixWorld)
+        bottom = Math.min(bottom,point.y)
+        tip = Math.max(tip,point.y)
+        radius = Math.max(radius,Math.abs(point.x))
+      }
+    })
+    const strings = frame.getObjectByName('strings').geometry.attributes.position
+    const mains = new Set(), crosses = new Set()
+    for (let i = 0; i < strings.count; i += 2) {
+      const x = strings.getX(i), y = strings.getY(i)
+      if (x === strings.getX(i+1) && y !== strings.getY(i+1)) mains.add(x)
+      if (y === strings.getY(i+1) && x !== strings.getX(i+1)) crosses.add(y)
+    }
+    return {distance,bottom,tip,radius,mains:mains.size,crosses:crosses.size}
+  }))
+  for (const {distance,bottom,tip,radius,mains,crosses} of cases) {
+    assert.ok(Math.abs(tip-19) < .05, '先端が軌跡の位置と一致する')
+    assert.ok(radius > 14 && radius < 15, '面の幅は28〜30cm')
+    assert.ok(bottom <= 17-distance && bottom > 14-distance, '二股の根元が柄の上端に収まる')
+    assert.deepEqual([mains,crosses], [16,19], 'ガットは縦16本・横19本')
+  }
+}
+
 async function testDemo(browser) {
   const page = await browser.newPage({viewport:{width:390,height:844}})
   const errors = []
@@ -15,6 +48,7 @@ async function testDemo(browser) {
   }, value)
   await page.goto(url)
   await visible()
+  await testRacketFrame(page)
   const model = page.locator('#model')
   assert.ok(await model.evaluate(el => !!el.getContext('webgl2')))
   assert.equal(await page.inputValue('#scrub'), '-0.5')

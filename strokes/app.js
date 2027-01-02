@@ -70,10 +70,26 @@
 
   // ---- 図 ----
   const at = (point) => point.map((n) => n.toFixed(1)).join(' ');
+  function racketFigure({hand, head, tip}) {
+    const dx = head[0] - hand[0], dy = head[1] - hand[1];
+    const angle = Math.atan2(dx, -dy) * 180 / Math.PI;
+    const length = Math.hypot(dx, dy);
+    const scale = Math.hypot(tip[0] - head[0], tip[1] - head[1]) / 19;
+    return `<g transform="translate(${at(head)}) rotate(${angle})" stroke-linecap="round" fill="none">
+      <g transform="scale(1 ${scale})" stroke="#dcff42" stroke-width="2.2">
+        <path d="M-9 11Q-3 19 -1 29H1Q3 19 9 11"/>
+        <path d="M0 -18C-9 -18 -13 -10 -13 -2C-13 7 -8 15 0 15S13 7 13 -2C13 -10 9 -18 0 -18Z" fill="#ffffff12"/>
+        <path stroke="#fff" stroke-width=".6" opacity=".65" d="M-9 -14V10M-6 -16V13M-3 -17V14M0 -18V15M3 -17V14M6 -16V13M9 -14V10M-8 -14H8M-11 -10H11M-12 -6H12M-13 -2H13M-13 2H13M-11 6H11M-9 10H9"/>
+      </g>
+      <path d="M0 ${28 * scale}V${length + 3}" stroke="#102743" stroke-width="5"/>
+      <path d="M-2 ${28 * scale}h4" stroke="#19c4cc" stroke-width="2"/>
+    </g>`;
+  }
   function trail(poseOf, from, u) {
     if (u > 1) return '';
     const points = [];
-    for (let v = from; v <= u; v += 0.01) points.push(at(joints(poseOf(v)).tip));
+    for (let v = from; v < u; v += 0.01) points.push(at(joints(poseOf(v)).tip));
+    if (u >= from) points.push(at(joints(poseOf(u)).tip));
     return `<polyline class="trail" points="${points.join(' ')}"/>`;
   }
   const swingFigure = (u, style = 'loose') => figure(poseAt(u, style), forehandFeet(u, state.stance), u > 1 ? '' : trail((v) => poseAt(v, style), 0.4, u), 'フォアハンド', u, style);
@@ -109,14 +125,18 @@
     const pose = servePose(u, style);
     const lob = style.startsWith('lob');
     const points = [];
-    if (!['toss', 'point'].includes(style) && u <= 1) for (let v = lob ? .4 : .5; v <= u; v += 0.01) points.push(at(servePose(v, style).tip));
+    const start = lob ? .4 : .5;
+    if (!['toss', 'point'].includes(style) && u >= start && u <= 1) {
+      for (let v = start; v < u; v += 0.01) points.push(at(servePose(v, style).tip));
+      points.push(at(pose.tip));
+    }
     const steps = lob ? null : Core.sideSteps(u, style);
     const rear = pose.feet?.[1] || [112 + pose.shift + steps.rear, 306 - steps.lift - steps.landing];
     const front = pose.feet?.[0] || [180 + pose.shift + steps.front, 306 - steps.landing];
     if (entry) {
       const target = servePose(Math.max(0, entry.end), style).shift;
       const move = target * (1 - entry.z / entry.startZ) - pose.shift - entry.z;
-      for (const key of ['hip','shoulder','tossHand','elbow','hand','head','throat']) {
+      for (const key of ['hip','shoulder','tossHand','elbow','hand','head','tip']) {
         pose[key][0] += move;
         pose[key][1] -= entry.y;
       }
@@ -152,8 +172,7 @@
       ${limb(pose.shoulder, otherElbow, '#6f9fd3', 11)}${limb(otherElbow, pose.tossHand, '#6f9fd3', 11)}
       ${limb(pose.hip, pose.shoulder, '#6f9fd3', 24)}
       <circle cx="${pose.shoulder[0].toFixed(1)}" cy="${pose.shoulder[1] - 34}" r="16" fill="#9fc4ec"/>
-      ${limb(pose.hand, pose.throat, '#d8f036', 6)}
-      <ellipse cx="${pose.head[0].toFixed(1)}" cy="${pose.head[1].toFixed(1)}" rx="8" ry="20" transform="rotate(${pose.racket.toFixed(1)} ${at(pose.head)})" fill="#d8f036"/>
+      ${racketFigure(pose)}
       ${limb(pose.shoulder, pose.elbow, '#9fc4ec', 13)}${limb(pose.elbow, pose.hand, '#9fc4ec', 13)}
       ${pose.ball ? `<circle cx="${pose.ball[0].toFixed(1)}" cy="${pose.ball[1].toFixed(1)}" r="7" fill="#fff" stroke="#11233a" stroke-width="2"/>` : ''}</svg>`;
   }
@@ -241,8 +260,7 @@
         <circle cx="${BODY[0]}" cy="${BODY[1]}" r="15" fill="#0f3566"/>
         <path d="M${at(j.other)}L${at(elbow)}L${at(support)}" stroke="#6f9fd3" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
         <path d="M${at(j.shoulder)}L${at(j.hand)}" stroke="#9fc4ec" stroke-width="13" stroke-linecap="round"/>
-        <path d="M${at(j.hand)}L${at(j.throat)}" stroke="#d8f036" stroke-width="6" stroke-linecap="round"/>
-        <ellipse cx="${j.head[0]}" cy="${j.head[1]}" rx="6" ry="22" transform="rotate(${pose.racket} ${j.head[0]} ${j.head[1]})" fill="#d8f036"/>
+        ${racketFigure(j)}
       </g></g></svg>`;
   }
   function gripFigure(position) {

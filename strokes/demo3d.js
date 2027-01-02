@@ -1,4 +1,4 @@
-/* global Core, THREE, createRacketGrip, createFreeHand, createAthleteBody, createPlayerHead, createPlayerShoe */
+/* global Core, THREE, createRacketFrame, createRacketGrip, createFreeHand, createAthleteBody, createPlayerHead, createPlayerShoe */
 'use strict'
 
 function strokeFrames(settings, style, recovery = false) {
@@ -277,7 +277,6 @@ function createStrokeDemo(canvas, settings) {
 
   const sphere = new T.SphereGeometry(1, 24, 16)
   const box = new T.BoxGeometry()
-  const tube = new T.CylinderGeometry(1, 1, 1, 16)
   const colors = new Map()
   function mesh(parent, shape, color, size = [1,1,1], position = [0,0,0]) {
     if (typeof color === 'number') {
@@ -287,11 +286,6 @@ function createStrokeDemo(canvas, settings) {
     const part = new T.Mesh(shape, color)
     part.scale.set(...size)
     part.position.set(...position)
-    parent.add(part)
-    return part
-  }
-  function group(parent) {
-    const part = new T.Group()
     parent.add(part)
     return part
   }
@@ -313,36 +307,19 @@ function createStrokeDemo(canvas, settings) {
   const {head,look} = createPlayerHead(T,model,mesh,appearance)
   const freeHand = createFreeHand(T,skin)
   model.add(freeHand.root)
-  function racketStrut() {
-    const part = mesh(model,tube,lime)
-    return (a,b) => {
-      part.position.lerpVectors(a,b,.5)
-      part.scale.set(1.3,a.distanceTo(b)+.5,1.3)
-      part.quaternion.setFromUnitVectors(up,b.clone().sub(a).normalize())
-    }
-  }
   const limbs = [-1,1].map(s => {
     const {shoe,load} = createPlayerShoe(T,model,mesh,appearance)
     const ring = mesh(model, new T.TorusGeometry(19,1.1,8,44), lime)
     ring.rotation.x = Math.PI/2
     return {s,shoe,load,ring,shade:mesh(model,sphere,shadow,[11,.15,19])}
   })
-  const racket = group(model)
-  mesh(racket, new T.TorusGeometry(1, .082, 8, 48), lime, [13,19,13])
-  const strings = []
-  for (let n=-4; n<=4; n++) {
-    const t = n / 5, l = Math.sqrt(1 - t*t)
-    strings.push(V(13*t,-19*l,0),V(13*t,19*l,0),V(-13*l,19*t,0),V(13*l,19*t,0))
-  }
-  racket.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(strings),
-    new T.LineBasicMaterial({color:white, transparent:true, opacity:.65})))
+  let racket
   const handle = createRacketGrip(T, skin)
   model.add(handle.root)
   const preview = createRacketGrip(T, skin, false, true)
   preview.root.position.y = 140
   preview.root.scale.x = mirror
   scene.add(preview.root)
-  const throat = [racketStrut(),racketStrut()]
   const ball = mesh(model, sphere, 0xeeff2d, [4.6,4.6,4.6])
   const trail = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({color:0xffff89}))
   model.add(trail)
@@ -378,14 +355,11 @@ function createStrokeDemo(canvas, settings) {
       return {thigh:hip,knee,ankle,shoulder,elbow,wrist}
     })
     updateBody({hip:p.hip,chest:p.chest,neck:head.position,turn:p.turn,hips:p.action.hips,tilt:p.action.tilt,limbs:joints})
-    const axis = p.racket.clone().sub(p.wrist).normalize()
     racket.position.copy(p.racket)
     racket.quaternion.copy(p.rotation)
-    const neck = p.wrist.clone().addScaledVector(axis,17)
     handle.root.position.copy(p.wrist)
     handle.root.quaternion.copy(p.rotation)
     handle.setGrip(grip.grip, grip.two, p.action.squeeze)
-    throat.forEach((draw,i) => draw(neck,V(i ? 7 : -7,-16,0).applyQuaternion(racket.quaternion).add(p.racket)))
     ball.visible = !!p.ball
     if (p.ball) ball.position.copy(p.ball)
   }
@@ -396,6 +370,10 @@ function createStrokeDemo(canvas, settings) {
     lastStyle = style
     lastStance = settings.stance
     frames = strokeFrames(settings, style, true)
+    if (!racket) {
+      racket = createRacketFrame(T, frames[0].wrist.distanceTo(frames[0].racket))
+      model.add(racket)
+    }
     start = stroke === 'lob' ? 40 : vertical ? 50 : ['forehand','backhand'].includes(stroke) ? 40 : 0
     const tips = frames.slice(start + 50,151).map(p => p.racket.clone().lerp(p.wrist,-19/p.racket.distanceTo(p.wrist)))
     trail.geometry.dispose()

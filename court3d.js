@@ -1,4 +1,4 @@
-/* global THREE, frame, render, createRacketGrip, createFreeHand, createAthleteBody, createPlayerHead, createPlayerShoe */
+/* global THREE, frame, render, createRacketFrame, createRacketGrip, createFreeHand, createAthleteBody, createPlayerHead, createPlayerShoe */
 'use strict'
 
 function tennisBallGeometry(T) {
@@ -41,7 +41,6 @@ function createCourt3D(canvas, svg) {
   const ray = new T.Raycaster()
   const ground = new T.Plane(new T.Vector3(0, 1, 0), 0)
   const point = new T.Vector3()
-  const up = new T.Vector3(0, 1, 0)
   const world = ([x, y], z = 0) => point.set(y - 250, z, 450 - x)
   function project(q, height = 0) {
     const v = world(q, height).project(camera)
@@ -70,7 +69,6 @@ function createCourt3D(canvas, svg) {
   }
   const box = new T.BoxGeometry()
   const sphere = new T.SphereGeometry(1, 16, 12)
-  const cylinder = new T.CylinderGeometry(1, 1, 1, 10)
   function mesh(parent, shape, color, size, position) {
     const obj = new T.Mesh(shape, typeof color === 'number' ? paint(color) : color)
     obj.scale.set(...size)
@@ -105,37 +103,27 @@ function createCourt3D(canvas, svg) {
     color: 0x081932, transparent: true, opacity: .62, depthWrite: false
   })))
 
-  const racket = new T.TorusGeometry(6, .85, 6, 20)
-  const limbVector = new T.Vector3()
+  const playerScale = .32
+  const racketFrame = createRacketFrame(T, 15 / playerScale, true)
+  racketFrame.scale.setScalar(playerScale)
   function athlete(i) {
     const body = new T.Group()
     scene.add(body)
     const skin = [0xd18658, 0xffc38b, 0xb36a46, 0xf5ac74][i]
     const kit = i < 2 ? 0x1371ef : 0xff661f
     const navy = 0x11223d
-    const part = (shape, color, size, xyz) => mesh(body, shape, color, size, xyz)
-    const appearance = {skin,kit,navy,white,compact:true,scale:.32}
+    const appearance = {skin,kit,navy,white,compact:true,scale:playerScale}
     const updateBody = createAthleteBody(T,body,appearance)
     const {head,look} = createPlayerHead(T,body,mesh,appearance)
     head.scale.setScalar(appearance.scale)
-    const frame = part(racket, 0xe9fb44, [1, 1.32, 1], [0, 0, 0])
-    const strings = part(sphere, new T.MeshBasicMaterial({ color: white, transparent: true, opacity: .44 }), [5.6, 7.4, .2], [0, 0, 0])
-    function joint(radius, color) {
-      const bone = part(cylinder, color, [radius, 1, radius], [0, 0, 0])
-      return (a, b) => {
-        limbVector.subVectors(b, a)
-        bone.scale.y = limbVector.length() + 1
-        bone.position.lerpVectors(a, b, .5)
-        bone.quaternion.setFromUnitVectors(up, limbVector.normalize())
-      }
-    }
+    const frame = racketFrame.clone()
+    body.add(frame)
     const handle = createRacketGrip(T, skin, true)
-    handle.root.scale.setScalar(.33)
+    handle.root.scale.setScalar(playerScale)
     body.add(handle.root)
     const free = createFreeHand(T,skin,true)
     free.root.scale.setScalar(.33)
     body.add(free.root)
-    const throat = joint(.7,navy)
     const shoes = [-1,1].map(() => createPlayerShoe(T,body,mesh,appearance).shoe)
     const V = point => new T.Vector3(...point)
     return ({players,poses,position,height}) => {
@@ -159,7 +147,6 @@ function createCourt3D(canvas, svg) {
       updateBody({hip:V(hips),chest:V(shoulders),neck:head.position,turn,hips:poses[i].hips,tilt:action?.tilt || 0,limbs:joints})
       const hand = V(limbs[1].wrist)
       frame.position.fromArray(racket)
-      throat(hand.clone().lerp(frame.position, .36), hand.clone().lerp(frame.position, .54))
       const shaft = V(racket).sub(hand).normalize()
       if (high) {
         frame.rotation.set(Math.atan2(shaft.z,shaft.y),0,-Math.asin(Math.max(-1,Math.min(1,shaft.x))),'XYZ')
@@ -172,8 +159,6 @@ function createCourt3D(canvas, svg) {
       handle.setGrip(grip,two,action?.squeeze)
       free.root.visible = !two
       if (!two) free.pose(V(limbs[0].wrist),V(limbs[0].elbow),action?.curl ?? .5)
-      strings.position.copy(frame.position)
-      strings.quaternion.copy(frame.quaternion)
     }
   }
   const actors = [0, 1, 2, 3].map(athlete)
