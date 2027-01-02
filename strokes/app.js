@@ -840,23 +840,45 @@
     },
   };
 
+  let threeReady;
+  function loadThree() {
+    if (!threeReady) threeReady = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = '../vendor/three/three.min.js';
+      script.onload = resolve;
+      script.onerror = reject;
+      document.head.append(script);
+    });
+    return threeReady;
+  }
+
   function learn() {
     const lesson = LESSONS[state.stroke];
     app.innerHTML = `
       <div class="wrap">
-        <div class="stack">
+        <div class="stack lesson">
           ${strokePicker()}
           <h1>${lesson.title}</h1>
-          <p>${lesson.view || '真上から見た動きです。上がネット側です。'}打ち方を切り替えて、ラケットの通り道を比べてください。白い足に体重が乗っています。</p>
           <form id="style">${radios('style', lesson.styles, 'loose')}</form>
           ${state.stroke === 'forehand' ? `<form id="stance">${stancePicker()}</form>` : ''}
           ${['backhand', 'return'].includes(state.stroke) ? handsPicker() : ''}
-          <div class="figure" id="demo"></div>
+          <div class="viewer">
+            <div id="views" role="group" aria-label="見本の視点" hidden>
+              <button data-view="angle">斜め</button><button data-view="side">横</button>
+              <button data-view="rear">後ろ</button><button data-view="diagram">図解</button>
+            </div>
+            <div class="figure" id="demo">
+              <canvas id="model" role="img" aria-describedby="view-hint" hidden></canvas>
+              <span id="weight" hidden></span>
+              <div id="diagram"></div>
+            </div>
+            <p id="view-hint" class="small muted"></p>
+          </div>
           <label for="scrub">指で動かして確かめる</label>
           <input id="scrub" type="range" min="0" max="1" step="0.01" value="${lesson.start}">
           <button class="primary wide" id="replay">見本を再生</button>
           <p id="explain"></p>
-          <p class="small muted">動きの順番を伝えるための簡単な図です。実測した動きではありません。</p>
+          <p class="small muted">動きの順番を示すための見本です。3Dでは図にない奥行きや関節の曲がりを補っています。実測した動きではありません。</p>
         </div>
         <div class="section stack">
           ${lesson.points.map(([heading, text]) => `<h2>${heading}</h2><p>${text}</p>`).join('')}
@@ -867,12 +889,77 @@
       </div>`;
     const style = () => $('#style :checked').value;
     const scrub = $('#scrub');
-    let frame;
+    const demo = $('#demo');
+    const canvas = $('#model');
+    const diagram = $('#diagram');
+    const views = $('#views');
+    const hint = $('#view-hint');
+    const weight = $('#weight');
+    let frame, model, stopped = false, flat = true, drag;
+    let yaw = lesson.view ? 72 : 36, pitch = lesson.view ? 9 : 19;
     const draw = () => {
-      $('#demo').innerHTML = lesson.figure(Number(scrub.value), style());
+      const u = Number(scrub.value);
+      if (flat) diagram.innerHTML = lesson.figure(u, style());
+      else {
+        try {
+          const foot = model.draw(u, style(), yaw, pitch);
+          weight.textContent = '体重　' + foot;
+          canvas.setAttribute('aria-label', strokeName(state.stroke) + 'の立体見本。体重は' + foot);
+        } catch (error) {
+          fallback(error);
+          return;
+        }
+      }
       const explain = lesson.explain[style()];
       $('#explain').textContent = explain[state.backhand] || explain;
     };
+    function selectView(view) {
+      flat = view === 'diagram';
+      if (!flat) {
+        yaw = { angle: lesson.view ? 72 : 36, side: 90, rear: 180 }[view] * (state.hand === 'left' ? -1 : 1);
+        pitch = view === 'angle' ? (lesson.view ? 9 : 19) : 8;
+      }
+      for (const button of views.querySelectorAll('button')) button.setAttribute('aria-pressed', button.dataset.view === view);
+      canvas.hidden = weight.hidden = flat;
+      diagram.hidden = !flat;
+      hint.textContent = flat ? (lesson.view || '真上から見た動きです。上がネット側です。') + '白い足に体重が乗っています。'
+        : 'ドラッグで視点を変更。黄色い輪は体重が乗る足です。';
+      draw();
+    }
+    function fallback(error) {
+      console.warn('見本を図解に切り替えます', error);
+      views.hidden = true;
+      selectView('diagram');
+      model?.dispose();
+      model = null;
+    }
+    function lost(event) { if (model && !stopped) fallback(event); }
+    canvas.addEventListener('webglcontextlost', lost);
+    views.addEventListener('click', event => {
+      if (event.target.dataset.view) selectView(event.target.dataset.view);
+    });
+    canvas.addEventListener('pointerdown', event => {
+      if (!event.isPrimary) return;
+      canvas.setPointerCapture(event.pointerId);
+      drag = { x: event.clientX, y: event.clientY, yaw, pitch };
+    });
+    canvas.addEventListener('pointermove', event => {
+      if (!drag || !canvas.hasPointerCapture(event.pointerId)) return;
+      yaw = drag.yaw - (event.clientX - drag.x) * .65;
+      pitch = Math.max(2, Math.min(83, drag.pitch + (event.clientY - drag.y) * .42));
+      for (const button of views.querySelectorAll('button')) button.setAttribute('aria-pressed', 'false');
+      draw();
+    });
+    canvas.addEventListener('lostpointercapture', () => { drag = null; });
+    const observer = new ResizeObserver(() => { if (!stopped && !flat) draw(); });
+    observer.observe(demo);
+    selectView('diagram');
+    loadThree().then(() => {
+      if (stopped) return;
+      model = createStrokeDemo(canvas, state, joints);
+      views.hidden = false;
+      selectView('angle');
+    }).catch(error => { if (!stopped) fallback(error); });
     function replay() {
       cancelAnimationFrame(frame);
       const start = performance.now();
@@ -892,8 +979,13 @@
       save();
       replay();
     });
-    draw();
-    stopScreen = () => cancelAnimationFrame(frame);
+    stopScreen = () => {
+      stopped = true;
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      canvas.removeEventListener('webglcontextlost', lost);
+      model?.dispose();
+    };
     onStrokeChange(learn);
     onHandsChange(learn);
   }

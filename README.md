@@ -26,6 +26,12 @@
 「計画」では、中級から2年で上級を目指す練習メニューと、毎月の測定を記録できます。
 スマホをベンチなどに置き、音と声の案内に合わせて動きます。1セットごとに握りの強さを自己採点すると、次に練習する段階を勧めます。
 
+### 見本を立体で見る
+
+[見本](https://tatsuosakurai.github.io/rally-lab/strokes/#learn)では、7種目のスイングを斜め・横・後ろから見られます。人物をドラッグすると視点が変わります。スライダーで動きを止め、黄色い輪の付いた足とラケットの先が通った道を見比べてください。「図解」で元の平面図にも切り替えられます。
+
+オフラインで3Dを使う場合は、`strokes/` と並べて `vendor/three/` も保存してください。Three.jsを読み込めない場合やWebGL 2が使えない場合は図解を表示します。
+
 ### 今日の身体操作
 
 「身体操作の一覧と研究」 は技術練習の「練習」から開きます。道具を使わず、音と声に合わせて4回。8つの動きから、握りの強さ、月の測定、身体操作の自己評価をもとに1つ提案します。1セットで試す合図は1つです。「この合図を選んだ理由」で別の合図と成績を比べられます。
@@ -54,4 +60,5 @@ npm test
 ```sh
 npm install --prefix .codex/tmp/rally-tools --no-package-lock --ignore-scripts playwright-core@1.55.0
 NODE_PATH="$PWD/.codex/tmp/rally-tools/node_modules" node test/court3d.cjs
+NODE_PATH="$PWD/.codex/tmp/rally-tools/node_modules" node test/demo3d.cjs
 ```
