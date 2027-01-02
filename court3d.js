@@ -1,4 +1,4 @@
-/* global THREE, frame, render, createRacketGrip, createFreeHand */
+/* global THREE, frame, render, createRacketGrip, createFreeHand, createAthleteBody, createPlayerHead, createPlayerShoe */
 'use strict'
 
 function tennisBallGeometry(T) {
@@ -114,18 +114,10 @@ function createCourt3D(canvas, svg) {
     const kit = i < 2 ? 0x1371ef : 0xff661f
     const navy = 0x11223d
     const part = (shape, color, size, xyz) => mesh(body, shape, color, size, xyz)
-    const hip = part(sphere, navy, [7.3, 5, 5], [0, 0, 0])
-    const chest = part(new T.CylinderGeometry(8.6, 6, 15, 12), kit, [1, 1, .67], [0, 0, 0])
-    const head = new T.Group()
-    body.add(head)
-    mesh(head, sphere, skin, [5, 5.8, 5], [0, 0, 0])
-    mesh(head, sphere, navy, [5.3, 3.7, 5.5], [0, 3, .5])
-    mesh(head, sphere, white, [5.6, 1.1, 6], [0, 2.3, -.3])
-    mesh(head, sphere, kit, [5.3, .7, 4], [0, 2, -4])
-    const eyes = [-1,1].map(s => {
-      mesh(head, sphere, white, [.95,.85,.6], [s*1.9,0,-4.5])
-      return mesh(head, sphere, navy, [.55,.6,.4], [s*1.9,0,-5])
-    })
+    const appearance = {skin,kit,navy,white,compact:true,scale:.32}
+    const updateBody = createAthleteBody(T,body,appearance)
+    const {head,look} = createPlayerHead(T,body,mesh,appearance)
+    head.scale.setScalar(appearance.scale)
     const frame = part(racket, 0xe9fb44, [1, 1.32, 1], [0, 0, 0])
     const strings = part(sphere, new T.MeshBasicMaterial({ color: white, transparent: true, opacity: .44 }), [5.6, 7.4, .2], [0, 0, 0])
     function joint(radius, color) {
@@ -144,40 +136,27 @@ function createCourt3D(canvas, svg) {
     free.root.scale.setScalar(.33)
     body.add(free.root)
     const throat = joint(.7,navy)
-    const sides = [-1, 1].map(() => ({
-      thigh: joint(3.5, navy), shin: joint(2.15, skin), sock: joint(2.4, white),
-      sleeve: joint(2.9, kit), forearm: joint(1.95, skin),
-      shoe: part(sphere, white, [3, 2, 5.4], [0, 0, 0])
-    }))
+    const shoes = [-1,1].map(() => createPlayerShoe(T,body,mesh,appearance).shoe)
     const V = point => new T.Vector3(...point)
     return ({players,poses,position,height}) => {
       const {hip:hips,shoulders,head:face,turn,limbs,racket,grip,two,high,action,focus,strike} = poses[i]
       body.position.copy(world(players[i]))
       body.rotation.y = i < 2 ? 0 : Math.PI
-      hip.position.fromArray(hips)
-      hip.rotation.y = poses[i].hips
-      chest.position.copy(V(hips).lerp(V(shoulders), .5))
-      chest.quaternion.setFromUnitVectors(up,V(shoulders).sub(V(hips)).normalize())
-      chest.rotateY(turn)
       head.position.fromArray(face)
+      head.position.y -= 1.5
       const dir = i < 2 ? 1 : -1
       const aim = V([dir*(position[1]-players[i][1]),height,dir*(players[i][0]-position[0])])
         .lerp(V(focus),strike).sub(head.position)
       const yaw = Math.atan2(-aim.x, Math.max(6,-aim.z))
       const pitch = Math.atan2(aim.y, Math.max(5,Math.hypot(aim.x,aim.z)))
       head.rotation.set(pitch*.76,yaw*.78,0,'YXZ')
-      eyes.forEach((eye,j) => eye.position.set((j ? 1.9 : -1.9)-.23*yaw,.26*pitch,-5))
-      for (const [j, {thigh, shin, sock, shoe, sleeve, forearm}] of sides.entries()) {
-        const {thigh:start,knee,ankle,toe,pitch:solePitch,shoulder,elbow,wrist} = limbs[j]
-        thigh(V(start), V(knee))
-        shin(V(knee), V(ankle))
-        sock(V(ankle), V(ankle).lerp(V(knee), .38))
-        shoe.position.fromArray(ankle)
-        shoe.rotation.set(solePitch,toe,0,'YXZ')
-        shoe.translateZ(-2)
-        sleeve(V(shoulder), V(elbow))
-        forearm(V(elbow), V(wrist))
-      }
+      look(yaw*.22,pitch*.24)
+      const joints = limbs.map(({thigh,knee,ankle,toe,pitch,shoulder,elbow,wrist},j) => {
+        shoes[j].position.fromArray(ankle)
+        shoes[j].rotation.set(pitch,toe,0,'YXZ')
+        return {thigh:V(thigh),knee:V(knee),ankle:V(ankle),shoulder:V(shoulder),elbow:V(elbow),wrist:V(wrist)}
+      })
+      updateBody({hip:V(hips),chest:V(shoulders),neck:head.position,turn,hips:poses[i].hips,tilt:action?.tilt || 0,limbs:joints})
       const hand = V(limbs[1].wrist)
       frame.position.fromArray(racket)
       throat(hand.clone().lerp(frame.position, .36), hand.clone().lerp(frame.position, .54))

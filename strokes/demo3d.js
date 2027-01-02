@@ -1,4 +1,4 @@
-/* global Core, THREE, createRacketGrip, createFreeHand */
+/* global Core, THREE, createRacketGrip, createFreeHand, createAthleteBody, createPlayerHead, createPlayerShoe */
 'use strict'
 
 function strokeFrames(settings, style, recovery = false) {
@@ -308,55 +308,24 @@ function createStrokeDemo(canvas, settings) {
     mesh(model, box, 0xbce2fc, [320, 1, 1], [0,160,z])
   }
   const shade = mesh(model, sphere, shadow, [48,.18,26])
-  const pelvis = mesh(model, sphere, navy, [20,13,15])
-  const torso = mesh(model, new T.CylinderGeometry(23,16,48,24), blue, [1,1,.68])
-  const yoke = mesh(model, sphere, blue, [28,8,15])
-  const neckline = mesh(model, sphere, navy, [11,3,10])
-  const head = group(model)
-  const neckMesh = mesh(model, tube, skin, [6,17,6])
-  const eyes = []
-  mesh(head, sphere, skin, [12,15,12], [0,21,-2])
-  mesh(head, sphere, navy, [12.8,10,13], [0,28,0])
-  mesh(head, tube, white, [13,4,13], [0,27,-1])
-  mesh(head, sphere, skin, [2,2.3,2], [0,19,-13])
-  for (const s of [-1,1]) {
-    const eye = group(head)
-    eye.position.set(s*4.75,22,-12.8)
-    mesh(eye, sphere, white, [2.25,2.1,1.55])
-    const pupil = group(eye)
-    mesh(pupil, sphere, navy, [1.28,1.47,.62], [0,0,-1.31])
-    mesh(pupil, sphere, white, [.32,.32,.2], [.34,.52,-1.87])
-    eyes.push(pupil)
-    mesh(head, sphere, skin, [2,3.6,2], [s*11.7,20,-1])
-  }
-  for (const part of head.children) part.position.y -= 17
+  const appearance = {skin,kit:blue,navy,white}
+  const updateBody = createAthleteBody(T,model,appearance)
+  const {head,look} = createPlayerHead(T,model,mesh,appearance)
   const freeHand = createFreeHand(T,skin)
   model.add(freeHand.root)
-  function bone(color, r, end = r) {
-    const part = mesh(model, end === r ? tube : new T.CylinderGeometry(end / r, 1, 1, 16), color)
+  function racketStrut() {
+    const part = mesh(model,tube,lime)
     return (a,b) => {
       part.position.lerpVectors(a,b,.5)
-      part.scale.set(r, a.distanceTo(b) + .5, r)
-      part.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize())
+      part.scale.set(1.3,a.distanceTo(b)+.5,1.3)
+      part.quaternion.setFromUnitVectors(up,b.clone().sub(a).normalize())
     }
   }
   const limbs = [-1,1].map(s => {
-    const shoe = group(model)
-    const sole = mesh(shoe, sphere, white, [8,3,15], [0,-5,-5])
-    const upper = mesh(shoe, sphere, white, [7.7,6,14], [0,-2,-5])
-    mesh(shoe, box, blue, [15.5,2,5], [0,-1,-6])
-    mesh(shoe, sphere, blue, [5.5,2,4.3], [0,-2.5,-15])
-    for (let j=0; j<3; j++) mesh(shoe,box,navy,[7,.7,.7],[0,3.6-j*.35,-5-j*2.5])
+    const {shoe,load} = createPlayerShoe(T,model,mesh,appearance)
     const ring = mesh(model, new T.TorusGeometry(19,1.1,8,44), lime)
     ring.rotation.x = Math.PI/2
-    return {
-      s, shoe, sole, upper, ring, shade:mesh(model,sphere,shadow,[12,.15,19]),
-      thigh:bone(navy,11,9), leg:bone(skin,8.3,6), knee:mesh(model,sphere,skin,[6,6,6]),
-      shin:bone(skin,6.1,4.2), sock:bone(white,5,6),
-      shoulder:mesh(model,sphere,blue,[8,8,8]), sleeve:bone(blue,8.2,7),
-      arm:bone(skin,6.3,4.7), elbow:mesh(model,sphere,skin,[4.8,4.8,4.8]),
-      forearm:bone(skin,5,3.4)
-    }
+    return {s,shoe,load,ring,shade:mesh(model,sphere,shadow,[11,.15,19])}
   })
   const racket = group(model)
   mesh(racket, new T.TorusGeometry(1, .082, 8, 48), lime, [13,19,13])
@@ -373,7 +342,7 @@ function createStrokeDemo(canvas, settings) {
   preview.root.position.y = 140
   preview.root.scale.x = mirror
   scene.add(preview.root)
-  const throat = [bone(lime,1.3),bone(lime,1.3)]
+  const throat = [racketStrut(),racketStrut()]
   const ball = mesh(model, sphere, 0xeeff2d, [4.6,4.6,4.6])
   const trail = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({color:0xffff89}))
   model.add(trail)
@@ -385,50 +354,30 @@ function createStrokeDemo(canvas, settings) {
     return a.clone().lerp(b,.5).addScaledVector(bend, Math.sqrt(Math.max(0,length**2-a.distanceToSquared(b)/4)))
   }
   function position(p, grip) {
-    pelvis.position.copy(p.hip)
-    pelvis.rotation.y = p.action.hips
     shade.position.set(p.hip.x,.2,p.hip.z)
-    torso.position.lerpVectors(p.chest,p.hip,.5)
-    torso.quaternion.setFromUnitVectors(up, p.chest.clone().sub(p.hip).normalize())
-    torso.rotateY(p.turn)
-    yoke.position.copy(p.chest)
-    yoke.position.y -= 3
-    yoke.rotation.set(0,p.turn,p.action.tilt,'YXZ')
-    neckline.position.copy(p.chest)
-    neckline.position.y += 3
-    neckMesh.position.copy(p.chest)
-    neckMesh.position.y += 8
     head.position.copy(p.chest)
     head.position.y += 17
     head.rotation.set(p.look.pitch,p.look.yaw,0,'YXZ')
-    for (const pupil of eyes) pupil.rotation.set(p.look.eyesY,p.look.eyesX,0,'YXZ')
+    look(p.look.eyesX,p.look.eyesY)
     freeHand.root.visible = !grip.two
     if (!grip.two) freeHand.pose(p.free, p.freeElbow, p.action.curl, p.point)
-    limbs.forEach((parts,i) => {
+    const joints = limbs.map((parts,i) => {
       const {s,shoe,ring} = parts
       const {ankle,yaw} = p.shoes[i]
       const loaded = p.weight === 'both' || p.weight === (i ? 'right' : 'left')
       shoe.position.copy(ankle)
       shoe.rotation.set(p.shoes[i].pitch || 0, yaw, 0, 'YXZ')
-      parts.upper.material = loaded ? parts.sole.material : colors.get(navy)
+      parts.load(loaded)
       parts.shade.position.set(ankle.x,.3,ankle.z)
       ring.position.set(ankle.x,1.2,ankle.z)
       ring.visible = loaded
       const hip = V(s*10,0,0).applyAxisAngle(up,p.action.hips).add(p.hip)
       const knee = joint(hip,ankle,45,V(s*.3,0,-1).applyAxisAngle(up,yaw*.55))
-      parts.thigh(hip,hip.clone().lerp(knee,.58))
-      parts.leg(hip.clone().lerp(knee,.54),knee)
-      parts.knee.position.copy(knee)
-      parts.shin(knee,ankle)
-      parts.sock(ankle,ankle.clone().lerp(knee,.38))
       const shoulder = i ? p.shoulder : p.other, wrist = i ? p.wrist : p.free
       const elbow = i ? p.elbow || joint(shoulder,wrist,28,V(.75,-1,.5)) : p.freeElbow
-      parts.shoulder.position.copy(shoulder)
-      parts.sleeve(shoulder,shoulder.clone().lerp(elbow,.52))
-      parts.arm(shoulder.clone().lerp(elbow,.48),elbow)
-      parts.elbow.position.copy(elbow)
-      parts.forearm(elbow,wrist)
+      return {thigh:hip,knee,ankle,shoulder,elbow,wrist}
     })
+    updateBody({hip:p.hip,chest:p.chest,neck:head.position,turn:p.turn,hips:p.action.hips,tilt:p.action.tilt,limbs:joints})
     const axis = p.racket.clone().sub(p.wrist).normalize()
     racket.position.copy(p.racket)
     racket.quaternion.copy(p.rotation)
