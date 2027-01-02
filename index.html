@@ -135,6 +135,7 @@ header :focus-visible { outline:3px solid #d8f036; outline-offset:3px }
 <li><b>自分を動かせる範囲</b>　コートに白く囲んで示します。陣形練習とレシーブの1球目の前は、最初の立ち位置から2mまで。ラリー中は、今の位置から次の打球までに走って止まれる所まで。相手が打つ前は、中央への深い球が届くまでの時間で見積もります。2mという距離に出典はありません。</li>
 <li><b>反応にかかる時間</b>　0.17〜0.25秒で、動いている最中ほど長くなります。スプリットの設定が「早い」「遅い」「なし」のときは、自分だけ0.09秒、0.18秒、0.26秒延びます。</li>
 <li><b>届く高さと打点の選び方</b>　届くのは約2.7mまで。打点は届く限界ではなく余裕のある点を選び、ボレーは最初に届いてから0.08秒以内、バウンド後は最後まで待てるとしています。</li>
+<li><b>フォアとバックの選び方</b>　全員を右利きとし、体の横に約0.5〜0.6m空けて打てる位置へ動きます。負担がほぼ同じで時間があればフォア、バック側へ離れた球や時間のない球はバックを選びます。間隔と選ぶ基準は近似です。</li>
 <li><b>前衛の前後の位置</b>　守るときはネットから約5.8m、ふつうは約3.2m、詰めるときは約2.2m。〔2〕の「前へ」「下がる」の量にあたります。</li>
 <li><b>縮尺</b>　1m＝約32単位。姿勢の分類は近似です。</li>
 </ul>
@@ -146,7 +147,7 @@ header :focus-visible { outline:3px solid #d8f036; outline-offset:3px }
 <li>ロブの頻度。集計が見つかっていません。</li>
 <li>陣形練習の「点検」。ボレーなら先に触れる側、バウンド後なら余裕のある側が取るというこのツールの計算で、理論として断定するものではありません。</li>
 </ul>
-<p><b>扱っていないもの。</b> 風、回転、利き手、フォーム、体の正面へのサーブで窮屈になる効果、相手のフォールト、実際の勝率。88方向の帯は深い通常球を等間隔に試した範囲で、ロブや浅い球は含みません。</p>
+<p><b>扱っていないもの。</b> 風、回転、左利き、フォーム、体の正面へのサーブで窮屈になる効果、相手のフォールト、実際の勝率。88方向の帯は深い通常球を等間隔に試した範囲で、ロブや浅い球は含みません。</p>
 <p><b>勝ち負けの数の読み方。</b> 自分の打球はサーブ以外ミスしない設定なので、ラリーが長くなる陣形ほど相手のミスによる得点が増えます。陣形ごとの勝ち負けの数を、陣形の優劣として読まないでください。</p></details>
 </div></main>
 <script src="vendor/three/three.min.js"></script>
@@ -248,35 +249,87 @@ const ceiling=86
 function lag(i){return (i===role?splitDelay():0)+(.17+Math.min(.075,mag(vel[i]||zero())/2000))/skill(i)}
 function zone(i,xy){return [cl(xy[0],i<2?34:470,i<2?430:866),cl(xy[1],39,461)]}
 // A receive path starts with a braking interval, then accelerates toward the predicted contact.
-function chase(pos,v,target,delay,sec,cap,acc){
- let coast=Math.min(sec,delay),d=coast*(1-.35*coast/delay)
- let x=pos[0]+v[0]*d,y=pos[1]+v[1]*d,vx=v[0]*(1-.7*coast/delay),vy=v[1]*(1-.7*coast/delay)
- let t=Math.max(0,sec-delay),dx=target[0]-x,dy=target[1]-y
+// secは打点までの全時間、elapsedは途中の時刻。計画はsecだけで決まるので、途中の位置も同じ一本の経路に乗る。
+function chase(pos,v,target,delay,sec,cap,acc,elapsed=sec){
+ let coast=Math.min(sec,delay,elapsed),r=coast/(delay||1),d=coast*(1-.35*r)
+ let x=pos[0]+v[0]*d,y=pos[1]+v[1]*d,vx=v[0]*(1-.7*r),vy=v[1]*(1-.7*r)
+ let t=Math.max(0,sec-delay),now=cl(elapsed-delay,0,t),dx=target[0]-x,dy=target[1]-y
  let k=Math.min(cap/Math.max(.001,Math.hypot(dx,dy)),1/Math.max(.001,t*.82))
- let ax=dx*k-vx,ay=dy*k-vy,b=Math.max(.00001,Math.hypot(ax,ay)/acc),u=Math.min(t,b),w=(u*.5+t-u)*u/b
- return {q:[x+vx*t+ax*w,y+vy*t+ay*w],v:[vx+ax*u/b,vy+ay*u/b],goal:target,delay,cap,acc,sec}
+ let ax=dx*k-vx,ay=dy*k-vy
+ // 加速度と速度の上限内でちょうど着けるなら、目標を追い越さない速度を解く。
+ let sx=dx-vx*t,sy=dy-vy*t,s=Math.hypot(sx,sy),root=t*t-2*s/acc
+ if(root>=0){
+  let gain=acc*(t-Math.sqrt(root))/(s||1)
+  if(Math.hypot(vx+sx*gain,vy+sy*gain)<=cap){ax=sx*gain;ay=sy*gain}
+ }
+ let b=Math.max(.00001,Math.hypot(ax,ay)/acc),u=Math.min(now,b),w=(u*.5+now-u)*u/b
+ return {q:[x+vx*now+ax*w,y+vy*now+ay*w],v:[vx+ax*u/b,vy+ay*u/b],goal:target,delay,cap,acc,sec}
+}
+function contactAt(i,pos,v,body,elapsed){
+ return zone(i,chase(pos,v,body.goal,body.delay,body.sec,body.cap,body.acc,cl(elapsed,0,body.sec)).q)
+}
+// 右利き。体の横と前に空ける間隔。低い球と高い球は腕の届く範囲が狭いので近づく。
+function contactSpace(side,volley,tight){
+ if(tight)return side==='back'?[14,6]:[15,6]
+ if(volley)return side==='back'?[15,10]:[17,10]
+ return side==='back'?[17,8]:[20,7]
+}
+const backWeight=volley=>volley?.08:.16
+// 選ぶときだけ使う負担。バックには小さな不利、フォアにはバック側の球へ回り込む距離に応じた不利を付ける。
+const sideCost=(i,pos,X,side,weight)=>side==='back'?weight:Math.max(0,(pos[1]-X[1])*direction(i))/400
+function planContact(i,pos,v,X,height,seconds,delay,cap,acc,options={}){
+ const {manual=null,overhead=false,volley=false,pace=cap}=options
+ if(height>ceiling||height<5)return
+ const dir=direction(i),reach=height>67?21:height<16?23:32,free=Math.max(0,seconds-delay)
+ if(!manual){
+  // 全力で直進しても届かない球は、両候補を計算する前に除く。
+  const coast=Math.min(seconds,delay),d=coast*(1-.35*coast/(delay||1))
+  const run=Math.min(cap*free,mag(v)*.3*free+.5*acc*free*free)
+  if(Math.hypot(X[0]-pos[0]-v[0]*d,X[1]-pos[1]-v[1]*d)>reach+run+.001)return
+ }
+ const attempt=(goal,wanted)=>{
+  const body=chase(pos,v,goal,delay,seconds,cap,acc),at=zone(i,body.q),gap=D(at,X)
+  if(gap>reach)return
+  const lateral=(X[1]-at[1])*dir
+  if(wanted&&(wanted==='fore'?lateral:-lateral)<=0)return
+  const side=wanted||(!overhead&&lateral<0?'back':'fore')
+  const [wide,front]=contactSpace(side,volley,reach<32),natural=overhead?0:Math.hypot(wide,front)
+  // 自然な間隔は負担にせず、そこから遠いか、体に近すぎて窮屈な分だけを数える。
+  const far=cl((gap-natural)/(reach-natural),0,1),crowd=overhead?0:cl(1-Math.abs(lateral)/(wide*.6),0,1)
+  const stress=cl(.46*far+.2*crowd+.45*mag(body.v)/pace+.1*(height<16||height>65),0,1)
+  return {side,at,body,stress}
+ }
+ if(manual||overhead)return attempt(manual||X)
+ const plan=side=>{
+  const [wide,front]=contactSpace(side,volley,reach<32)
+  return attempt(zone(i,[X[0]-dir*front,X[1]-dir*(side==='back'?-wide:wide)]),side)
+ }
+ const fore=plan('fore'),back=plan('back')
+ if(!fore||!back)return fore||back||attempt(X)
+ const weight=backWeight(volley)*cl((free-.25)/.5,0,1)
+ return fore.stress+sideCost(i,pos,X,'fore',weight)<=back.stress+sideCost(i,pos,X,'back',weight)?fore:back
 }
 function intercept(i,pos,f,wait=lag(i),manual=null){
  let v=f.vel?.[i]||vel[i],cap=157*skill(i)
  let start=Math.max(0,(450-f.a[0])/(f.b[0]-f.a[0]))
  if(f.net&&i%2)return
- let best,until=Infinity,rush=0
+ let best,bestCost,until=Infinity,rush=0
  for(let n=Math.ceil(Math.max(start,f.net?f.bounce:0)*84);n<=84;n++){
   let u=n/84,X=f.xy?f.xy(u):mix(f.a,f.b,u),t=f.sec*u,ht=f.z(u)
   if(t>until)break
   if(fwd(i,X[0])>443||ht>ceiling||ht<5||D(pos,X)>cap*t+36)continue
   let back=fwd(i,X[0])<fwd(i,pos[0])-20,retreat=f.lob&&back&&i%2
-  let reach=ht>67?21:ht<16?23:32
-  let path=chase(pos,v,manual||X,wait+(retreat?.13:0),t,cap*(retreat?.61:back?.81:1),190*skill(i))
-  let at=zone(i,path.q),gap=D(at,X)
-  if(gap>reach)continue
-  let strain=cl(.46*gap/reach+.45*mag(path.v)/cap+.1*(ht<16||ht>65),0,1)
+  let overhead=ht>60&&u<f.bounce,volley=u<f.bounce&&!overhead
+  let plan=planContact(i,pos,v,X,ht,t,wait+(retreat?.13:0),cap*(retreat?.61:back?.81:1),190*skill(i),{manual,overhead,volley,pace:cap})
+  if(!plan)continue
+  let strain=plan.stress
   // 動かずに打てるサーブは、移動だけで測ると速くても余裕のある打点になる。サーブは届くまでの時間が短いほど苦しいとして、下限を置く。
   if(f.net){if(!best)rush=.85*cl((1-t*.8)/.38,0,1);strain=Math.max(strain,rush)}
-  let hit={i,t,X,at,stress:strain,overhead:ht>60&&u<f.bounce,bounced:u>=f.bounce,height:ht,body:path}
+  let hit={i,t,X,at:plan.at,side:plan.side,stress:strain,overhead,bounced:u>=f.bounce,height:ht,body:plan.body}
+  let cost=strain+(manual||overhead?0:sideCost(i,pos,X,plan.side,backWeight(volley)))
   // 届く限界で飛びつくと基準の位置でも毎回苦しい打点になる。ボレーは最初に届いてから0.08秒以内、バウンド後は最後まで、余裕のある打点を選ぶ。サーブも同じで、最初に届いた点で打たせると、遅いサーブでも速いサーブと同じ苦しさになる。
   if(!best&&u<f.bounce)until=t+.08
-  if(!best||strain<best.stress)best=hit
+  if(!best||cost<bestCost){best=hit;bestCost=cost}
  }
  return best
 }
@@ -674,7 +727,8 @@ function strokeMotion(i){
  const received=hitting&&prev?.receiver?.i===i
  const serve=hitting&&serving(),high=serve||(next?next.overhead:hitting&&heavy)
  const target=next?next.X:moving?travel.a:ball,base=next?next.at:p[i]
- const side=(next||hitting)&&!high&&(target[1]-base[1])*direction(i)<0?'back':'fore'
+ const planned=next?.side||(received?prev.receiver.side:'')
+ const side=high||!(next||hitting)?'fore':planned||((target[1]-base[1])*direction(i)<0?'back':'fore')
  const lift=hitting&&(moving?travel.lob:lob)
  const volley=!high&&!lift&&(next?!next.bounced:hitting&&(prev?prev.stop<prev.bounce:fwd(i,base[0])>289))
  const returning=next?serving():hitting&&count===1
@@ -691,7 +745,7 @@ function strokeMotion(i){
  const strike=hitting&&elapsed>0?1-elapsed/(volley?.21:.11):1-(impact-u)/(volley?.4:.14)
  const speed=next?mag(next.body.v):mag(vel[i])
  const gap=D(target,base)
- const stretch=cl((gap-18)/14,0,1)
+ const stretch=cl((gap-22)/10,0,1)
  const rush=cl((speed-65)/85,0,1)
  const strain=serve||!(next||hitting)?0:Math.max(stretch,rush*.85,cl(((next?next.stress:pressure)-.45)*2,0,1))
  return {u,side,serve,high,volley,lift,returning,target,base,height:next?next.height:serve?84:contact,
@@ -1077,7 +1131,7 @@ function earned(f,z,sec){
  let me=names(h),m=d=>(d/32).toFixed(1)+'m'
  if(z){
   let who=names(z.i),odds='このツールの計算では、この打点からは約'+Math.round(slip(z)*100)+'%がミスになります。',moved=D(p[z.i],z.at),gap=D(z.at,z.X)
-  let facts=[moved>48?z.t.toFixed(2)+'秒で'+m(moved)+'動いた':'',z.overhead?'頭上の球だった':'',gap>20?'球が体から'+m(gap)+'離れていた':'',z.height<16?'膝より低い打点だった':'',mag(z.body.v)>80?'止まりきる前に打った':''].filter(Boolean).join('、')
+  let facts=[moved>48?z.t.toFixed(2)+'秒で'+m(moved)+'動いた':'',z.overhead?'頭上の球だった':'',gap>25?'球が体から'+m(gap)+'離れていた':'',z.height<16?'膝より低い打点だった':'',mag(z.body.v)>80?'止まりきる前に打った':''].filter(Boolean).join('、')
   if(z.stress>.5)return me+'の球'+(z.stress>.72?'が、'+who+'を苦しい打点に追い込みました':'で、'+who+'は余裕の少ない打点から打つことになりました')+(facts?'（'+facts+'）':'')+'。'+odds
   return '相手のミスによる得点です。'+who+'は余裕のある打点で打っていて、配球で崩したとは言えません。'+odds
  }
@@ -1154,7 +1208,7 @@ let outgoing=recoverPaths(team(old),end,sec,z);if(old>1)homes=outgoing.targets
 let route=p.map((q,i)=>{
  if(i===z?.i){
   let b=z.body
-  return {q:z.at,v:b.v,at:u=>zone(i,chase(q,vel[i],b.goal,b.delay,sec*u,b.cap,b.acc).q)}
+  return {q:z.at,v:b.v,at:u=>contactAt(i,q,vel[i],b,sec*u)}
  }
  return team(i)===side?partnerCover(i,z,f,sec):outgoing.runs[i%2]
 })
