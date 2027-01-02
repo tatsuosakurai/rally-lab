@@ -3,6 +3,57 @@ const assert = require('node:assert/strict')
 const { pathToFileURL } = require('node:url')
 const { chromium } = require('playwright-core')
 
+async function checkMotion(page) {
+  const result = await page.evaluate(() => {
+    // 描画の速さにかかわらず、踏み込みとインパクトを同じ時刻で比べる。
+    let advance
+    const request = window.requestAnimationFrame
+    window.requestAnimationFrame = callback => { advance = callback }
+    performance.now = () => 0
+    function shot(name) {
+      $('scenario').value = name
+      $('scenario').onchange()
+      const ready = playerPose(p[h],h)
+      play()
+      const at = ms => {
+        advance(ms)
+        return playerPose(frame[0][h],h)
+      }
+      const duration = travel.lead * 1000
+      const loading = at(duration / 2)
+      const hit = at(duration)
+      const target = [direction(h)*(ball[1]-p[h][1]), serving()?84:contact, direction(h)*(p[h][0]-ball[0])]
+      const gap = Math.hypot(...hit.racket.map((v,i) => v-target[i]))
+      return { ready, loading, hit, gap }
+    }
+    try {
+      const fore = shot('short'), low = shot('low'), serve = shot('match')
+      const feed = shot('formation')
+      const split = mode => {
+        $('split').value = mode
+        return playerPose(p[role],role).hip[1]
+      }
+      advance(travel.lead*1000-40)
+      const hop = split('ok') > split('none')
+      advance(travel.lead*1000+55)
+      const land = split('ok') < split('none')
+      return {
+        turns: Math.abs(fore.ready.turn + Core.poseAt(.4).trunk*Math.PI/180) < .001,
+        shifts: fore.ready.hip[0] > 0 && fore.hit.hip[0] < 0 && fore.hit.head[0] === fore.hit.hip[0],
+        steps: fore.loading.limbs[0].ankle[2] < fore.ready.limbs[0].ankle[2],
+        volley: low.ready.hip[1] < fore.ready.hip[1] && low.ready.racket[1] < 16 && low.hit.hip[2] < low.ready.hip[2],
+        extends: serve.loading.hip[1] < serve.ready.hip[1] && serve.hit.hip[1] > serve.ready.hip[1],
+        contacts: [fore,low,serve,feed].every(s => s.gap < 1),
+        hop, land
+      }
+    } finally {
+      window.requestAnimationFrame = request
+      delete performance.now
+    }
+  })
+  for (const [key,ok] of Object.entries(result)) assert.ok(ok, '陣形の身体操作 ' + key)
+}
+
 async function checkCourt(browser, width, height) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: width < 740 })
   const errors = []
@@ -29,8 +80,8 @@ async function checkCourt(browser, width, height) {
     const pixelsPerUnit = $('world').getBoundingClientRect().height / 500
     function diameter(x, options = {}) {
       const { radius } = engine.draw({
-        players: p, starts: p, focus: p[role], position: [x, 250], origin: [830, 250],
-        height: 36, elapsed: 0, moving: false, toss: 1
+        players: p, poses: p.map(playerPose), focus: p[role], position: [x, 250], origin: [830, 250],
+        height: 36, elapsed: 0, moving: false
       }, { ...settings, ...options })
       return radius * 2 * pixelsPerUnit
     }
@@ -51,8 +102,8 @@ async function checkCourt(browser, width, height) {
     const gl = $('world').getContext('webgl2')
     function sample(elapsed) {
       const { center: [x, y], radius } = engine.draw({
-        players: p, starts: p, focus: p[role], position: [360, 250], origin: [800, 135],
-        moving: true, height: 70, elapsed, toss: 1
+        players: p, poses: p.map(playerPose), focus: p[role], position: [360, 250], origin: [800, 135],
+        moving: true, height: 70, elapsed
       }, settings)
       const scale = gl.drawingBufferHeight / 500
       const r = Math.floor(radius * scale * .65)
@@ -113,6 +164,7 @@ async function checkCourt(browser, width, height) {
   await click('#go')
   await finish()
   assert.ok(await read(() => !court.innerHTML.includes('NaN') && !$('go').disabled))
+  if (width > 740) await checkMotion(page)
   assert.deepEqual(errors, [])
   await page.close()
   console.log(width + 'x' + height + ' WebGL passed')
@@ -127,6 +179,7 @@ async function main() {
     await page.route('**/three.min.js', route => route.abort())
     await page.goto(pathToFileURL('index.html').href)
     assert.ok(await page.evaluate(() => !engine && $('world').hidden && court.querySelector('polygon')))
+    await checkMotion(page)
     console.log('SVG fallback passed')
   } finally {
     await browser.close()

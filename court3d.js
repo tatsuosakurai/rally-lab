@@ -134,69 +134,40 @@ function createCourt3D(canvas, svg) {
       }
     }
     const handle = joint(1, navy)
-    const sides = [-1, 1].map(sign => ({
-      sign, thigh: joint(3.5, navy), shin: joint(2.15, skin), sock: joint(2.4, white),
+    const sides = [-1, 1].map(() => ({
+      thigh: joint(3.5, navy), shin: joint(2.15, skin), sock: joint(2.4, white),
       sleeve: joint(2.9, kit), forearm: joint(1.95, skin),
       shoe: part(sphere, white, [3, 2, 5.4], [0, 0, 0])
     }))
-    const V = (x, y, z) => new T.Vector3(x, y, z)
-    return (data) => {
-      const { players, starts, hitter, serving, overhead, elapsed, toss, moving } = data
-      const q = players[i], from = starts[i]
-      const distance = Math.hypot(q[0] - from[0], q[1] - from[1])
-      const stride = moving ? Math.min(1, distance / 9) * Math.sin(distance / 9) : 0
-      const winding = i === hitter && (serving || overhead)
-      const swing = i === hitter && moving && toss >= 1 ? Math.min(1, elapsed / .27) : 0
-      const hit = i === hitter && (!moving || swing < 1)
-      const twist = hit ? (swing - .4) * 1.52 : 0
-      // 正面に来た球と顔が重ならないよう、足の位置を保ったまま打点の逆側へ上体を傾ける。
-      const lateral = (data.origin[1] - from[1]) * (i < 2 ? 1 : -1)
-      const lean = hit && !winding ? (lateral < 0 ? 1 : -1) * Math.max(0, 10 - Math.abs(lateral)) * (1 - swing) : 0
-      const lift = 23 + 2 * Math.abs(stride) + (winding && hit ? 3 : 0)
-      body.position.copy(world(q))
-      body.rotation.y = (i < 2 ? 0 : Math.PI) + .18 * (q[1] - 250) / 176
-      hip.position.set(lean * .25, lift, 0)
-      chest.position.set(lean * .55, lift + 9, -2)
-      chest.rotation.set(-.18, twist, -lean / 30)
-      head.position.set(lean, lift + 22, -4)
-      for (const { sign: s, thigh, shin, sock, shoe, sleeve, forearm } of sides) {
-        const sideStep = Math.abs(q[1] - from[1]) > Math.abs(q[0] - from[0])
-        const foot = V(s * (10 + (sideStep ? 7 : 2) * stride), 2 + Math.max(0, s * stride) * 6, s * stride * (sideStep ? 4 : 12))
-        const knee = V(s * 8, lift * .56 + Math.max(0, s * stride) * 4, -6 + s * stride * 6)
-        thigh(V(hip.position.x + s * 4, lift, 0), knee)
-        shin(knee, foot)
-        sock(foot.clone().lerp(knee, .38), foot)
-        shoe.position.copy(foot)
-        shoe.position.z -= 2
-        const shoulder = V(lean * .8 + s * 7 * Math.cos(twist), lift + 15, -3 - s * 7 * Math.sin(twist))
-        let wrist = V(s * 8, lift + 8, -16 + s * stride * 5)
-        if (hit && s > 0) {
-          const angle = .55 - swing * 2
-          wrist = winding ? V(9, lift + 30 - swing * 17, -4 - swing * 11)
-            : V(5 + 15 * Math.sin(angle), lift + 10 + swing * 7, -3 - 15 * Math.cos(angle))
-        } else if (hit && winding) wrist = V(-10, lift + 24 + toss * 8 - swing * 22, -9)
-        const impact = hit && s > 0 && moving && toss >= 1 ? Math.max(0, 1 - elapsed / .16) : 0
-        const target = impact ? body.worldToLocal(world(data.origin, data.contact).clone()) : null
-        if (impact) {
-          const reach = target.clone().sub(shoulder)
-          reach.setLength(Math.min(20, Math.max(5, reach.length() - 15)))
-          wrist.lerp(reach.add(shoulder), impact)
-        }
-        const elbow = shoulder.clone().lerp(wrist, .5).add(V(s * 5, -3, 1))
-        sleeve(shoulder, elbow)
-        forearm(elbow, wrist)
-        if (s > 0) {
-          const axis = winding && hit ? V(.2, 1 - swing * 1.6, -swing) :
-            hit ? V(1 - swing * 2, .42, -.45) : V(.4, .9, -.4)
-          axis.normalize()
-          if (impact) axis.lerp(target.sub(wrist).normalize(), impact).normalize()
-          frame.position.copy(wrist).addScaledVector(axis, 15)
-          handle(wrist, wrist.clone().addScaledVector(axis, 8))
-          frame.quaternion.setFromUnitVectors(up, axis)
-          strings.position.copy(frame.position)
-          strings.quaternion.copy(frame.quaternion)
-        }
+    const V = point => new T.Vector3(...point)
+    return ({players,poses}) => {
+      const {hip:hips,shoulders,head:face,turn,limbs,racket} = poses[i]
+      body.position.copy(world(players[i]))
+      body.rotation.y = i < 2 ? 0 : Math.PI
+      hip.position.fromArray(hips)
+      hip.rotation.y = turn * .45
+      chest.position.copy(V(hips).lerp(V(shoulders), .5))
+      chest.quaternion.setFromUnitVectors(up,V(shoulders).sub(V(hips)).normalize())
+      chest.rotateY(turn)
+      head.position.fromArray(face)
+      head.rotation.y = turn * .3
+      for (const [j, {thigh, shin, sock, shoe, sleeve, forearm}] of sides.entries()) {
+        const {thigh:start,knee,ankle,toe,shoulder,elbow,wrist} = limbs[j]
+        thigh(V(start), V(knee))
+        shin(V(knee), V(ankle))
+        sock(V(ankle), V(ankle).lerp(V(knee), .38))
+        shoe.position.fromArray(ankle)
+        shoe.rotation.y = toe
+        shoe.translateZ(-2)
+        sleeve(V(shoulder), V(elbow))
+        forearm(V(elbow), V(wrist))
       }
+      const hand = V(limbs[1].wrist)
+      frame.position.fromArray(racket)
+      handle(hand, hand.clone().lerp(frame.position, .54))
+      frame.quaternion.setFromUnitVectors(up, V(racket).sub(hand).normalize())
+      strings.position.copy(frame.position)
+      strings.quaternion.copy(frame.quaternion)
     }
   }
   const actors = [0, 1, 2, 3].map(athlete)
