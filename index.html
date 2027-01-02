@@ -203,7 +203,7 @@ function serveReady(){
  $('follow').className=auto?'on':'';$('stay').className=!auto&&D(goal,p[role])<1?'on':''
  render()
 }
-const guideStroke='stroke-width=".35" vector-effect="non-scaling-stroke"'
+const guideStroke='stroke-width=".45" vector-effect="non-scaling-stroke"'
 function arc(f,to,three,old=false){
  if(!f)return ''
  let coords=u=>{let q=f.xy?f.xy(u):mix(f.a,f.b,u);return three?project(q,f.z(u)):q}
