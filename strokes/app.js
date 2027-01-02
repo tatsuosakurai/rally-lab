@@ -107,11 +107,12 @@
   // 横から見た図は、左利きなら反対側から見た姿になるので反転しない。
   function serveFigure(u, style = 'loose', entry) {
     const pose = servePose(u, style);
+    const lob = style.startsWith('lob');
     const points = [];
-    if (!['toss', 'point'].includes(style) && u <= 1) for (let v = 0.5; v <= u; v += 0.01) points.push(at(servePose(v, style).tip));
-    const steps = Core.sideSteps(u, style);
-    const rear = [112 + pose.shift + steps.rear, 306 - steps.lift - steps.landing];
-    const front = [180 + pose.shift + steps.front, 306 - steps.landing];
+    if (!['toss', 'point'].includes(style) && u <= 1) for (let v = lob ? .4 : .5; v <= u; v += 0.01) points.push(at(servePose(v, style).tip));
+    const steps = lob ? null : Core.sideSteps(u, style);
+    const rear = pose.feet?.[1] || [112 + pose.shift + steps.rear, 306 - steps.lift - steps.landing];
+    const front = pose.feet?.[0] || [180 + pose.shift + steps.front, 306 - steps.landing];
     if (entry) {
       const target = servePose(Math.max(0, entry.end), style).shift;
       const move = target * (1 - entry.z / entry.startZ) - pose.shift - entry.z;
@@ -120,13 +121,14 @@
         pose[key][1] -= entry.y;
       }
       for (const [foot, t, x] of [[front, entry.left, 180], [rear, entry.right, 112]]) {
-        foot[0] = (x - entry.startZ) * (1 - t) + (x + target) * t;
+        const planted = lob ? foot[0] - pose.shift : x;
+        foot[0] = (x - entry.startZ) * (1 - t) + (planted + target) * t;
         foot[1] -= entry.hop + 12 * Math.sin(Math.PI * t);
       }
       pose.weight = {left:'front',right:'back'}[entry.weight] || entry.weight;
     }
-    if (!['toss','point'].includes(style)) {
-      const stroke = style.startsWith('lob') ? 'lob' : style.startsWith('smash') ? 'smash' : 'serve';
+    if (!lob && !['toss','point'].includes(style)) {
+      const stroke = style.startsWith('smash') ? 'smash' : 'serve';
       const { arm } = Core.bodyAction(u, stroke, style === 'smash-late' ? 'tense' : style);
       const target = [pose.shoulder[0] - arm[2]/.86, pose.shoulder[1] - arm[1]/.86];
       if (stroke === 'serve' && u < .5 && pose.ball) {
@@ -835,20 +837,20 @@
       view: '横から見た動きです。右がネット側です。',
       figure: (u, style) => serveFigure(u, { loose: 'lob', back: 'lob-back', tense: 'lob-flat' }[style]),
       start: 0.4,
-      styles: [['loose', '持ち上げる'], ['back', '下がって打つ'], ['tense', '前へ振る']],
+      styles: [['loose', '持ち上げる'], ['back', '下がって打つ'], ['tense', '失敗例・低い球']],
       explain: {
-        loose: 'ひざを曲げて球の下へ入り、面を少し上に向けて、下からゆっくり持ち上げます。手は頭より高い所で終わります。',
+        loose: '引きは小さく。ひざを曲げてラケットを球より低くし、体の横前で面を少し開いて、前上方へゆっくり振り抜きます。',
         back: '押し込まれたときの形です。下がった先で後ろの足に乗ったまま、同じように持ち上げます。球が空にある間に戻ります。',
         tense: '普段の強い球と同じように前へ振っています。球が低く飛び、前にいる相手に届いてしまいます。',
       },
       points: [
-        ['守りのロブは、面を開きます', 'コーチは、面を上に向けて、高さと深さを狙うよう勧めています。1球で決めるのではなく、点の取り合いに戻るための球です。'],
+        ['守りのロブは、面を開きます', 'この見本はコンチネンタルで握ります。引きを小さくして、体の横前で球をとらえます。相手の頭上を越す高さと、奥に落ちる深さを狙います。'],
         ['普段よりゆっくり、高く終えます', '大学の教材は、下から上への動きはストロークと同じで、振りはゆっくり、終わりは高くと説明しています。'],
         ['迷ったら、もっと高く上げます', '高い球ほど戻る時間が増え、相手はスマッシュを打ちにくくなります。深く落ちやすくもなります。'],
         ['攻めのロブは、速く振って回転をかけます', '相手が前に詰めたときに使う、難しいほうのロブです。先に守りのロブを安定させ、2年目の「回転を使い分ける」時期に試します。'],
         ['切って打つかどうかは、教え方が分かれます', '大学の教材は、切らずに順回転をかけるよう勧めています。面を開いて持ち上げるコーチもいます。ここでは、速く振らずに済む後者から始めます。'],
       ],
-      sources: ['tcom-lob', 'tcom-high', 'uga-lob'],
+      sources: ['sg-lob', 'tcom-lob', 'tcom-high', 'uga-lob'],
     },
     smash: {
       title: '横を向いて、下へ入る',
@@ -964,14 +966,15 @@
       if (u <= 1) return '振り抜き';
       return u < 1.98 ? '戻り' : '構え';
     };
-    let yaw = lesson.view ? 72 : 36, pitch = lesson.view ? 9 : 19;
+    const angle = state.stroke === 'lob' ? 32 : lesson.view ? 72 : 36;
+    let yaw = angle, pitch = lesson.view ? 9 : 19;
     const draw = () => {
       const u = Number(scrub.value);
       $('#motion-phase').textContent = close ? 'グリップ' : phaseAt(u);
       $('#motion-phase').hidden = close;
       if (flat) {
         const step = Core.approach(u, state.stroke, style());
-        diagram.innerHTML = u < step.end ? approachFigure(Math.max(0,u), style(), step)
+        diagram.innerHTML = u < step.end ? approachFigure(state.stroke === 'lob' ? u : Math.max(0,u), style(), step)
           : lesson.figure(Math.max(0,u), style());
       }
       else {
@@ -998,7 +1001,7 @@
       $('#grip-info').hidden = !close;
       $('#replay').textContent = close ? '全身で再生' : '見本を再生';
       if (!flat) {
-        yaw = { angle: lesson.view ? 72 : 36, front: 0, side: 90, rear: 180, grip: 42 }[view] * (state.hand === 'left' ? -1 : 1);
+        yaw = { angle, front: 0, side: 90, rear: 180, grip: 42 }[view] * (state.hand === 'left' ? -1 : 1);
         pitch = close ? -12 : view === 'angle' ? (lesson.view ? 9 : 19) : 8;
       }
       for (const button of views.querySelectorAll('button')) button.setAttribute('aria-pressed', button.dataset.view === view);

@@ -94,10 +94,18 @@ function strokeFrames(settings, style, recovery = false) {
     return { action, hip, chest, turn, shoulder, other, wrist, racket, rotation, free, shoes, weight: feet.weight }
   }
 
+  function fromLob(u, style) {
+    const p = Core.lobBody(u,style)
+    const {turn,weight,action} = p
+    const pose = {turn,weight,action,rotation:gripRotation(p.yaw,p.pitch,p.roll)}
+    for (const key of ['hip','chest','shoulder','other','wrist','free','racket']) pose[key] = V(...p[key])
+    pose.shoes = p.feet.map(({x,y,z,yaw}) => ({ankle:V(x,y,z),yaw}))
+    return pose
+  }
+
   // 横図の右をネット方向（-Z）に置く。shift は上体と球の座標に含まれている。
   function fromSide(u, style) {
-    const motion = stroke === 'lob' ? {loose:'lob', back:'lob-back', tense:'lob-flat'}[style]
-      : stroke === 'smash' ? (style === 'loose' ? 'smash' : 'smash-late') : style
+    const motion = stroke === 'smash' ? (style === 'loose' ? 'smash' : 'smash-late') : style
     const p = Core.servePose(u, motion)
     const throwing = overhead && style === 'loose'
     const reset = progress(u, 1, 2)
@@ -141,6 +149,10 @@ function strokeFrames(settings, style, recovery = false) {
     const { hit, heel, loading } = p.action
     p.point = stroke === 'smash' ? progress(u,.14,.37) * (1-progress(u,.56,.69)) : 0
     const dt = u - hit
+    if (stroke === 'lob') {
+      const flight = Core.lobBall(u,style,contact.racket.toArray())
+      p.ball = flight && V(...flight)
+    }
     // 上からの図には球がない。実際に描く面の中心を通る軌道を視線の目標にする。
     if (!vertical && u <= hit + .38) {
       const center = contact.racket
@@ -164,9 +176,11 @@ function strokeFrames(settings, style, recovery = false) {
     const eyes = p.chest.clone().add(V(0,21,-2))
     const focus = contact.racket.clone().sub(contact.chest).sub(V(0,21,-2)).normalize()
     const track = p.ball ? p.ball.clone().sub(eyes).normalize() : V(0,0,-1)
-    const lock = progress(u,hit-.17,hit-.025) * (1 - progress(u,hit+.07,hit+.32))
+    const release = stroke === 'lob' ? progress(dt,.05,.24) : progress(dt,.07,.32)
+    const lock = progress(u,hit-.17,hit-.025) * (1 - release)
     const gaze = track.lerp(focus,lock).normalize()
-    const attend = progress(u,-.5,.08) * (1 - progress(u,hit+.13,hit+.37))
+    const reset = stroke === 'lob' ? progress(dt,.32,.58) : progress(dt,.13,.37)
+    const attend = progress(u,-.5,.08) * (1 - reset)
     const yaw = Math.atan2(-gaze.x, Math.max(overhead ? .28 : .08,-gaze.z)) * attend
     const pitch = Math.asin(Math.max(-1,Math.min(1,gaze.y))) * attend
     p.look = { yaw: yaw * .78, pitch: pitch * .72, eyesX: yaw * .22, eyesY: pitch * .28 }
@@ -188,7 +202,7 @@ function strokeFrames(settings, style, recovery = false) {
     })
   }
 
-  const sample = vertical ? fromSide : fromAbove
+  const sample = stroke === 'lob' ? fromLob : overhead ? fromSide : fromAbove
   const start = recovery ? -50 : 0
   const end = Core.approach(0, stroke, style).end
   const planted = sample(Math.max(0, end), style).shoes
@@ -433,7 +447,7 @@ function createStrokeDemo(canvas, settings) {
     lastStyle = style
     lastStance = settings.stance
     frames = strokeFrames(settings, style, true)
-    start = vertical ? 50 : ['forehand','backhand'].includes(stroke) ? 40 : 0
+    start = stroke === 'lob' ? 40 : vertical ? 50 : ['forehand','backhand'].includes(stroke) ? 40 : 0
     const tips = frames.slice(start + 50,151).map(p => p.racket.clone().lerp(p.wrist,-19/p.racket.distanceTo(p.wrist)))
     trail.geometry.dispose()
     trail.geometry = new T.BufferGeometry().setFromPoints(tips.slice(1).flatMap((point,i) => [tips[i],point]))

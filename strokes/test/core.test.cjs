@@ -542,6 +542,58 @@ test('リターンの見本は、飛ばずに動いて構えへ戻り、運ぶ�
   }
 });
 
+test('ロブの入球は助走中も動き、床で一度だけ弾んで横前の打点まで進む', () => {
+  for (const [style, motion] of [['loose','lob'], ['back','lob-back'], ['tense','lob-flat']]) {
+    const frames = demo('lob', style, 'two', 'square', true);
+    const hit = frames[110];
+    assert.ok(hit.racket.x > hit.hip.x + 55 && hit.racket.z < hit.hip.z - 30);
+    assert.ok(hit.racket.distanceTo(hit.ball) < 1e-6);
+    assert.equal(frames[90].ball.y, 4.6);
+    assert.ok(Math.abs(servePose(.4,motion).ball[1] + 7 - 323) < .1);
+    assert.ok(servePose(-.5,motion).ball[0] > servePose(0,motion).ball[0]);
+    for (const [i,p] of frames.entries()) {
+      if (i <= 150) assert.ok(p.ball);
+      if (!p.ball) continue;
+      assert.ok(p.ball.y >= 4.6 && p.wrist.distanceTo(p.shoulder) <= 56, style);
+      if (!i) continue;
+      const prev = frames[i-1].ball;
+      assert.ok(i <= 110 ? p.ball.z > prev.z : p.ball.z < prev.z, style);
+      if (i <= 110) assert.equal(p.ball.x, hit.ball.x);
+      if (i > 38 && i <= 110) assert.ok(i <= 90 ? p.ball.y < prev.y : p.ball.y > prev.y);
+    }
+  }
+});
+
+test('守りのロブはひざを伸ばし、開いた面を前上方に運び、後退時は踏み替えて戻る', () => {
+  const flat = demo('lob','tense');
+  for (const style of ['loose','back']) {
+    const frames = demo('lob',style,'two','square',true);
+    const [low, hit, end] = [90,110,150].map(i => frames[i]);
+    assert.ok(low.wrist.y < low.hip.y && low.hip.y < hit.hip.y);
+    assert.ok(low.racket.y < hit.racket.y - 20 && low.racket.z < low.hip.z + 10);
+    for (let i = 105; i <= 115; i++) {
+      const p = frames[i], prev = frames[i-1];
+      assert.ok(p.racket.z < prev.racket.z && p.racket.y > prev.racket.y);
+      assert.ok(face(p).y > .35 && face(p).z < -.75);
+    }
+    assert.ok(end.wrist.y > end.chest.y + 35 && end.ball.y > flat[100].ball.y + 150);
+    assert.equal(hit.weight, style === 'back' ? 'right' : 'left');
+    assert.equal(require('../core.js').gripFor({stroke:'lob'},style).grip,'continental');
+    if (style === 'back') {
+      for (const [i,foot] of [[175,0],[225,1]]) {
+        assert.equal(frames[i].weight, foot ? 'left' : 'right');
+        assert.ok(frames[i].shoes[foot].sole > 8);
+        assert.ok(frames[i].shoes[1-foot].sole < .01);
+      }
+    }
+    for (let i=151; i<frames.length; i++) {
+      frames[i].shoes.forEach((s,j) => {
+        if (s.sole < .01) assert.ok(Math.abs(s.ankle.z - frames[i-1].shoes[j].ankle.z) < .1);
+      });
+    }
+  }
+});
+
 test('ロブの見本では、球より低い所から面を上に向けて当て、頭より高く終える', () => {
   for (const style of ['lob', 'lob-back']) {
     const [low, hit, end] = [0.5, 0.6, 1].map((u) => servePose(u, style));

@@ -588,6 +588,7 @@
   const SOURCES = {
     'tcom-lob': { title: 'Tennis.com：コーチが教えるロブ', url: 'https://www.tennis.com/news/articles/master-every-stroke-lob' },
     'tcom-high': { title: 'Tennis.com：ロブは高く上げる', url: 'https://tennis.com/news/articles/tip-hit-your-lobs-higher' },
+    'sg-lob': { title: 'ActiveSG：守りのロブの準備と振り抜き', url: 'https://www.activesgcircle.gov.sg/learn/tennis/how-to-execute-a-tennis-lob' },
     'uga-lob': { title: 'ジョージア大学の教材：スマッシュとロブ', url: 'https://open.online.uga.edu/tennis/chapter/smashandlob' },
     'lta-return': { title: '英国テニス協会：リターンの基本', url: 'https://www.lta.org.uk/play/tennis-tips-and-techniques/simple-steps-to-improve-your-return-of-serve/' },
     'tcom-return': { title: 'Tennis.com：コーチが教えるリターン', url: 'https://tennis.com/news/articles/master-every-stroke-return-of-serve' },
@@ -868,32 +869,76 @@
   const SMASH_TOP = { lean: -4, toss: 22, upper: 270, fore: -10, racket: 15, weight: 'back' };
   const SMASH_READY = { lean: 0, toss: 110, upper: 140, fore: 60, racket: 40, weight: 'both' };
   const SMASH_BACK = { lean: 0, toss: 110, upper: 500, fore: 60, racket: 40, weight: 'both', ball: null };
-  const LOB_READY = { lean: 0, toss: 110, upper: 140, fore: 60, racket: 40, weight: 'both', ball: null };
+  // ロブは右手側へ張り出す。横図から奥行きを復元すると打点が脚と重なるため、立体から横図を作る。
+  function lobBody(u, style) {
+    const retreat = style === 'back', flat = style === 'tense';
+    const phase = (a,b) => ease((u-a)/(b-a));
+    const set = phase(0,.4), recover = phase(1,2);
+    const turn = (-.86 * set + (flat ? 1.3 : .99) * phase(.4,.83)) * (1-recover);
+    const action = bodyAction(u, 'lob', style, turn);
+    const load = phase(0,.43) * (1-phase(.43,.77));
+    const shift = retreat ? 38 * (set-recover) : 0;
+    const transfer = retreat ? 1.5 : .53;
+    const weight = u < .18 || u >= 2 ? 'both' : u < transfer ? 'right' : 'left';
+    const hip = [(retreat ? 10 : 5)*load, 86-21*load, shift + 5*load - 7*phase(.45,.84)*(1-recover)];
+    const chest = [hip[0]+4*load, hip[1]+48, hip[2]-7-6*load];
+    const add = (a,b) => a.map((v,i) => v+b[i]);
+    const shoulder = add(chest,[23*Math.cos(turn),23*Math.sin(action.tilt),-23*Math.sin(turn)]);
+    const other = chest.map((v,i) => 2*v-shoulder[i]);
+    // 手首の肩からの位置と、柄の水平方向・傾き・面のひねり（度）。打点をまたいで一続きに運ぶ。
+    const ready = [-17,-17,-24, -8,-65,-78];
+    const low = [15,-51,-16, -100,-116,flat ? -83 : -60];
+    const through = flat ? [9,-22,-48, -51,-97,-85] : [11,-8,-52, -58,-96,-59];
+    const finish = flat ? [-22,6,-39, 12,-71,-93] : [-8,43,-30, -31,-52,-65];
+    const sweep = phase(.44,.78);
+    const follow = phase(.67,1);
+    const [x,y,z,yaw,pitch,roll] = ready.map((v,i) =>
+      mix(mix(mix(mix(v,low[i],set),through[i],sweep),finish[i],follow),v,recover));
+    const rad = Math.PI/180;
+    const axis = [Math.sin(yaw*rad)*Math.sin(pitch*rad), Math.cos(pitch*rad), Math.cos(yaw*rad)*Math.sin(pitch*rad)];
+    const wrist = add(shoulder,[x,y,z]);
+    const along = length => add(wrist,axis.map(v => v*length));
+    const support = along(21);
+    const free = add(other,action.arm).map((v,i) => mix(support[i],v,action.reach));
+    const feet = [0,1].map(i => {
+      const reset = i ? phase(1.5,2) : phase(1,1.5);
+      const step = phase(.67,1);
+      const travel = retreat ? 38*(set-reset) : i ? -23*(step-reset) : 0;
+      const lift = retreat ? 10*Math.sin(Math.PI*reset) : i ? 8*Math.sin(Math.PI*(step-reset)) : 0;
+      return { x:i ? 22 : -22, z:(i ? 23 : -23)+travel, y:8+lift, yaw:i ? -.95+.59*phase(.52,1)*(1-reset) : -.28 };
+    });
+    return {hip,chest,turn,action,shoulder,other,wrist,free,feet,weight,shift,
+      yaw:yaw*rad,pitch:pitch*rad,roll:roll*rad,racket:along(48),tip:along(67),throat:along(27)};
+  }
+
+  function lobBall(u, style, [x,y,z]) {
+    const dt = u-.6, bounce = u-.4;
+    const flat = style === 'tense';
+    if (dt > .65) return null;
+    if (dt > 0) return [x, y+(flat ? 220 : 790)*dt-410*dt*dt, z-(flat ? 920 : 535)*dt];
+    const t = bounce/.2;
+    const height = bounce < 0 ? 4.6-620*bounce-600*bounce*bounce : 4.6+(y-4.6)*t*(1.6-.6*t);
+    return [x,height,z+330*dt];
+  }
+
+  function lobDiagram(u, motion) {
+    const style = motion === 'lob-back' ? 'back' : motion === 'lob-flat' ? 'tense' : 'loose';
+    const p = lobBody(u,style);
+    // 真横からだと手と打点が重なるので、左右の距離も少し残す。
+    const project = ([x,y,z]) => [147-z*1.2+x*.23, 316-(y-4.6)*1.2];
+    const shoulder = project(p.shoulder), hand = project(p.wrist);
+    const elbow = shoulder.map((v,i) => (v+hand[i])/2 + (i ? 9 : -12));
+    const head = project(p.racket);
+    const flight = lobBall(u,style,lobBody(.6,style).racket);
+    const ball = flight && project(flight);
+    const normalY = -Math.sin(p.pitch)*Math.cos(p.roll);
+    const normalZ = -Math.sin(p.yaw)*Math.sin(p.roll)+Math.cos(p.yaw)*Math.cos(p.pitch)*Math.cos(p.roll);
+    return {hip:project(p.hip),shoulder,elbow,hand,head,ball,tip:project(p.tip),throat:project(p.throat),
+      tossHand:project(p.free),shift:-p.shift*1.2,feet:p.feet.map(f=>[project([f.x,f.y,f.z])[0],306-(f.y-8)*1.2]),
+      racket:180-Math.atan2(normalY,-normalZ)*180/Math.PI,
+      weight:{left:'front', right:'back', both:'both'}[p.weight]};
+  }
   const SERVE_KEYS = {
-    // ラケットが真下より前へ傾いているほど、面は上を向く。
-    lob: [
-      { u: 0, ...LOB_READY, ball: [322, 130] },
-      { u: 0.4, lean: -4, toss: 80, upper: 205, fore: 205, racket: 225, ball: [250, 316], weight: 'back' },
-      { u: 0.5, lean: 2, toss: 90, upper: 178, fore: 165, racket: 180, ball: [232, 278], weight: 'front' },
-      { u: 0.6, lean: 6, toss: 100, upper: 150, fore: 120, racket: 145, ball: 'racket', weight: 'front' },
-      { u: 1, lean: 8, toss: 130, upper: 45, fore: 5, racket: -10, ball: [420, -250], weight: 'front' },
-      { u: 2, ...LOB_READY },
-    ],
-    'lob-back': [
-      { u: 0, ...LOB_READY, ball: [322, 90] },
-      { u: 0.4, lean: -8, toss: 80, upper: 205, fore: 205, racket: 225, shift: -42, ball: [210, 316], weight: 'back' },
-      { u: 0.5, lean: -8, toss: 90, upper: 178, fore: 165, racket: 180, shift: -42, ball: [188, 278], weight: 'back' },
-      { u: 0.6, lean: -8, toss: 100, upper: 150, fore: 120, racket: 140, shift: -42, ball: 'racket', weight: 'back' },
-      { u: 1, lean: -6, toss: 130, upper: 45, fore: 5, racket: -10, shift: -42, ball: [360, -260], weight: 'back' },
-      { u: 2, ...LOB_READY },
-    ],
-    'lob-flat': [
-      { u: 0, ...LOB_READY, ball: [322, 130] },
-      { u: 0.4, lean: 0, toss: 80, upper: 235, fore: 245, racket: 262, ball: [250, 316], weight: 'back' },
-      { u: 0.6, lean: 8, toss: 100, upper: 130, fore: 105, racket: 178, ball: 'racket', weight: 'front' },
-      { u: 1, lean: 14, toss: 130, upper: 85, fore: 70, racket: 80, ball: [600, 170], weight: 'front' },
-      { u: 2, ...LOB_READY },
-    ],
     smash: [
       { u: 0, ...SMASH_READY, ball: [322, 70] },
       { u: 0.3, ...SMASH_TOP, ball: [262, 22] },
@@ -957,6 +1002,7 @@
     return key.ball === 'racket' ? joints.head : key.ball;
   }
   function servePose(u, style = 'loose') {
+    if (style.startsWith('lob')) return lobDiagram(u,style);
     const keys = SERVE_KEYS[style].map((key) => ({ shift: 0, ...key }));
     const next = Math.max(1, keys.findIndex((key) => key.u >= u));
     const [a, b] = [keys[next - 1], keys[next]];
@@ -1118,14 +1164,13 @@
   function sideSteps(u, motion) {
     const serve = motion === 'loose';
     const smash = motion === 'smash';
-    const lob = motion === 'lob' || motion === 'lob-flat';
-    const follow = ease((u - (lob ? 0.6 : 0.76)) / (lob ? 0.4 : 0.24));
+    const follow = ease((u - .76) / .24);
     const recover = ease(u - 1);
     const step = follow * (1 - recover);
     const front = (serve ? 19 : smash ? 12 : 0) * step;
     const rear = serve ? -12 * step + 34 * Math.sin(Math.PI * recover)
-      : (smash ? 49 : lob ? 23 : 0) * step;
-    const lift = serve ? 26 * step : (smash ? 14 : lob ? 7 : 0) * Math.sin(Math.PI * follow);
+      : (smash ? 49 : 0) * step;
+    const lift = serve ? 26 * step : (smash ? 14 : 0) * Math.sin(Math.PI * follow);
     return { front, rear, lift, landing: (serve || smash ? 7 : 0) * Math.sin(Math.PI * follow) };
   }
   const sideAt = (stage, rep) => (rep <= stage.reps / 2 ? 'fore' : 'back');
@@ -1202,12 +1247,12 @@
       return backhand === 'one' ? { grip: 'back', two: false, label: '片手バックのイースタン' }
         : { grip: 'continental', two: true, label: '下の手はコンチネンタル、上の手はイースタン' };
     }
-    if (['serve', 'smash', 'volley'].includes(stroke))
+    if ((stroke === 'lob' && style !== 'tense') || ['serve', 'smash', 'volley'].includes(stroke))
       return { grip: 'continental', two: false, label: 'コンチネンタル' };
     return foreGrip === 'semi' ? { grip: 'semi', two: false, label: 'セミウエスタン' }
       : { grip: 'eastern', two: false, label: 'フォアのイースタン' };
   }
-  const core = { bodyAction, approach, gripFor, sideSteps, joints, returnPose, returnFeet, RETURN_WALL, BODY, BACKHANDS, stageFor, backhandPose, backhandFeet, polar, servePose, serveFeet: FEET.serve, smashFeet: { ...FEET.serve, ready: FEET.ready }, PHASES, TESTS, PLAN_MONTHS, monthsSince, phaseAt, targetOf, latestTest, weakestStroke, menuFor, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt };
+  const core = { lobBody, lobBall, bodyAction, approach, gripFor, sideSteps, joints, returnPose, returnFeet, RETURN_WALL, BODY, BACKHANDS, stageFor, backhandPose, backhandFeet, polar, servePose, serveFeet: FEET.serve, smashFeet: { ...FEET.serve, ready: FEET.ready }, PHASES, TESTS, PLAN_MONTHS, monthsSince, phaseAt, targetOf, latestTest, weakestStroke, menuFor, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt };
   if (typeof module !== 'undefined') module.exports = core;
   else root.Core = core;
 })(globalThis);
