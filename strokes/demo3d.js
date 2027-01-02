@@ -538,7 +538,7 @@ function createStrokeDemo(canvas, settings) {
     }
     trail.geometry.setDrawRange(0,index > 100 ? 0 : Math.max(0,index-start)*2)
     resize()
-    const target = close ? V(0,145,0) : V(0,overhead ? 130 : 85,stroke === 'smash' ? 26 : -5)
+    const target = close ? V(0,145,0) : V(0,overhead ? 130 : capture?.side==='back' ? 93 : 85,stroke === 'smash' ? 26 : -5)
     const elevation = pitch*rad
     camera.position.set(Math.sin(yaw*rad)*Math.cos(elevation),Math.sin(elevation),-Math.cos(yaw*rad)*Math.cos(elevation))
       .multiplyScalar(close ? 91 : 700).add(target)
@@ -565,7 +565,8 @@ function createStrokeDemo(canvas, settings) {
           extent = Math.max(extent, Math.abs(v.x), Math.abs(v.y))
         }
       }
-      camera.zoom = Math.min(overhead ? .98 : 1.25,.89/extent)
+      const margin = capture?.side==='back' ? .78 : .89
+      camera.zoom = Math.min(overhead ? .98 : 1.25,margin/extent)
       camera.updateProjectionMatrix()
       lastView = view
     }

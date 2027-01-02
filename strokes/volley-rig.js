@@ -42,7 +42,7 @@ function volleyCapture(samples, hand) {
 function volleySample(side) {
   const directions = volleyDirections[side].map(row => Array.from({length:12},(_,i) =>
     new THREE.Vector3().fromArray(row,3*i).normalize()))
-  return {poses:volleyRigPoses(directions,side),contact:14,sample:true}
+  return {poses:volleyRigPoses(directions,side),contact:14,sample:true,side}
 }
 
 function volleyAnkleHeight(pitch) {
@@ -113,6 +113,81 @@ function volleyRigPoses(directions,side) {
   })
 }
 
+// THETIS p48_bvolley_s1。320×240で手元から面中心までを目視追跡。
+// [映像コマ, 柄x, 柄y, 面x, 面y, 奥行きの補正]。ブレた区間は前後から補う。
+// 1台のカメラでは奥行きと面のひねりは決まらない。3人の合成姿勢に収まるように調整する。
+const backVolleyTrack = [
+  [23,202,101,189,52,14],
+  [25,209,83,181,45,32],
+  [27,216,67,170,46,56],
+  [30,218,66,170,46,58],
+  [31,221,69,174,49,56],
+  [32,226,84,203,54,48],
+  [33,223,98,226,57,37],
+  [34,211,119,246,72,24],
+  [35,189,135,245,106,10],
+  [36,163,145,219,125,0],
+  [38,112,151,154,173,-22],
+  [41,106,150,142,164,-31],
+  [45,108,151,141,158,-34],
+  [47,125,153,157,157,-34]
+]
+
+function backVolleyAxis(time) {
+  const frame = Math.min(47,Math.max(23,36+time*18))
+  const axis = ([,gx,gy,hx,hy,z]) => new THREE.Vector3((gx-hx)*.68,gy-hy,z).normalize()
+  const i = backVolleyTrack.findIndex(row=>row[0]>=frame)
+  if (!i) return axis(backVolleyTrack[0])
+  const a = backVolleyTrack[i-1], b = backVolleyTrack[i]
+  const prev = backVolleyTrack[i-2] || a, next = backVolleyTrack[i+1] || b
+  const duration = b[0]-a[0], t = (frame-a[0])/duration
+  const start = axis(b).sub(axis(prev)).multiplyScalar(duration/(b[0]-prev[0]))
+  const end = axis(next).sub(axis(a)).multiplyScalar(duration/(next[0]-a[0]))
+  return axis(a).lerp(axis(b),t*t*(3-2*t))
+    .addScaledVector(start,t*(1-t)**2).addScaledVector(end,-t*t*(1-t)).normalize()
+}
+
+function setVolleyArm(arm,target,bend) {
+  const axis = target.clone().sub(arm.shoulder).clampLength(0,55.6)
+  const depth = Math.sqrt(28**2-axis.lengthSq()/4)
+  arm.wrist.copy(arm.shoulder).add(axis)
+  axis.normalize()
+  bend.addScaledVector(axis,-bend.dot(axis)).setLength(depth)
+  arm.elbow.lerpVectors(arm.shoulder,arm.wrist,.5).add(bend)
+}
+
+function backVolleyHands(time,arms,rotation) {
+  const V = (x,y,z)=>new THREE.Vector3(x,y,z)
+  const smooth = (a,b) => {
+    const t = Math.min(1,Math.max(0,(time-a)/(b-a)))
+    return t*t*(3-2*t)
+  }
+  const [off,main] = arms
+  const lift = smooth(-.72,-.36)
+  const release = smooth(-.235,-.045)
+  const strike = smooth(-.26,.025)
+  const finish = smooth(.015,.23)
+  const recover = smooth(.28,.65)
+  const shaft = backVolleyAxis(time)
+  const up = V(0,1,0)
+  const normal = V(-.7*(1-strike)+1.2*(1-lift),0,1)
+  normal.addScaledVector(shaft,-normal.dot(shaft)).normalize()
+  rotation.setFromUnitVectors(up,shaft)
+  const face = V(0,0,1).applyQuaternion(rotation)
+  rotation.premultiply(rotation.clone().setFromUnitVectors(face,normal))
+
+  const swing = V(-49,-7,-18).lerp(V(-41,10,-6),lift)
+    .lerp(V(-34,-11,-47),strike).lerp(V(6,-20,-50),finish)
+  const target = swing.add(main.shoulder).lerp(main.wrist,.22-.14*strike)
+  setVolleyArm(main,target,V(-.5,-1,-.9).lerp(V(.8,-1,.25),strike))
+
+  // 胴に隠れた手を腰まで落とすと、打つ腕と逆方向の開きが消える。
+  const spread = V(-35,1,34).lerp(V(-22,5,48),finish).lerp(V(-27,-17,34),recover)
+  const balance = spread.add(off.shoulder).lerp(off.wrist,.16)
+  setVolleyArm(off,balance,V(-.25,-1,-.1))
+  return release
+}
+
 function volleyVideoFrames(guide, capture, hit) {
   const T = THREE
   const up = new T.Vector3(0,1,0)
@@ -123,7 +198,7 @@ function volleyVideoFrames(guide, capture, hit) {
   const {poses,contact} = capture
   const origin = poses[contact].hip.clone()
   origin.y = 0
-  return guide.map((p,index) => {
+  const frames = guide.map((p,index) => {
     const t = index <= hitIndex ? contact*index/hitIndex
       : contact+(poses.length-1-contact)*(index-hitIndex)/(guide.length-1-hitIndex)
     const k = Math.floor(t), a = poses[k], b = poses[k+1] || a
@@ -139,15 +214,25 @@ function volleyVideoFrames(guide, capture, hit) {
       return {shoulder,elbow,wrist}
     })
     const [off,main] = arms
-    // 映像に面の情報はない。見本の握り方向を前腕に合わせて、手根から柄を逆算する。
-    const towardElbow = main.elbow.clone().sub(main.wrist).normalize()
-    const align = p.rotation.clone().setFromUnitVectors(palm.clone().applyQuaternion(p.rotation),towardElbow)
-    const correction = align.angleTo(identity)
-    const blend = Math.max(.28,1-1/Math.max(.01,correction))
-    const rotation = p.rotation.clone().slerp(p.rotation.clone().premultiply(align),blend)
+    const rotation = p.rotation.clone()
+    let reach = 1
+    if (capture.side==='back') {
+      reach = backVolleyHands((t-contact)/20,arms,rotation)
+    } else {
+      // ラケットを追跡していない動画では見本の握りを前腕に合わせる。
+      const towardElbow = main.elbow.clone().sub(main.wrist).normalize()
+      const align = rotation.clone().setFromUnitVectors(palm.clone().applyQuaternion(rotation),towardElbow)
+      const correction = align.angleTo(identity)
+      const blend = Math.max(.28,1-1/Math.max(.01,correction))
+      rotation.slerp(p.rotation.clone().premultiply(align),blend)
+    }
     const wrist = main.wrist.clone().sub(gripOffset(T,'continental',false).applyQuaternion(rotation))
     const racket = up.clone().applyQuaternion(rotation).multiplyScalar(48).add(wrist)
     const free = off.wrist.clone().sub(off.elbow).setLength(3.6).add(off.wrist)
+    if (reach<1) {
+      const throat = up.clone().applyQuaternion(rotation).multiplyScalar(23).add(wrist)
+      free.lerp(throat,1-reach)
+    }
     const shoes = a.shoes.map((shoe,i) => {
       const next = b.shoes[i]
       const ankle = mix(shoe.ankle,next.ankle)
@@ -157,10 +242,27 @@ function volleyVideoFrames(guide, capture, hit) {
       return {ankle,knee:mix(shoe.knee,next.knee),pitch,yaw:angle(shoe.yaw,next.yaw),sole}
     })
     const weight = shoes[0].sole>.5 ? 'right' : shoes[1].sole>.5 ? 'left' : 'both'
-    const action = {...p.action,hips:angle(a.hips,b.hips),tilt:angle(a.tilt,b.tilt),reach:1}
+    const action = {...p.action,hips:angle(a.hips,b.hips),tilt:angle(a.tilt,b.tilt),reach}
+    if (capture.side==='back') action.curl = .16*(1-reach)
     return {hip,chest,turn:angle(a.turn,b.turn),action,arms,free,freeElbow:off.elbow,
       wrist,racket,rotation,look:p.look,shoes,weight}
   })
+  if (capture.side==='back') {
+    // 正面向きの図解に合わせた視線だと、横を向いた準備中に打点の反対を見てしまう。
+    const contactPoint = frames[hitIndex].racket
+    frames.forEach((frame,i)=>{
+      const before = Math.max(0,1-i/hitIndex)
+      const after = Math.max(0,(i-hitIndex)/(frames.length-1-hitIndex))
+      const gaze = contactPoint.clone().sub(frame.chest)
+      gaze.y -= 21
+      gaze.z -= 135*before
+      const hold = 1-after*after*(3-2*after)
+      const yaw = Math.atan2(-gaze.x,-gaze.z)*hold
+      const pitch = Math.asin(gaze.y/gaze.length())*hold
+      frame.look = {yaw:yaw*.78,pitch:pitch*.72,eyesX:yaw*.22,eyesY:pitch*.28}
+    })
+  }
+  return frames
 }
 
 function createVolleySkeleton(T, model, mesh, sphere) {
@@ -232,7 +334,7 @@ function volleyVideoPanel(hand) {
         <button type="button" class="plain" id="sample-motion" aria-pressed="false">実写からの動き</button>
         <button type="button" class="plain" id="compare-video" hidden>見本に戻す</button>
       </div>
-      <p id="sample-credit" hidden><a href="https://github.com/THETIS-dataset/dataset" target="_blank" rel="noopener">THETIS</a> の素振り3人分から関節の向きを平均した試作です。打点は目安です。バックでは隠れた腕の動きを一部補っています。</p>
+      <p id="sample-credit" hidden><a href="https://github.com/THETIS-dataset/dataset" target="_blank" rel="noopener">THETIS</a> の素振り3人分から関節の向きを平均した試作です。打点は目安です。バックでは、映像で追ったラケットの向きに合わせ、両腕の動きを補正しています。</p>
       <details id="video-panel">
         <summary>自分の動画を3Dで見る（試作）</summary>
         <div class="stack">

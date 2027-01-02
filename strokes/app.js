@@ -1113,7 +1113,7 @@
           <label for="scrub">指で動かして確かめる</label>
           <input id="scrub" type="range" min="-0.5" max="2" step="0.01" value="-0.5">
           <div id="moments">
-            <button data-time="-0.5">開始</button><button data-time="hit">打点</button><button data-time="1">振り終わり</button><button data-time="2">構え</button>
+            <button data-time="-0.5">開始</button>${volley ? '<button data-back-step data-time="0.2" hidden>支える</button><button data-back-step data-time="0.6" hidden>離す</button>' : ''}<button data-time="hit">打点</button><button data-time="1">振り終わり</button><button data-time="2">構え</button>
           </div>
           <button class="primary wide" id="replay">見本を再生</button>
           <p id="demo-instructions" class="small muted">${state.stroke === 'serve' ? '最初のジャンプと2歩は位置を整える練習です。両足を止めてからトスを上げます。' : 'スプリットステップで着地し、2歩で位置を合わせます。打ち終えたら次の球に備えます。'}</p>
@@ -1147,6 +1147,7 @@
     let lastHit = hitTime();
     if (volley) scrub.value = lastHit;
     const phaseAt = u => {
+      if (capture?.side === 'back' && u < .84) return u <= .43 ? '二股を支える' : '手を離す';
       if (capture) return (capture.sample ? '実写平均' : '動画') + (Math.abs(u-hitTime())<=.005 ? '・打点' : u<hitTime() ? '・打点前' : '・打点後');
       const step = Core.approach(u, state.stroke, style());
       if (step.phase) return step.phase;
@@ -1156,6 +1157,8 @@
       return u < 1.98 ? '戻り' : '構え';
     };
     const angle = state.stroke === 'lob' ? 32 : lesson.view ? 72 : 36;
+    const isOblique = () => views.querySelector('[data-view="angle"]').getAttribute('aria-pressed') === 'true';
+    const oblique = () => volley && Core.VOLLEY_DEMO[style()].side === 'back' ? -18 : angle;
     let yaw = angle, pitch = lesson.view ? 9 : 19;
     const draw = () => {
       const u = Number(scrub.value);
@@ -1180,7 +1183,8 @@
         }
       }
       if (volley && !flat && !close) {
-        hint.textContent = (capture ? '黄緑の輪は推定した接地位置です。ラケットは見本の握りから補っています。' : 'ドラッグで視点を変更。黄色い輪は体重が乗る足です。')
+        const tracked = capture?.side === 'back';
+        hint.textContent = (tracked ? '支えた手を離し、打つ腕と反対に開きます。黄緑は推定した接地位置です。' : capture ? '黄緑の輪は推定した接地位置です。ラケットは見本の握りから補っています。' : 'ドラッグで視点を変更。黄色い輪は体重が乗る足です。')
           + (bones.checked ? ' オレンジは腰の軌跡、水色は利き手首です。' : '');
       }
       const explain = lesson.explain[style()];
@@ -1199,7 +1203,7 @@
       if (!flat) {
         const grip = Core.gripFor(state, style());
         const gripView = grip.two ? -58 : { eastern: -55, semi: -82, continental: -5, back: 38 }[grip.grip];
-        yaw = { angle, front: 0, side: 90, rear: 180, grip: gripView }[view] * (state.hand === 'left' ? -1 : 1);
+        yaw = { angle: oblique(), front: 0, side: 90, rear: 180, grip: gripView }[view] * (state.hand === 'left' ? -1 : 1);
         pitch = close ? -12 : view === 'angle' ? (lesson.view ? 9 : 19) : 8;
       }
       for (const button of views.querySelectorAll('button')) button.setAttribute('aria-pressed', button.dataset.view === view);
@@ -1215,6 +1219,7 @@
       for (const el of app.querySelectorAll('#style,#demo-instructions,#explain,#demo-note,[data-view="diagram"],[data-view="grip"],[data-time="1"]')) el.hidden = !!capture;
       $('#volley-side').hidden = !!capture && !capture.sample;
       $('#sample-credit').hidden = !capture?.sample;
+      for (const button of app.querySelectorAll('[data-back-step]')) button.hidden = capture?.side !== 'back';
       $('#sample-motion').hidden = !!capture && !capture.sample;
       $('#sample-motion').textContent = capture?.sample ? '見本と比べる' : '実写からの動き';
       $('#sample-motion').setAttribute('aria-pressed',!!capture?.sample);
@@ -1226,7 +1231,7 @@
       setMotionControls(selected);
       scrub.value = lastHit;
       $('#replay').textContent = capture ? '動きをスロー再生' : '見本を再生';
-      if (flat || close) selectView('angle');
+      if (flat || close || isOblique()) selectView('angle');
       else draw();
       demo.scrollIntoView({block:'nearest'});
     }
@@ -1292,7 +1297,11 @@
       frame = requestAnimationFrame(step);
     }
     scrub.addEventListener('input', () => { cancelAnimationFrame(frame); draw(); });
-    $('#volley-side')?.addEventListener('change', () => capture?.sample ? showMotion(sample()) : draw());
+    $('#volley-side')?.addEventListener('change', () => {
+      if (capture?.sample) showMotion(sample());
+      else if (isOblique()) selectView('angle');
+      else draw();
+    });
     $('#style').addEventListener('change', () => {
       const compareHit = volley && Math.abs(Number(scrub.value) - lastHit) <= .025;
       lastHit = hitTime();
