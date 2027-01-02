@@ -40,7 +40,7 @@ function strokeFrames(settings, style, recovery = false) {
     const [pose, feet] = groundstroke(u, style)
     const j = Core.joints(pose)
     const turn = -pose.trunk * rad
-    const action = Core.bodyAction(u, stroke, style, turn)
+    const action = Core.bodyAction(u, stroke, style, turn, backhand)
     const load = action.loading
     const active = 1 - progress(u, 1, 2)
     const follow = progress(u, .56, 1) * active
@@ -55,13 +55,18 @@ function strokeFrames(settings, style, recovery = false) {
     const volley = stroke === 'volley'
     const rise = volley ? 0 : follow * (stroke === 'return' ? 12 : 38)
     const wrist = local(j.hand, chest.y - 19 + rise)
-    if (j.support) wrist.z = Math.min(wrist.z, chest.z - 25 * follow)
+    if (j.support) {
+      wrist.add(V(0,0,-9).applyAxisAngle(up,turn))
+      wrist.z = Math.min(wrist.z, chest.z - 25 * follow)
+    }
     const drive = stroke === 'return' || volley ? style === 'tense' : style === 'loose'
     const release = drive ? progress(u, .6, 1) * active : 0
-    const heading = pose.racket
+    const ready = 1-progress(u,.02,.34)+progress(u,1.1,1.8)
+    const heading = pose.racket + (grip==='back' ? -25 : stroke==='forehand' && style==='tense' ? -48 : 0)*ready
     const lift = volley ? .48 : .35 - .52 * load + .36 * follow
     // バックでも柄の上面は同じ。振り抜くときの回転方向だけを変える。
-    const roll = -90 + (j.support ? 1 : -1) * (28 * release - (volley ? 8 : 0))
+    const neutral = 1-progress(u,.02,.32)+progress(u,1.15,1.8)
+    const roll = -90 + (grip==='back' || grip==='semi' ? 0 : j.support ? 25 : 35)*neutral + (j.support ? 1 : -1) * (28 * release - (volley ? 8 : 0))
     const rotation = gripRotation(-heading * rad, Math.atan(lift) - Math.PI/2, roll * rad)
     wrist.add(turnWrist(T,rotation,grip,action.wrist))
     const axis = up.clone().applyQuaternion(rotation)
@@ -101,7 +106,8 @@ function strokeFrames(settings, style, recovery = false) {
   function fromLob(u, style) {
     const p = Core.lobBody(u,style)
     const {turn,weight,action} = p
-    const pose = {turn,weight,action,rotation:gripRotation(p.yaw,p.pitch,p.roll)}
+    const ready = 1-progress(u,.16,.52)+progress(u,1.06,1.63)
+    const pose = {turn,weight,action,rotation:gripRotation(p.yaw,p.pitch,p.roll+(grip==='continental' ? 65*rad*ready : 0))}
     for (const key of ['hip','chest','shoulder','other','wrist','free','racket']) pose[key] = V(...p[key])
     pose.wrist.add(turnWrist(T,pose.rotation,grip,action.wrist))
     pose.racket.copy(up).applyQuaternion(pose.rotation).multiplyScalar(48).add(pose.wrist)
@@ -140,7 +146,8 @@ function strokeFrames(settings, style, recovery = false) {
       free.sub(other).clampLength(0,56).add(other)
     }
     const racket = arm(p.head)
-    const roll = throwing ? -65 * (1 - progress(u, .65, .76)) + 38 * progress(u, .76, 1) - 103 * reset : 0
+    const windup = progress(u,.12,.38) * (1-progress(u,.48,.75))
+    const roll = throwing ? -65 * (1 - progress(u, .65, .76)) - 72 * windup + 38 * progress(u, .76, 1) - 103 * reset : 0
     const rotation = gripRotation(across, -p.racket * rad, roll * rad).premultiply(lift)
     const span = wrist.distanceTo(racket)
     wrist.add(turnWrist(T,rotation,grip,action.wrist))
@@ -409,9 +416,10 @@ function createStrokeDemo(canvas, settings) {
         elbow = shoulder.clone().lerp(wrist,.5).addScaledVector(guide,18)
       }
       if (!i && !overhead && !grip.two) elbow = guideFreeElbow(T,elbow,p.rotation,p.action.reach)
-      return {thigh:hip,knee,ankle,shoulder,elbow,wrist}
+      const elbowBias = i || grip.two ? handle.elbowBias(!i,grip.grip,grip.two,stroke,p.turn) : null
+      return {thigh:hip,knee,ankle,shoulder,elbow,wrist,elbowBias}
     })
-    updateBody({hip:p.hip,chest:p.chest,neck:head.position,turn:p.turn,hips:p.action.hips,tilt:p.action.tilt,limbs:joints})
+    return updateBody({hip:p.hip,chest:p.chest,neck:head.position,turn:p.turn,hips:p.action.hips,tilt:p.action.tilt,limbs:joints})
     ball.visible = !!p.ball
     if (p.ball) ball.position.copy(p.ball)
   }
@@ -438,18 +446,22 @@ function createStrokeDemo(canvas, settings) {
     const grip = Core.gripFor(settings, style)
     model.visible = !close
     closeUp.visible = close
-    if (close) preview.showWrist(grip.grip, grip.two, p.action)
-    else position(p, grip)
+    const elbows = position(p, grip)
+    if (close) {
+      const inverse = p.rotation.clone().invert()
+      const forearms = elbows.map((elbow,i)=>elbow.clone().sub(handle.wristPosition(!i)).applyQuaternion(inverse))
+      preview.showWrist(grip.grip, grip.two, p.action, forearms)
+    }
     trail.geometry.setDrawRange(0,index > 100 ? 0 : Math.max(0,index-start)*2)
     const width = canvas.clientWidth, height = canvas.clientHeight
     const scale = Math.min(2,window.devicePixelRatio)
     if (canvas.width !== Math.floor(width*scale) || canvas.height !== Math.floor(height*scale))
       renderer.setSize(Math.floor(width*scale),Math.floor(height*scale),false)
     camera.aspect = width/height
-    const target = close ? V(0,146,0) : V(0,overhead ? 130 : 85,stroke === 'smash' ? 26 : -5)
+    const target = close ? V(0,145,0) : V(0,overhead ? 130 : 85,stroke === 'smash' ? 26 : -5)
     const elevation = pitch*rad
     camera.position.set(Math.sin(yaw*rad)*Math.cos(elevation),Math.sin(elevation),-Math.cos(yaw*rad)*Math.cos(elevation))
-      .multiplyScalar(close ? 82 : 700).add(target)
+      .multiplyScalar(close ? 91 : 700).add(target)
     camera.lookAt(target)
     const view = [yaw,pitch,camera.aspect].join()
     if (close) {

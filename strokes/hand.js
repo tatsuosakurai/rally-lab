@@ -68,8 +68,8 @@ function createGripPalm(T,compact,heel) {
   const rows = [
     [-1.1,3.45,0,0,0],[-.68,3.45,0,1.04,3.35],[0,3.55,.06,1.58,4.03],
     [.8,3.63,.05,1.68,4.14],[1.8,3.75,0,1.85,4.16],
-    [2.8,3.85,.18,2.04,4.04],[3.85,4,.43,2.07,3.75],
-    [4.9,4.32,.74,2.14,3.22],[heel.z,.5*(heel.x+4.8),1,2.27,2.64],
+    [2.6,3.85,.18,2.04,4.04],[2.6+.35*(heel.z-2.6),4.18,.43,2.07,3.75],
+    [2.6+.7*(heel.z-2.6),4.6,.74,2.14,3.22],[heel.z,heel.x,1,2.27,2.64],
     [heel.z+.9,heel.x,1,1.9,2.12],[heel.z+1.55,heel.x,1,0,0]
   ]
   const sides = compact ? 10 : 20
@@ -87,7 +87,6 @@ function createGripHand(T,skin,compact,preview,part,left) {
   const V = (x,y,z) => new T.Vector3(x,y,z)
   const sphere = new T.SphereGeometry(1,compact ? 8 : 18,compact ? 6 : 14)
   const heel = gripHeel(T,left)
-  const up = V(0,1,0)
   // +Y は小指から人差し指へ。右手の四指は +X の面から -Z へ巻き、親指は反対側から添える。
   const forearm = preview ? new T.Group() : null
   const palm = new T.Group()
@@ -117,11 +116,14 @@ function createGripHand(T,skin,compact,preview,part,left) {
     const arm = forearm
     palm.add(arm)
     arm.position.copy(heel)
-    const end = V(9,-4.5,11).sub(heel)
-    const wrist = part(arm,new T.CylinderGeometry(2.72,2.21,end.length(),24),skin,[1,1,1],end.clone().multiplyScalar(.5).toArray())
-    wrist.quaternion.setFromUnitVectors(up,end.clone().normalize())
-    const cuff = part(arm,new T.CylinderGeometry(1,1,1,20),0x19c4cc,[2.86,1.7,2.86],end.toArray())
-    cuff.quaternion.copy(wrist.quaternion)
+    arm.name = 'forearm'
+    const end = V(0,7,0)
+    const wrist = playerSurface(T,[
+      [-1.8,0,0,0],[-1.25,1.62,1.57,0],[-.5,2.14,2.05,0],[.8,2.32,2.16,0],
+      [2.4,2.36,2.21,0],[5,2.57,2.4,0],[7,2.72,2.53,0]
+    ],24)
+    part(arm,wrist,skin,[1,1,1],[0,0,0])
+    part(arm,new T.CylinderGeometry(1,1,1,20),0x19c4cc,[2.86,1.7,2.86],end.toArray())
     if (!left) part(palm,sphere,0xdcff42,[.51,.51,.51],[3.72,3.98,0])
   }
   return {palm,forearm,heel,fingers}

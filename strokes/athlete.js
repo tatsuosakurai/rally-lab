@@ -1,4 +1,4 @@
-/* global playerSurface */
+/* global playerSurface, createAthleteTorso */
 'use strict'
 
 function createAthleteBody(T,parent,{skin,kit,navy,white,scale=1,compact=false}) {
@@ -69,69 +69,7 @@ function createAthleteBody(T,parent,{skin,kit,navy,white,scale=1,compact=false})
     }
   }
 
-  const shoulders = [new T.Vector3(),new T.Vector3()]
-  const blades = [new T.Vector3(),new T.Vector3()]
-  function shoulderLine({limbs,chest}) {
-    limbs.forEach(({shoulder,wrist},i) => {
-      const socket = shoulders[i].subVectors(shoulder,chest).setLength(19*scale).add(chest)
-      const shift = blades[i].subVectors(wrist,socket)
-      shift.x *= .075
-      shift.z *= .085
-      shift.y = Math.max(-1.4*scale,shift.y*.11)
-      socket.add(shift)
-      // 高い打点で腕だけが伸びないよう、届かない分を肩甲骨の移動で補う。
-      axis.subVectors(wrist,socket)
-      const extra = Math.min(4*scale,axis.length()-55*scale)
-      if (extra>0) {
-        axis.setLength(extra)
-        socket.add(axis)
-        shift.add(axis)
-      }
-    })
-  }
-
-  // 骨盤から胸郭へひねりを移し、肩甲骨の動きは腕を伸ばした側だけに伝える。
-  function shirt(color,rows) {
-    const shape = playerSurface(T,rows.map(([u,w,d])=>[u,w,d,0]),n)
-    const obj = part(shape,color)
-    obj.frustumCulled = false
-    const vertices = shape.attributes.position
-    const base = vertices.clone()
-    return ({hip,chest,turn,hips,tilt}) => {
-      for(let j=0;j<rows.length;j++) {
-        const [t,,,blend] = rows[j]
-        const a = hips+(turn-hips)*blend
-        const c = Math.cos(a), s = Math.sin(a)
-        const lean = Math.sin(tilt)*blend
-        const curve = t>0 && t<1 ? Math.sin(2*Math.PI*t)*1.35*scale : 0
-        const shoulderWeight = Math.max(0,1-Math.abs(t-1)*3.6)
-        const midX = hip.x+(chest.x-hip.x)*t
-        const midY = hip.y+(chest.y-hip.y)*t
-        const midZ = hip.z+(chest.z-hip.z)*t
-        for(let k=j*n;k<(j+1)*n;k++) {
-          const x = base.getX(k)*scale
-          const z = base.getZ(k)*scale-curve
-          const collarDrop = Math.max(0,t-1.04)*Math.max(0,-z)*1.65
-          const blade = blades[x<0?0:1]
-          const w = shoulderWeight*Math.abs(x)/(21*scale)
-          vertices.setXYZ(k,midX+x*c+z*s+blade.x*w,midY+x*lean+blade.y*w-collarDrop,midZ+z*c-x*s+blade.z*w)
-        }
-      }
-      vertices.needsUpdate = true
-      shape.computeVertexNormals()
-    }
-  }
-  const torso = shirt(kit,[
-    [.105,17.8,12.25,0],[.15,18.1,12.5,0],[.19,17.6,12,.04],
-    [.32,15.9,10.8,.14],[.46,15.8,11,.35],[.6,17.3,12,.6],
-    [.76,19.2,12.6,.82],[.87,20.7,12.65,.96],[.98,21.2,11.5,1],
-    [1.065,20.4,10,1],[1.115,17.8,8.9,1],[1.14,10.5,7.7,1]
-  ])
-  const collar = shirt(navy,[[1.14,10.5,7.7,1],[1.154,9,7.1,1],[1.175,7.1,6.25,1],[1.163,4.2,4.2,1]])
-  const shorts = shirt(navy,[
-    [-.205,6.5,6,0],[-.15,15,11.4,0],[-.04,18.6,13.2,0],
-    [.075,17.8,12.4,0],[.105,17.8,12.25,0]
-  ])
+  const updateTorso = createAthleteTorso(T,part,{n,scale,kit,navy})
   const neckLine = segment(skin,[[.18,7.3,6.7],[.45,6.1,5.6],[.68,5.1,4.9],[1.17,5.35,5.4]])
   function limb() {
     const sleeve = segment(kit,[[-.22,0],[-.185,3.8],[-.115,6.15],[.02,7.15],[.14,7.2],[.29,6.7],[.4,6.15]])
@@ -154,13 +92,17 @@ function createAthleteBody(T,parent,{skin,kit,navy,white,scale=1,compact=false})
     const sock = segment(white,[[.62,4.55],[.64,4.95],[.71,4.78],[.9,3.9],[1.025,4.18]])
     const stripe = segment(kit,[[.66,5],[.692,4.91]])
     const elbow = new T.Vector3(), pole = new T.Vector3()
-    return ({elbow:guide,wrist,thigh:hip,knee,ankle},socket) => {
+    return ({elbow:guide,wrist,elbowBias,thigh:hip,knee,ankle},socket) => {
       // 伸び切る付近で肘の向きが不安定になるので、元の曲げが浅いほど補正を弱める。
       const half = socket.distanceTo(wrist)/2
       elbow.lerpVectors(socket,wrist,.5)
       axis.subVectors(wrist,socket).normalize()
       pole.subVectors(guide,elbow)
       pole.addScaledVector(axis,-axis.dot(pole))
+      if (elbowBias) {
+        pole.normalize().add(elbowBias)
+        pole.addScaledVector(axis,-axis.dot(pole)).multiplyScalar(18*scale)
+      }
       const slack = (28*scale)**2-half**2
       const bend = Math.sqrt(.5*(slack+Math.hypot(slack,18*scale*scale)))
       elbow.addScaledVector(pole,bend/Math.max(4*scale,pole.length()))
@@ -173,15 +115,13 @@ function createAthleteBody(T,parent,{skin,kit,navy,white,scale=1,compact=false})
       leg(hip,knee,ankle)
       sock(knee,ankle)
       stripe(knee,ankle)
+      return elbow
     }
   }
   const sides = [limb(),limb()]
   return pose => {
-    shoulderLine(pose)
-    torso(pose)
-    collar(pose)
-    shorts(pose)
+    const shoulders = updateTorso(pose)
     neckLine(pose.chest,pose.neck)
-    sides.forEach((draw,i)=>draw(pose.limbs[i],shoulders[i]))
+    return sides.map((draw,i)=>draw(pose.limbs[i],shoulders[i]))
   }
 }

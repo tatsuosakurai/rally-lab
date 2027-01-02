@@ -162,6 +162,8 @@ function createCourt3D(canvas, svg) {
       handle.root.position.copy(hand)
       handle.setGrip(grip,two,action?.squeeze)
       free.root.visible = !two
+      joints[1].elbowBias = handle.elbowBias(false,grip,two,high ? 'serve' : null,turn)
+      if (two) joints[0].elbowBias = handle.elbowBias(true,grip,two,high ? 'serve' : null,turn)
       joints[1].wrist = handle.wristPosition(false)
       joints[0].wrist = two ? handle.wristPosition(true)
         : free.pose(joints[0].wrist,joints[0].elbow,action?.curl ?? .5,0,0,high ? null : handle.root,action?.reach)

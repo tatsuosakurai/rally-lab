@@ -1,4 +1,4 @@
-/* global gripAngle, turnWrist, createGripHand */
+/* global wristGuide, gripAngle, turnWrist, createGripHand */
 'use strict'
 
 // 柄の中心を原点、ヘッド方向を +Y、面の法線を +Z とする。利き手はモデル全体で反転する。
@@ -33,7 +33,7 @@ function createRacketGrip(T, skin, compact = false, preview = false) {
   part(mark,new T.BoxGeometry(),0xdcff42,[.14,22,1.35],[1.91,5,0])
   const lower = createGripHand(T,skin,compact,preview,part,false)
   const upper = createGripHand(T,skin,compact,preview,part,true)
-  const {palm:main,forearm} = lower
+  const {palm:main} = lower
   const support = upper.palm
   const fingers = [...lower.fingers,...upper.fingers]
   root.add(main,support)
@@ -50,14 +50,27 @@ function createRacketGrip(T, skin, compact = false, preview = false) {
     return (left ? upper : lower).heel.clone().multiply(palm.scale).applyQuaternion(palm.quaternion).add(palm.position)
       .multiply(root.scale).applyQuaternion(root.quaternion).add(root.position)
   }
-  function showWrist(grip,two,action) {
+  function elbowBias(left,grip,two,stroke,turn) {
+    const {heel,palm} = left ? upper : lower
+    const axis = heel.clone().sub(V(3.55,.06,0)).multiply(palm.scale)
+      .applyQuaternion(palm.quaternion).applyQuaternion(root.quaternion).normalize()
+    return wristGuide(axis,grip,two,left,stroke,turn)
+  }
+  function showWrist(grip,two,action,forearms) {
     setGrip(grip,two,action.squeeze)
     root.quaternion.identity()
     root.position.copy(turnWrist(T,root.quaternion,grip,action.wrist))
-    // 拡大図では前腕を固定し、握りを変えても同じ支点で手の動きを見せる。
-    forearm.quaternion.copy(root.quaternion).multiply(main.quaternion).invert().multiply(main.quaternion)
+    // 拡大時も全身の逆運動学で決まった前腕を柄の座標系に戻して使う。
+    function align({forearm,palm,heel},direction) {
+      const axis = direction
+        ? direction.clone().applyQuaternion(palm.quaternion.clone().invert()).multiply(palm.scale)
+        : heel.clone().sub(V(3.55,.06,0))
+      forearm.quaternion.setFromUnitVectors(V(0,1,0),axis.normalize())
+    }
+    align(lower,forearms?.[1])
+    if (two) align(upper,forearms?.[0])
   }
-  return { root, setGrip, wristPosition, showWrist }
+  return { root, setGrip, wristPosition, elbowBias, showWrist }
 }
 
 // 面の中心を原点、先端を +Y、面の法線を +Z とするフレーム（cm）。柄は手首から17cmまで別部品。

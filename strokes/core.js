@@ -1235,7 +1235,27 @@
     };
   }
 
-  function bodyAction(u, stroke, style = 'loose', turn = 0) {
+  function pelvisTurn(u, stroke, style, hands, turn, phase) {
+    // 打点を過ぎて胸が回り切る前に腰が逆戻りしないよう、準備と振り抜きの向きを別に持つ。
+    function swing(set, finish, loaded, open) {
+      const yaw = set * phase(0, loaded) + (finish - set) * phase(loaded, open);
+      return yaw * Math.PI / 180 * (1 - phase(1, 2));
+    }
+    const tense = style === 'tense';
+    if (stroke === 'forehand') return tense ? swing(-13, 11, .34, .81) : swing(-36, 33, .34, .74);
+    if (stroke === 'backhand') {
+      if (tense) return swing(11, -3, .35, .78);
+      return hands === 'one' ? swing(48, 18, .36, .73) : swing(39, -17, .34, .72);
+    }
+    if (stroke === 'volley' && !tense) return swing(-19, -5, .46, .9) * (style === 'back' ? -1 : 1);
+    const high = stroke === 'serve' || stroke === 'smash';
+    const drive = high ? phase(.41,.76) : phase(.3,.6);
+    const release = high ? phase(.76,1.22) : phase(.6,1.2);
+    const side = stroke === 'return' && style === 'back' ? -1 : 1;
+    return .55 * turn + side * (tense || stroke === 'return' ? .17 : .34) * drive * (1 - release);
+  }
+
+  function bodyAction(u, stroke, style = 'loose', turn = 0, hands = 'two') {
     const back = stroke === 'backhand' || (stroke === 'return' && style === 'back');
     const high = stroke === 'serve' || stroke === 'smash';
     const volley = stroke === 'volley' && style !== 'tense';
@@ -1256,11 +1276,9 @@
     }
     const reach = phase(back ? .4 : .04, back ? (compact ? .6 : .55) : .29) * (1 - phase(1.59, 1.97));
     const height = high ? .5 : volley ? .55 : .39;
-    const drive = phase(height - .09, hit) * (1 - phase(hit, 1));
     const loading = phase(0, height) * (1 - phase(height, hit + .06));
     const side = back ? -1 : 1;
-    const effort = (compact || volley || style === 'tense') ? .5 : 1;
-    const hips = .55 * turn + side * .34 * drive * effort;
+    const hips = pelvisTurn(u, stroke, style, hands, turn, phase);
     const tilt = high ? (-.34 * loading + .32 * phase(.56,.76) * (1 - phase(.76,1.12)))
       : side * (.09 * phase(0,.32) - .21 * phase(.33,.56) + .23 * phase(.57,.95)) * (1 - recovery);
     const heel = phase(hit - .13, hit + .02) * (1 - phase(hit + .02, hit + .25));
