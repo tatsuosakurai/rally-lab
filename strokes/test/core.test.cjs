@@ -75,6 +75,77 @@ test('球を打つ段階は残り時間を示して終わる', () => {
   assert.equal(positionAt(stage, 90).done, true);
 });
 
+function loadDemo() {
+  const vm = require('node:vm');
+  const { readFileSync } = require('node:fs');
+  const context = vm.createContext({ Core: require('../core.js'), AbortController });
+  for (const file of ['../../vendor/three/three.min.js', '../demo3d.js']) {
+    vm.runInContext(readFileSync(require.resolve(file), 'utf8'), context, { filename: file });
+  }
+  return context;
+}
+const { strokeFrames, THREE } = loadDemo();
+const demo = (stroke, style = 'loose', backhand = 'two') => strokeFrames({ stroke, stance: 'square', backhand }, style);
+const shaft = (p) => p.racket.clone().sub(p.wrist).normalize();
+const face = (p) => new THREE.Vector3(0, 0, 1).applyQuaternion(p.rotation);
+
+test('3D見本の全種目で柄と面が一緒に動き、途中で反転しない', () => {
+  for (const { id } of STROKES) {
+    const styles = ['loose', 'tense'];
+    if (id === 'lob' || id === 'return') styles.push('back');
+    for (const style of styles) {
+      const frames = demo(id, style);
+      assert.equal(frames.length, 101);
+      frames.forEach((p, i) => {
+        const label = `${id} ${style} ${i}`;
+        const axis = new THREE.Vector3(0, 1, 0).applyQuaternion(p.rotation);
+        assert.ok(axis.distanceTo(shaft(p)) < 1e-6, label);
+        if (i) assert.ok(frames[i - 1].rotation.angleTo(p.rotation) < 20 * Math.PI / 180, label);
+      });
+    }
+  }
+});
+
+test('フォアの打点で面がネットを向き、打点の後も柄の周りに急にねじれない', () => {
+  const frames = demo('forehand');
+  assert.ok(face(frames[60]).z < -0.98);
+  let twist = 0;
+  for (let i = 64; i <= 73; i++) {
+    const a = frames[i - 1], b = frames[i];
+    const swing = a.rotation.clone().setFromUnitVectors(shaft(a), shaft(b));
+    twist += face(a).applyQuaternion(swing).angleTo(face(b));
+  }
+  assert.ok(twist < Math.PI / 6);
+});
+
+test('バックは両肩から届く位置で支え、片手打ちだけ途中で手を離す', () => {
+  for (const [stroke, style] of [['backhand', 'loose'], ['backhand', 'tense'], ['return', 'back']]) {
+    for (const hands of ['one', 'two']) {
+      demo(stroke, style, hands).forEach((p, i) => {
+        assert.ok(p.free.distanceTo(p.other) <= 56.001 && p.wrist.distanceTo(p.shoulder) <= 56.001);
+        const grip = p.wrist.clone().addScaledVector(shaft(p), hands === 'two' ? 9 : 23);
+        if (hands === 'two' || i <= 40) assert.ok(p.free.distanceTo(grip) < 1e-6);
+        else if (i === 60) assert.ok(p.free.distanceTo(grip) > 10);
+      });
+    }
+  }
+});
+
+test('頭上の打球ではひじが先に上がり、打点を過ぎたら体の反対側へ振り抜く', () => {
+  for (const stroke of ['serve', 'smash']) {
+    const frames = demo(stroke);
+    const drop = frames[64], hit = frames[76], end = frames[100];
+    assert.ok(drop.elbow.y > drop.wrist.y && drop.wrist.y > drop.racket.y);
+    assert.ok(hit.ball.distanceTo(hit.racket) < 1e-6);
+    assert.ok(end.racket.x < end.chest.x && end.racket.z < end.wrist.z);
+    const style = stroke === 'serve' ? 'loose' : 'smash';
+    assert.ok(servePose(1, style).racket - servePose(0.64, style).racket < 320);
+  }
+  for (const p of demo('serve').slice(0, 37)) assert.ok(p.ball.distanceTo(p.free) < 1e-6);
+  const lob = demo('lob')[60];
+  assert.ok(lob.ball.distanceTo(lob.racket) < 1e-6 && face(lob).y > 0);
+});
+
 test('脱力した振りの見本では、体、腕、ラケットの順に前へ出る', () => {
   const start = poseAt(0.4);
   const early = poseAt(0.5);

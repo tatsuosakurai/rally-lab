@@ -783,6 +783,14 @@
     return [x + Math.sin(radians) * length, y - Math.cos(radians) * length];
   };
 
+  function joints(pose) {
+    if (pose.shoulder) return pose;
+    const shoulder = polar(BODY, 90 + pose.trunk, 34);
+    const other = polar(BODY, 270 + pose.trunk, 34);
+    const hand = polar(shoulder, pose.arm, 52);
+    return { shoulder, other, hand, throat: polar(hand, pose.racket, 30), head: polar(hand, pose.racket, 52), tip: polar(hand, pose.racket, 74) };
+  }
+
   // 真上から見た角度。0度がネット方向、時計回りが正。u は 0=構え、0.4=引き終わり、0.6=打点、1=振り終わり、2=構えに戻る。
   const JOINTS = {
     loose: { trunk: [0, 70, -50, 0], arm: [20, 140, -70, 0.028], racket: [-20, 170, -130, 0.068] },
@@ -880,9 +888,9 @@
       { u: 0, ...SMASH_READY, ball: [322, 70] },
       { u: 0.3, ...SMASH_TOP, ball: [262, 22] },
       { u: 0.5, ...SMASH_TOP, shift: -42, ball: [205, 14] },
-      { u: 0.64, lean: 6, toss: 60, upper: 305, fore: -105, racket: -170, shift: -38, ball: [172, 32], weight: 'front' },
+      { u: 0.64, lean: 6, toss: 60, upper: 326, fore: -100, racket: -145, shift: -38, ball: [172, 32], weight: 'front' },
       { u: 0.76, lean: 16, toss: 125, upper: 372, fore: 12, racket: 14, shift: -32, ball: 'racket', weight: 'front' },
-      { u: 1, lean: 22, toss: 160, upper: 490, fore: 170, racket: 200, shift: -26, ball: [330, 300], weight: 'front' },
+      { u: 1, lean: 22, toss: 160, upper: 477, fore: 133, racket: 148, shift: -26, ball: [330, 300], weight: 'front' },
       { u: 2, ...SMASH_BACK },
     ],
     'smash-late': [
@@ -904,9 +912,9 @@
       { u: 0.2, lean: 0, toss: 160, upper: 185, fore: 185, racket: 185, ball: 'hand', weight: 'both' },
       { u: 0.36, lean: -8, toss: 65, upper: 230, fore: 250, racket: 270, ball: 'hand', weight: 'back' },
       { u: 0.5, lean: -8, toss: 10, upper: 270, fore: 350, racket: 375, ball: [190, 28], weight: 'back' },
-      { u: 0.64, lean: 6, toss: 60, upper: 305, fore: 255, racket: 190, ball: [189, 36], weight: 'front' },
+      { u: 0.64, lean: 6, toss: 60, upper: 326, fore: 260, racket: 215, ball: [189, 36], weight: 'front' },
       { u: 0.76, lean: 16, toss: 125, upper: 372, fore: 372, racket: 374, ball: 'racket', weight: 'front' },
-      { u: 1, lean: 22, toss: 160, upper: 490, fore: 530, racket: 560, ball: [370, 110], weight: 'front' },
+      { u: 1, lean: 22, toss: 160, upper: 477, fore: 493, racket: 508, ball: [370, 110], weight: 'front' },
       { u: 2, lean: 0, toss: 130, upper: 500, fore: 470, racket: 440, ball: null, weight: 'both' },
     ],
     tense: [
@@ -943,11 +951,23 @@
     const next = Math.max(1, keys.findIndex((key) => key.u >= u));
     const [a, b] = [keys[next - 1], keys[next]];
     const t = (u - a.u) / (b.u - a.u);
-    const joints = serveJoints(Object.fromEntries(['shift', 'lean', 'toss', 'upper', 'fore', 'racket'].map((name) => [name, mix(a[name], b[name], t)])));
+    const throwing = style === 'loose' || style === 'smash';
+    const angle = (name, lag) => {
+      let phase = t;
+      if (throwing && a.u === 0.5 && name !== 'upper') phase += 0.6 * t * (1 - t);
+      if (throwing && a.u === 0.64) phase -= lag * t * (1 - t);
+      if (throwing && a.u === 0.76) phase += t * (1 - t);
+      return mix(a[name], b[name], phase);
+    };
+    const racket = angle('racket', 0.42);
+    const joints = serveJoints({
+      shift: mix(a.shift, b.shift, t), lean: mix(a.lean, b.lean, t), toss: mix(a.toss, b.toss, t),
+      upper: angle('upper', 0), fore: angle('fore', 0.22), racket,
+    });
     const held = a.ball === 'hand' && b.ball === 'hand';
     const [from, to] = [serveBall(a), serveBall(b)];
     const ball = held ? joints.tossHand : from && to && from.map((value, i) => mix(value, to[i], t));
-    return { ...joints, shift: mix(a.shift, b.shift, t), racket: mix(a.racket, b.racket, t), ball, weight: t < 0.5 ? a.weight : b.weight };
+    return { ...joints, shift: mix(a.shift, b.shift, t), racket, ball, weight: t < 0.5 ? a.weight : b.weight };
   }
 
   // ボレーの見本。バック側は、同じ手のまま体の反対側に面を作る。
@@ -1044,7 +1064,7 @@
   }
   const sideAt = (stage, rep) => (rep <= stage.reps / 2 ? 'fore' : 'back');
 
-  const core = { returnPose, returnFeet, RETURN_WALL, BODY, BACKHANDS, stageFor, backhandPose, backhandFeet, polar, servePose, serveFeet: FEET.serve, smashFeet: { ...FEET.serve, ready: FEET.ready }, PHASES, TESTS, PLAN_MONTHS, monthsSince, phaseAt, targetOf, latestTest, weakestStroke, menuFor, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt };
+  const core = { joints, returnPose, returnFeet, RETURN_WALL, BODY, BACKHANDS, stageFor, backhandPose, backhandFeet, polar, servePose, serveFeet: FEET.serve, smashFeet: { ...FEET.serve, ready: FEET.ready }, PHASES, TESTS, PLAN_MONTHS, monthsSince, phaseAt, targetOf, latestTest, weakestStroke, menuFor, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt };
   if (typeof module !== 'undefined') module.exports = core;
   else root.Core = core;
 })(globalThis);

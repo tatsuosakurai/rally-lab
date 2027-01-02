@@ -1,5 +1,5 @@
 (() => {
-  const { returnPose, returnFeet, RETURN_WALL, smashFeet, PHASES, TESTS, PLAN_MONTHS, monthsSince, phaseAt, targetOf, latestTest, weakestStroke, menuFor, BODY, BACKHANDS, stageFor, backhandPose, backhandFeet, polar, servePose, serveFeet, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt } = Core;
+  const { joints, returnPose, returnFeet, RETURN_WALL, smashFeet, PHASES, TESTS, PLAN_MONTHS, monthsSince, phaseAt, targetOf, latestTest, weakestStroke, menuFor, BODY, BACKHANDS, stageFor, backhandPose, backhandFeet, polar, servePose, serveFeet, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt } = Core;
   // 前身の「ゆるフォア」で付けた記録を引き継ぐため、保存名は変えない。
   const KEY = 'loose-forehand';
   const SLOW = 1.3;
@@ -69,13 +69,6 @@
   }
 
   // ---- 図 ----
-  function joints(pose) {
-    if (pose.shoulder) return pose;
-    const shoulder = polar(BODY, 90 + pose.trunk, 34);
-    const other = polar(BODY, 270 + pose.trunk, 34);
-    const hand = polar(shoulder, pose.arm, 52);
-    return { shoulder, other, hand, throat: polar(hand, pose.racket, 30), head: polar(hand, pose.racket, 52), tip: polar(hand, pose.racket, 74) };
-  }
   const at = (point) => point.map((n) => n.toFixed(1)).join(' ');
   function trail(poseOf, from, u) {
     const points = [];
@@ -956,7 +949,7 @@
     selectView('diagram');
     loadThree().then(() => {
       if (stopped) return;
-      model = createStrokeDemo(canvas, state, joints);
+      model = createStrokeDemo(canvas, state);
       views.hidden = false;
       selectView('angle');
     }).catch(error => { if (!stopped) fallback(error); });
