@@ -388,14 +388,112 @@
     showResearch();
   }
 
+  function bodyModel(drill, preview) {
+    const panel = $('#body-model');
+    const canvas = panel.querySelector('canvas');
+    const lateral = drill.sides || drill.reaction;
+    const views = { rear: 180, front: 0, angle: 48, side: 90 };
+    let view = lateral ? 'rear' : ['carry', 'land', 'target'].includes(drill.id) ? 'side' : 'angle';
+    let model, observer, frame, previous, stopped = false;
+    let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let elapsed = 0;
+    const sides = preview && Coach.directions(drill);
+    let t = 0, direction = '右';
+
+    function dispose() {
+      stopped = true;
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+      canvas.removeEventListener('webglcontextlost', dispose);
+      model?.dispose();
+      model = null;
+      panel.hidden = true;
+    }
+    function draw() {
+      if (model) model.draw(t, direction, views[view]);
+    }
+    function pose(position, side) {
+      t = position.index + position.ratio;
+      direction = drill.id === 'target' ? (state.hand === 'left' ? '左' : '右') : side;
+      draw();
+    }
+    function showPreview() {
+      const position = positionAt(drill, elapsed);
+      const phase = Coach.phaseAt(drill, position, sides);
+      $('#body-phase').textContent = `${position.index + 1} / 4　${phase.label}`;
+      $('#body-scrub').value = position.index + position.ratio;
+      pose(position, sides[position.rep - 1]);
+    }
+    function tick(now) {
+      elapsed = (elapsed + Math.max(0, now - previous) / (1000 * slowness())) % duration(drill);
+      previous = now;
+      showPreview();
+      frame = requestAnimationFrame(tick);
+    }
+    function setPlaying(value) {
+      playing = value;
+      $('#body-toggle').textContent = playing ? '一時停止' : '再生';
+      cancelAnimationFrame(frame);
+      if (playing) {
+        previous = performance.now();
+        frame = requestAnimationFrame(tick);
+      }
+    }
+    function selectView(name) {
+      view = name;
+      for (const button of panel.querySelectorAll('[data-view]')) button.setAttribute('aria-pressed', button.dataset.view === view);
+      draw();
+    }
+    loadThree().then(() => {
+      if (stopped) return;
+      model = createBodyDemo(canvas, drill.id);
+      canvas.addEventListener('webglcontextlost', dispose);
+      panel.hidden = false;
+      observer = new ResizeObserver(draw);
+      observer.observe(canvas);
+      if (preview) {
+        panel.querySelector('.body-views').onclick = event => {
+          if (event.target.dataset.view) selectView(event.target.dataset.view);
+        };
+        $('#body-toggle').onclick = () => setPlaying(!playing);
+        $('#body-scrub').oninput = event => {
+          setPlaying(false);
+          const cycle = duration(drill) / drill.reps;
+          elapsed = (Math.floor(elapsed / cycle) + Number(event.target.value) / 4) * cycle;
+          showPreview();
+        };
+        showPreview();
+        selectView(view);
+        setPlaying(playing);
+      } else draw();
+    }).catch(error => {
+      if (stopped) return;
+      console.warn('身体操作の3D見本を表示できません', error);
+      dispose();
+    });
+    return { pose, dispose };
+  }
+
   function bodyPage(drill) {
     const study = Coach.studies[drill.study];
     const focus = coaching(drill);
     const last = state.movements.findLast(item => item.id === drill.id);
     const related = STROKES.filter(s => Coach.application[s.id][0] === drill.id);
-    app.innerHTML = `<section class="court"><div class="wrap stack">
+    app.innerHTML = `<section class="court"><div class="wrap stack body-guide">
         <a href="#coach">身体操作一覧へ</a>
         <h1>${drill.title}</h1><p>${focus.cue}</p>
+        <div id="body-model" hidden>
+          <canvas aria-label="${drill.title}の3D見本"></canvas>
+          <span id="body-phase"></span>
+          <div class="body-playback">
+            <button id="body-toggle"></button>
+            <input type="range" id="body-scrub" aria-label="見本の再生位置" min="0" max="3.99" step=".01">
+          </div>
+          <div class="body-views" role="group" aria-label="見本の視点">
+            <button data-view="front">正面</button><button data-view="angle">斜め</button>
+            <button data-view="side">横</button><button data-view="rear">背面</button>
+          </div>
+        </div>
         <button class="primary wide" id="start">4回始める</button>
       </div></section>
       <div class="wrap stack">
@@ -420,6 +518,7 @@
           <label class="toggle"><input type="checkbox" name="voice" ${state.voice ? 'checked' : ''}>声でも案内する</label>
         </form>
       </div>`;
+    stopScreen = bodyModel(drill, true).dispose;
     const update = () => {
       $('#start').textContent = `4回始める（約${Math.round(duration(drill, slowness()))}秒）`;
     };
@@ -614,7 +713,7 @@
     const sides = body && Coach.directions(stage);
     document.body.classList.add('playing');
     app.innerHTML = `
-      <section class="court play">
+      <section class="court play${body ? ' body-play' : ''}">
         <p class="count" id="count"></p>
         <div class="center"><div class="word" id="word"></div><div id="figure" style="width:100%"></div><p id="cue"></p></div>
         <div class="row">
@@ -624,6 +723,11 @@
         </div>
       </section>`;
     $('#cue').textContent = body ? coaching(stage).cue : stage.cue;
+    let demo;
+    if (body) {
+      $('#figure').innerHTML = '<div id="body-model" hidden><canvas aria-label="身体操作の3D見本"></canvas></div>';
+      demo = bodyModel(stage, false);
+    }
     let elapsed = -PREPARE_SECONDS;
     let previous = performance.now();
     let paused = false;
@@ -636,11 +740,12 @@
     const once = (key, action) => { if (mark !== key) { mark = key; action(); } };
     function setPaused(value) {
       paused = value;
+      previous = performance.now();
       $('#pause').textContent = paused ? '続ける' : '一時停止';
       if (paused) window.speechSynthesis?.cancel();
     }
     function draw(now) {
-      if (!paused) elapsed += (now - previous) / 1000;
+      if (!paused) elapsed += Math.max(0, now - previous) / 1000;
       previous = now;
       if (elapsed < 0) {
         const left = Math.ceil(-elapsed);
@@ -665,6 +770,7 @@
           const phase = body ? Coach.phaseAt(stage, position, sides) : position.phase;
           $('#word').textContent = phase.label;
           if (!body) $('#figure').innerHTML = playFigure(stage, position);
+          else if (!paused) demo.pose(position, sides[position.rep - 1]);
           once(`${position.rep}-${position.index}`, () => {
             announce(phase);
             const switched = side === 'back' && sideAt(stage, position.rep - 1) === 'fore';
@@ -672,7 +778,7 @@
           });
         }
       }
-      frame = body ? setTimeout(() => draw(performance.now()), 100) : requestAnimationFrame(draw);
+      frame = requestAnimationFrame(draw);
     }
     const onHide = () => { if (document.hidden) setPaused(true); };
     document.addEventListener('visibilitychange', onHide);
@@ -681,8 +787,8 @@
     $('#pain').addEventListener('click', () => location.replace('#pain'));
     draw(previous);
     stopScreen = () => {
-      if (body) clearTimeout(frame);
-      else cancelAnimationFrame(frame);
+      cancelAnimationFrame(frame);
+      demo?.dispose();
       if (location.hash !== '#check-' + stage.id) window.speechSynthesis?.cancel();
       document.removeEventListener('visibilitychange', onHide);
       document.body.classList.remove('playing');

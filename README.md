@@ -83,6 +83,10 @@ npm run --silent position -- input.json
 
 「身体操作の一覧と研究」 は技術練習の「練習」から開きます。道具を使わず、音と声に合わせて4回。8つの動きから、握りの強さ、月の測定、身体操作の自己評価をもとに1つ提案します。1セットで試す合図は1つです。「この合図を選んだ理由」で別の合図と成績を比べられます。
 
+動きを選ぶと、手ぶらの選手が3Dでお手本を見せます。正面・斜め・横・背面から視点を選び、一時停止やスライダーで気になる姿勢を確認できます。左右の動きは、選手と同じ方向に動ける背面から見るのがおすすめです。端末で動きを減らす設定が有効なら「再生」を押してください。
+
+「4回始める」を押すと、合図と同じ方向・速さで選手が動きます。WebGLが使えない場合も、文章と音の案内で練習できます。
+
 オンラインではアプリを開いた日に1回、[Europe PMC](https://europepmc.org/) でテニス関連の論文を検索します。共通の検索語を使い、練習記録や自己評価は送りません。検索を止めるには「身体操作の一覧と研究」で「毎日、関連する論文を探す」をオフにします。オフラインでは保存済みの検索結果と内蔵の練習を使えます。
 
 ### 食事メニュー
@@ -91,7 +95,7 @@ npm run --silent position -- input.json
 
 「お腹の張りが気になるとき」には、受診時に伝えるメモの例と受診の目安があります。折りたたみを開くと、腸のセロトニンと炎症について、人とマウスの研究で分かったことを読めます。
 
-記録は使っているブラウザの中だけに保存します。オフラインで使うときは、`strokes` フォルダごとダウンロードして `strokes/index.html` を開きます。
+記録は使っているブラウザの中だけに保存します。オフラインで3D見本も使うときは、`strokes` と `vendor` を同じ階層に保存して `strokes/index.html` を開きます。
 練習の段階や判定の理由は [strokes/design.md](strokes/design.md) にあります。
 
 ## テスト
@@ -101,6 +105,7 @@ Node.js があれば、追加のインストールなしで動きます。
 ```sh
 npm test
 node test/athlete.cjs
+node --test strokes/test/body3d.test.cjs
 ```
 
 3D見本のラケットが急に回るときは、ブラウザを開かずに全7種目の姿勢を調べられます。コマ番号は見本のスライダーの値を100倍した整数です。
@@ -135,4 +140,5 @@ console.log(impact.ball.distanceTo(impact.racket), measure(frames, 64, 76).peak)
 npm install --prefix .codex/tmp/rally-tools --no-package-lock --ignore-scripts playwright-core@1.55.0
 NODE_PATH="$PWD/.codex/tmp/rally-tools/node_modules" node test/court3d.cjs
 NODE_PATH="$PWD/.codex/tmp/rally-tools/node_modules" node test/demo3d.cjs
+NODE_PATH="$PWD/.codex/tmp/rally-tools/node_modules" node test/body3d.cjs
 ```

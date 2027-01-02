@@ -325,15 +325,10 @@ function strokeFrames(settings, style, recovery = false) {
   return frames
 }
 
-function createStrokeDemo(canvas, settings) {
+function createPlayerScene(canvas, mirror = 1) {
   const T = THREE
-  const { stroke, hand } = settings
-  const overhead = stroke === 'serve' || stroke === 'smash'
-  const vertical = overhead || stroke === 'lob'
-  const mirror = hand === 'left' ? -1 : 1
   const V = (x, y, z) => new T.Vector3(x, y, z)
   const up = V(0, 1, 0)
-  const rad = Math.PI / 180
   const renderer = new T.WebGLRenderer({ canvas, antialias: true })
   const scene = new T.Scene()
   scene.background = new T.Color(0x15365e)
@@ -369,24 +364,77 @@ function createStrokeDemo(canvas, settings) {
   mesh(scene, box, 0x205699, [2400, 1, 2400], [0,-.55,0])
   for (const z of [-165, 118]) mesh(scene, box, 0x79a8cf, [1050,.1,1.5], [0,0,z])
   for (const x of [-180, 180]) mesh(scene, box, 0x79a8cf, [1.5,.1,900], [x,0,0])
-  if (stroke === 'return') {
-    const wall = new T.MeshBasicMaterial({color:0x99d7ff,transparent:true,opacity:.16,depthWrite:false})
-    const z = (Core.RETURN_WALL - 185) * .81 - 8
-    mesh(model, box, wall, [320, 160, .3], [0,80,z])
-    mesh(model, box, 0xbce2fc, [320, 1, 1], [0,160,z])
-  }
   const shade = mesh(model, sphere, shadow, [48,.18,26])
   const appearance = {skin,kit:blue,navy,white}
   const updateBody = createAthleteBody(T,model,appearance)
   const {head,look} = createPlayerHead(T,model,mesh,appearance)
-  const freeHand = createFreeHand(T,skin)
-  model.add(freeHand.root)
   const limbs = [-1,1].map(s => {
     const {shoe,load} = createPlayerShoe(T,model,mesh,appearance)
     const ring = mesh(model, new T.TorusGeometry(19,1.1,8,44), lime)
     ring.rotation.x = Math.PI/2
     return {s,shoe,load,ring,shade:mesh(model,sphere,shadow,[11,.15,19])}
   })
+
+  // 屈曲方向を両端の軸に直交させ、肘や膝の位置を決める。
+  function joint(a,b,length,bend) {
+    const axis = b.clone().sub(a).normalize()
+    bend.addScaledVector(axis,-axis.dot(bend)).normalize()
+    // 伸び切り付近で平方根の傾きが急になるため、わずかに曲げを残す。
+    const slack = length**2-a.distanceToSquared(b)/4
+    const depth = Math.sqrt((slack+Math.hypot(slack,length))*.5)
+    return a.clone().lerp(b,.5).addScaledVector(bend,depth)
+  }
+  function placeLeg(parts,foot,center,hips,loaded) {
+    const {s,shoe,ring} = parts
+    const {ankle,yaw,pitch} = foot
+    shoe.position.copy(ankle)
+    shoe.rotation.set(pitch || 0, yaw, 0, 'YXZ')
+    parts.load(loaded)
+    parts.shade.position.set(ankle.x,.3,ankle.z)
+    ring.position.set(ankle.x,1.2,ankle.z)
+    ring.visible = loaded
+    const hip = V(s*10,0,0).applyAxisAngle(up,hips).add(center)
+    const knee = joint(hip,ankle,45,V(s*.16,0,-1).applyAxisAngle(up,yaw*.48+hips*.25))
+    return {thigh:hip,knee,ankle}
+  }
+  function resize() {
+    const width = canvas.clientWidth, height = canvas.clientHeight
+    const scale = Math.min(2,window.devicePixelRatio)
+    if (canvas.width !== Math.floor(width*scale) || canvas.height !== Math.floor(height*scale))
+      renderer.setSize(Math.floor(width*scale),Math.floor(height*scale),false)
+    camera.aspect = width/height
+  }
+  function dispose() {
+    const resources = new Set()
+    scene.traverse(obj => {
+      if (obj.geometry) resources.add(obj.geometry)
+      if (obj.material) resources.add(obj.material)
+    })
+    resources.forEach(resource => resource.dispose())
+    renderer.dispose()
+    renderer.forceContextLoss()
+  }
+  return {model,scene,camera,renderer,mesh,box,sphere,skin,shade,head,look,limbs,updateBody,joint,placeLeg,resize,dispose}
+}
+
+function createStrokeDemo(canvas, settings) {
+  const T = THREE
+  const { stroke, hand } = settings
+  const overhead = stroke === 'serve' || stroke === 'smash'
+  const vertical = overhead || stroke === 'lob'
+  const mirror = hand === 'left' ? -1 : 1
+  const V = (x, y, z) => new T.Vector3(x, y, z)
+  const up = V(0, 1, 0)
+  const rad = Math.PI / 180
+  const {model,scene,camera,renderer,mesh,box,sphere,skin,shade,head,look,limbs,updateBody,joint,placeLeg,resize,dispose} = createPlayerScene(canvas,mirror)
+  if (stroke === 'return') {
+    const wall = new T.MeshBasicMaterial({color:0x99d7ff,transparent:true,opacity:.16,depthWrite:false})
+    const z = (Core.RETURN_WALL - 185) * .81 - 8
+    mesh(model, box, wall, [320, 160, .3], [0,80,z])
+    mesh(model, box, 0xbce2fc, [320, 1, 1], [0,160,z])
+  }
+  const freeHand = createFreeHand(T,skin)
+  model.add(freeHand.root)
   let racket
   const handle = createRacketGrip(T, skin)
   model.add(handle.root)
@@ -401,15 +449,6 @@ function createStrokeDemo(canvas, settings) {
   const trail = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({color:0xffff89}))
   model.add(trail)
 
-  // 屈曲方向を両端の軸に直交させ、肘や膝の位置を決める。
-  function joint(a,b,length,bend) {
-    const axis = b.clone().sub(a).normalize()
-    bend.addScaledVector(axis,-axis.dot(bend)).normalize()
-    // 伸び切り付近で平方根の傾きが急になるため、わずかに曲げを残す。
-    const slack = length**2-a.distanceToSquared(b)/4
-    const depth = Math.sqrt((slack+Math.hypot(slack,length))*.5)
-    return a.clone().lerp(b,.5).addScaledVector(bend,depth)
-  }
   function position(p, grip) {
     shade.position.set(p.hip.x,.2,p.hip.z)
     head.position.copy(p.chest).lerp(p.hip,-.24)
@@ -425,20 +464,11 @@ function createStrokeDemo(canvas, settings) {
     const support = grip.two ? handle.wristPosition(true)
       : freeHand.pose(p.free, p.freeElbow, p.action.curl, p.point, p.toss, overhead ? null : handle.root, p.action.reach)
     const joints = limbs.map((parts,i) => {
-      const {s,shoe,ring} = parts
-      const {ankle,yaw} = p.shoes[i]
       const loaded = p.weight === 'both' || p.weight === (i ? 'right' : 'left')
-      shoe.position.copy(ankle)
-      shoe.rotation.set(p.shoes[i].pitch || 0, yaw, 0, 'YXZ')
-      parts.load(loaded)
-      parts.shade.position.set(ankle.x,.3,ankle.z)
-      ring.position.set(ankle.x,1.2,ankle.z)
-      ring.visible = loaded
-      const hip = V(s*10,0,0).applyAxisAngle(up,p.action.hips).add(p.hip)
-      const knee = joint(hip,ankle,45,V(s*.16,0,-1).applyAxisAngle(up,yaw*.48+p.action.hips*.25))
+      const leg = placeLeg(parts,p.shoes[i],p.hip,p.action.hips,loaded)
       const shoulder = i ? p.shoulder : p.other, wrist = i ? handle.wristPosition(false) : support
       if (p.swivel?.[i]!=null) {
-        return {thigh:hip,knee,ankle,shoulder:p.socketOffset ? p.chest.clone().add(p.socketOffset) : shoulder,wrist,palm:handle.handFrame(!i),swivel:p.swivel[i],fixedShoulder:true}
+        return {...leg,shoulder:p.socketOffset ? p.chest.clone().add(p.socketOffset) : shoulder,wrist,palm:handle.handFrame(!i),swivel:p.swivel[i],fixedShoulder:true}
       }
       let elbow = i ? p.elbow : p.freeElbow
       if (i && !elbow) {
@@ -450,7 +480,7 @@ function createStrokeDemo(canvas, settings) {
       }
       if (!i && !overhead) elbow = guideFreeElbow(T,elbow,p.rotation,p.action.reach)
       const elbowBias = i ? handle.elbowBias(grip.grip,stroke,p.turn) : null
-      return {thigh:hip,knee,ankle,shoulder,elbow,wrist,elbowBias}
+      return {...leg,shoulder,elbow,wrist,elbowBias}
     })
     ball.visible = !!p.ball
     if (p.ball) ball.position.copy(p.ball)
@@ -486,11 +516,7 @@ function createStrokeDemo(canvas, settings) {
       preview.showWrist(grip.grip, grip.two, p.action, forearms)
     }
     trail.geometry.setDrawRange(0,index > 100 ? 0 : Math.max(0,index-start)*2)
-    const width = canvas.clientWidth, height = canvas.clientHeight
-    const scale = Math.min(2,window.devicePixelRatio)
-    if (canvas.width !== Math.floor(width*scale) || canvas.height !== Math.floor(height*scale))
-      renderer.setSize(Math.floor(width*scale),Math.floor(height*scale),false)
-    camera.aspect = width/height
+    resize()
     const target = close ? V(0,145,0) : V(0,overhead ? 130 : 85,stroke === 'smash' ? 26 : -5)
     const elevation = pitch*rad
     camera.position.set(Math.sin(yaw*rad)*Math.cos(elevation),Math.sin(elevation),-Math.cos(yaw*rad)*Math.cos(elevation))
@@ -525,16 +551,6 @@ function createStrokeDemo(canvas, settings) {
     renderer.render(scene,camera)
     const left = (p.weight === 'left') !== (mirror < 0)
     return p.weight === 'air' ? '空中' : p.weight === 'both' ? '両足' : left ? '左足' : '右足'
-  }
-  function dispose() {
-    const resources = new Set()
-    scene.traverse(obj => {
-      if (obj.geometry) resources.add(obj.geometry)
-      if (obj.material) resources.add(obj.material)
-    })
-    resources.forEach(resource => resource.dispose())
-    renderer.dispose()
-    renderer.forceContextLoss()
   }
   return { draw, dispose }
 }

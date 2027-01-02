@@ -178,3 +178,22 @@ dialog::backdrop { background: rgb(15 53 102 / .6); }
 #moments:not([hidden]) { display: flex; gap: 5px; }
 #moments button { flex: 1; min-height: 36px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; color: var(--court); background: white; font: inherit; font-size: 13px; cursor: pointer; }
 #views button { padding-inline: 3px; }
+
+.body-guide { gap: 12px; padding-block: 18px 24px; }
+.body-guide h1 { font-size: clamp(1.55rem, 6.4vw, 2.25rem); }
+#body-model { position: relative; overflow: hidden; border-radius: 12px; background: var(--court-deep); }
+#body-model canvas { display: block; width: 100%; height: clamp(220px, 38dvh, 400px); }
+#body-phase { position: absolute; left: 10px; top: 10px; padding: 3px 9px; background: #081c38de; color: var(--ball); font-size: var(--text-sm); font-weight: 700; border-radius: 6px; }
+.body-playback, .body-views { display: flex; align-items: center; gap: 6px; padding: 6px 10px; }
+.body-views { padding-top: 0; padding-bottom: 10px; }
+.body-guide button { font-weight: 700; cursor: pointer; }
+#body-model button { padding: 4px; min-height: 42px; font-size: var(--text-sm); background: transparent; border: 1px solid #8fb3da; border-radius: 7px; flex: 1; }
+#body-model button[aria-pressed="true"] { background: white; color: var(--court-deep); }
+#body-model #body-toggle { flex: 0 0 5rem; }
+#body-scrub { min-width: 0; flex: 1; height: 36px; accent-color: var(--ball); }
+.body-play .center { grid-template-columns: minmax(0, 1fr); }
+.body-play .word { font-size: clamp(2rem, min(12vw, 10dvh), 5rem); }
+.body-play #body-model { max-width: 680px; margin: auto; }
+.body-play #body-model canvas { height: min(48dvh, 480px); }
+.body-play .row { gap: 6px; }
+.body-play .row button { padding-inline: clamp(6px, 2vw, 24px); }
