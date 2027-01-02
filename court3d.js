@@ -1,6 +1,32 @@
 /* global THREE */
 'use strict'
 
+function tennisBallGeometry(T) {
+  const geometry = new T.SphereGeometry(1, 96, 64)
+  const vertices = geometry.attributes.position
+  const colors = vertices.clone()
+  // 極で模様が途切れないよう、球面上の一本の閉曲線から縫い目までの距離を求める。
+  const seam = Array.from({ length: 160 }, (_, i) => {
+    const t = i * Math.PI / 80
+    return new T.Vector3(
+      .75 * Math.cos(t) + .25 * Math.cos(3 * t),
+      .75 * Math.sin(t) - .25 * Math.sin(3 * t),
+      Math.sqrt(.75) * Math.sin(2 * t)
+    )
+  })
+  const felt = new T.Color(0xe0ff14), groove = new T.Color(0x719500), thread = new T.Color(0xffffff)
+  const v = new T.Vector3()
+  for (let i = 0; i < vertices.count; i++) {
+    v.fromBufferAttribute(vertices, i)
+    let distance = Infinity
+    for (const p of seam) distance = Math.min(distance, v.distanceToSquared(p))
+    const color = distance < .085 ** 2 ? thread : distance < .135 ** 2 ? groove : felt
+    colors.setXYZ(i, color.r, color.g, color.b)
+  }
+  geometry.setAttribute('color', colors)
+  return geometry
+}
+
 // コートの縦横をそのまま使う。1m はシミュレーターの32単位。
 function createCourt3D(canvas, svg) {
   const T = THREE
@@ -123,23 +149,26 @@ function createCourt3D(canvas, svg) {
       const swing = i === hitter && moving && toss >= 1 ? Math.min(1, elapsed / .27) : 0
       const hit = i === hitter && (!moving || swing < 1)
       const twist = hit ? (swing - .4) * 1.52 : 0
+      // 正面に来た球と顔が重ならないよう、足の位置を保ったまま打点の逆側へ上体を傾ける。
+      const lateral = (data.origin[1] - from[1]) * (i < 2 ? 1 : -1)
+      const lean = hit && !winding ? (lateral < 0 ? 1 : -1) * Math.max(0, 10 - Math.abs(lateral)) * (1 - swing) : 0
       const lift = 23 + 2 * Math.abs(stride) + (winding && hit ? 3 : 0)
       body.position.copy(world(q))
       body.rotation.y = (i < 2 ? 0 : Math.PI) + .18 * (q[1] - 250) / 176
-      hip.position.y = lift
-      chest.position.set(0, lift + 9, -2)
-      chest.rotation.set(-.18, twist, 0)
-      head.position.set(0, lift + 22, -4)
+      hip.position.set(lean * .25, lift, 0)
+      chest.position.set(lean * .55, lift + 9, -2)
+      chest.rotation.set(-.18, twist, -lean / 30)
+      head.position.set(lean, lift + 22, -4)
       for (const { sign: s, thigh, shin, sock, shoe, sleeve, forearm } of sides) {
         const sideStep = Math.abs(q[1] - from[1]) > Math.abs(q[0] - from[0])
         const foot = V(s * (10 + (sideStep ? 7 : 2) * stride), 2 + Math.max(0, s * stride) * 6, s * stride * (sideStep ? 4 : 12))
         const knee = V(s * 8, lift * .56 + Math.max(0, s * stride) * 4, -6 + s * stride * 6)
-        thigh(V(s * 4, lift, 0), knee)
+        thigh(V(hip.position.x + s * 4, lift, 0), knee)
         shin(knee, foot)
         sock(foot.clone().lerp(knee, .38), foot)
         shoe.position.copy(foot)
         shoe.position.z -= 2
-        const shoulder = V(s * 7 * Math.cos(twist), lift + 15, -3 - s * 7 * Math.sin(twist))
+        const shoulder = V(lean * .8 + s * 7 * Math.cos(twist), lift + 15, -3 - s * 7 * Math.sin(twist))
         let wrist = V(s * 8, lift + 8, -16 + s * stride * 5)
         if (hit && s > 0) {
           const angle = .55 - swing * 2
@@ -171,11 +200,39 @@ function createCourt3D(canvas, svg) {
     }
   }
   const actors = [0, 1, 2, 3].map(athlete)
-  const ball = mesh(scene, sphere, new T.MeshBasicMaterial({ color: 0xeaff16 }), [5, 5, 5], [0, 0, 0])
+  const ball = mesh(scene, tennisBallGeometry(T), new T.MeshStandardMaterial({
+    vertexColors: true, roughness: .66, fog: false
+  }), [1, 1, 1], [0, 0, 0])
   ball.castShadow = true
+  const shadow = mesh(scene, sphere, new T.MeshBasicMaterial({
+    color: 0x041f21, transparent: true, depthWrite: false
+  }), [1, .12, 1], [0, .6, 0])
+  const axis = new T.Vector3()
+  function updateBall({ position, height, moving, origin, elapsed, ready }) {
+    const [x, y] = position
+    ball.position.copy(world(position, height))
+    // 奥でも球を見失わないように表示上の半径に下限を設ける。判定には使わない。
+    const depth = -point.copy(ball.position).applyMatrix4(camera.matrixWorldInverse).z
+    const scale = 250 * camera.projectionMatrix.elements[5] / depth
+    const radius = Math.max(5.5, 11 / scale)
+    ball.scale.setScalar(radius)
+    ball.position.y = Math.max(radius + .3, height)
+    // 追尾視点で選手の頭に打点が隠れるため、打つ前だけ球を手前に描く。
+    ball.renderOrder = ready ? 1 : 0
+    ball.material.depthTest = !ready
+    axis.set(origin[0] - x, 0, origin[1] - y)
+    if (axis.lengthSq() < .001) axis.set(1, 0, 0)
+    ball.quaternion.setFromAxisAngle(axis.normalize(), moving ? elapsed * 9 : 0)
+    ball.rotateY(.7)
+    ball.rotateZ(.45)
+    shadow.position.set(ball.position.x, .6, ball.position.z)
+    shadow.scale.set(radius, .12, radius)
+    shadow.material.opacity = .5 / (1 + height / 65)
+    return { center: project(position, ball.position.y), radius: radius * scale }
+  }
 
   function draw(data, settings) {
-    const { position, height, miss } = data
+    const { miss } = data
     const { angle, pitch, zoom, follow } = settings
     const yaw = angle * Math.PI / 180, elevation = pitch * Math.PI / 180
     const focus = data.focus
@@ -189,8 +246,9 @@ function createCourt3D(canvas, svg) {
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     actors.forEach(update => update(data))
-    ball.position.copy(world(position, height))
+    const projectedBall = updateBall(data)
     paintScene()
+    return projectedBall
   }
   // SVGの基準枠を保ち、横長の画面では左右にコートの外側も描く。
   function paintScene() {

@@ -736,7 +736,12 @@ function sceneWebGL(players,x){
  const moving=phase==='flight',sv=serving()
  const elapsed=moving?flight*travel.sec*travel.stop:0
  const height=moving?(sv&&toss<1?45+39*toss:travel.z(flight*travel.stop)):phase==='ready'?(sv?45:contact):prev?.miss?prev.z(1):3
- engine.draw({players,focus:dragFocus||players[role],starts:p,role,hitter:h,position:x,height,moving,origin:moving?travel.a:x,contact:moving?travel.z(0):height,elapsed,toss,serving:sv,overhead:heavy,miss:(moving?travel:prev)?.miss},settings)
+ const position=sv&&(moving||phase==='ready')?[x[0],x[1]+(h?1:-1)*15*(moving?1-toss:1)]:x
+ const {center:[cx,cy],radius}=engine.draw({
+  players,focus:dragFocus||players[role],starts:p,hitter:h,position,height,moving,ready:phase==='ready',
+  origin:moving?travel.a:x,contact:moving?travel.z(0):height,elapsed,toss,serving:sv,overhead:heavy,
+  miss:(moving?travel:prev)?.miss
+ },settings)
  let s=guides3()+trace(true)+oval(players[role],24,'#ffda45')
  const labels=[]
  for(const i of [role,1-role,2,3]){
@@ -746,6 +751,7 @@ function sceneWebGL(players,x){
   const y=cl(head[1]-(sv&&i===h?50:25),20,480)
   const offsets=[0,-66,66,-115,115]
   const left=offsets.map(d=>cl(head[0]+d,39,861)).find(a=>
+   (Math.abs(cx-a)>radius+39||Math.abs(cy-y)>radius+20)&&
    !labels.some(([b,t])=>Math.abs(b-a)<79&&Math.abs(y-t)<40)&&
    !players.some((other,j)=>j!==i&&Math.abs(project(other)[0]-a)<56&&y-18<project(other)[1]&&y+18>project(other,56)[1]))
   if(left===undefined)continue
@@ -753,8 +759,8 @@ function sceneWebGL(players,x){
   if(Math.abs(left-head[0])>40)s+=line([left,y],head,fill,2)
   s+='<g transform="translate('+left+' '+y+')"><rect x="-37" y="-18" width="74" height="36" rx="15" fill="'+fill+'" stroke="#081933" stroke-width="2"/><text text-anchor="middle" y="9" fill="#081933" font-weight="800" font-size="26">'+text+'</text></g>'
  }
- const at=project(x,height)
- s+=ring(at,9,'#1c341e','#eeff29')
+ // ガイド線や弾道で球面の縫い目を覆わないようにする。
+ s='<defs><mask id="ballMask" maskUnits="userSpaceOnUse" x="0" y="0" width="900" height="500"><rect width="900" height="500" fill="white"/>'+ring([cx,cy],radius,'none','black')+'</mask></defs><g mask="url(#ballMask)">'+s+'</g>'
  if(mark&&(phase==='point'||phase==='end'))s+=spot(true)
  return s
 }

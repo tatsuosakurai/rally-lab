@@ -25,6 +25,30 @@ async function checkCourt(browser, width, height) {
     else await page.mouse.click(...pos)
   }
   assert.ok(await read(() => engine && !$('world').hidden && $('world').getContext('webgl2') !== null))
+  const ball = await read(() => {
+    const gl = $('world').getContext('webgl2')
+    function sample(elapsed) {
+      const { center: [x, y], radius } = engine.draw({
+        players: p, starts: p, focus: p[role], position: [360, 250], origin: [800, 135],
+        moving: true, height: 70, elapsed, toss: 1
+      }, settings)
+      const scale = gl.drawingBufferHeight / 500
+      const r = Math.floor(radius * scale * .65)
+      const pixels = new Uint8Array(4 * (2*r+1) ** 2)
+      gl.readPixels(Math.round(gl.drawingBufferWidth/2 + (x-450)*scale)-r, Math.round((500-y)*scale)-r,
+        2*r+1, 2*r+1, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+      return pixels
+    }
+    // 同じ位置・同じ光で時刻だけを変え、球の移動と縫い目の回転を切り分ける。
+    const a = sample(.35), b = sample(.52)
+    render()
+    return {
+      rotating: a.some((n,i) => Math.abs(n-b[i]) > 40),
+      shaded: new Set(a.filter((n,i) => i%4 === 1)).size > 4,
+      covered: !!court.querySelector('circle[fill="#eeff29"]')
+    }
+  })
+  assert.deepEqual(ball, { rotating: true, shaded: true, covered: false }, '陰影と回転のある球体を平面の丸で覆わない')
   assert.ok(await read(() => document.documentElement.scrollWidth <= innerWidth))
   assert.ok(await read(() => $('go').getBoundingClientRect().bottom <= innerHeight))
   await click('#adjust')
