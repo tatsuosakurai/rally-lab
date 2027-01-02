@@ -21,7 +21,9 @@ async function checkMotion(page) {
       }
       const duration = travel.lead * 1000
       const loading = at(duration / 2)
-      const hit = at(duration)
+      // 描画時刻が打点を通り過ぎても、接触を1フレームは表示する。
+      const hit = at(duration + 13)
+      if (flight !== 0 || windup !== 1) throw Error('打点の描画を飛ばした')
       const target = [direction(h)*(ball[1]-p[h][1]), serving()?84:contact, direction(h)*(p[h][0]-ball[0])]
       const gap = Math.hypot(...hit.racket.map((v,i) => v-target[i]))
       return { ready, loading, hit, gap }
@@ -43,7 +45,7 @@ async function checkMotion(page) {
         steps: fore.loading.limbs[0].ankle[2] < fore.ready.limbs[0].ankle[2],
         volley: low.ready.hip[1] < fore.ready.hip[1] && low.ready.racket[1] < 16 && low.hit.hip[2] < low.ready.hip[2],
         extends: serve.loading.hip[1] < serve.ready.hip[1] && serve.hit.hip[1] > serve.ready.hip[1],
-        contacts: [fore,low,serve,feed].every(s => s.gap < 1),
+        contacts: [fore,low,serve,feed].every(s => s.gap < 1e-6),
         hop, land
       }
     } finally {

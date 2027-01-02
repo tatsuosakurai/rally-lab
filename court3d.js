@@ -165,7 +165,12 @@ function createCourt3D(canvas, svg) {
       const hand = V(limbs[1].wrist)
       frame.position.fromArray(racket)
       handle(hand, hand.clone().lerp(frame.position, .54))
-      frame.quaternion.setFromUnitVectors(up, V(racket).sub(hand).normalize())
+      const shaft = V(racket).sub(hand).normalize()
+      frame.quaternion.setFromUnitVectors(up, shaft)
+      // グリップの方向だけでは面の向きが決まらないため、ネット側に面を向ける。
+      const netNormal = new T.Vector3(0,0,1)
+      const normal = netNormal.clone().applyQuaternion(frame.quaternion)
+      frame.rotateY(Math.atan2(shaft.dot(normal.clone().cross(netNormal)), normal.dot(netNormal)))
       strings.position.copy(frame.position)
       strings.quaternion.copy(frame.quaternion)
     }
@@ -180,7 +185,7 @@ function createCourt3D(canvas, svg) {
   }), [1, .12, 1], [0, .6, 0])
   const axis = new T.Vector3()
   let pixelsPerUnit
-  function updateBall({ position, height, moving, origin, elapsed, ready }) {
+  function updateBall({ position, height, moving, origin, elapsed, ready, atContact }) {
     const [x, y] = position
     ball.position.copy(world(position, height))
     const depth = Math.max(camera.near, -point.copy(ball.position).applyMatrix4(camera.matrixWorldInverse).z)
@@ -189,7 +194,7 @@ function createCourt3D(canvas, svg) {
     const diameterPx = Math.min(24, Math.max(6, 9.7 * scale ** .84))
     const radius = diameterPx / (2 * pixelsPerUnit * scale)
     ball.scale.setScalar(radius)
-    ball.position.y = Math.max(radius + .3, height)
+    ball.position.y = atContact ? height : Math.max(radius + .3, height)
     // 追尾視点で選手の頭に打点が隠れるため、打つ前だけ球を手前に描く。
     ball.renderOrder = ready ? 1 : 0
     ball.material.depthTest = !ready

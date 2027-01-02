@@ -119,6 +119,7 @@ header :focus-visible { outline:3px solid #d8f036; outline-offset:3px }
 <p>〔12〕<a href="https://tennis.com/baseline/articles/how-to-hit-volleys-on-high-and-low-balls" target="_blank">Tennis.com • 高い球と低い球のボレー</a> ／ <a href="https://www.tennis.com/news/articles/tip-the-lowdown-on-low-volleys" target="_blank">低いボレー</a>　高いボレーは相手前衛の足元か角度をつけて外へ、低いボレーは相手後衛へ深く。二人とも前にいる相手には、間の低い所へ。出典は低い球を「上へ打ってネットを越す」とするだけで、どれだけ遅くなるかはこのツールの計算。</p>
 <p>〔13〕<a href="https://coachtube.com/course_lesson/tennis-strategies-and-court-coverage-tactics-for-doubles-players/how-to-play-the-wide-ball/19888221" target="_blank">CoachTube • ワイドの球の処理</a> ／ <a href="https://tenniscrown.com/tennis-doubles-down-the-line-strategy/" target="_blank">Tennis Crown • ストレートの使い方</a> ／ <a href="https://tennisserver.com/Mills-tip/Mills-tip_11_95.html" target="_blank">Tennis Server • 守備のロブ</a>　外へ走らされたら、高く深いクロスのロブで時間を作る。ストレートはふつうクロスより危険が大きく、相手前衛がラインを守っているなら足元・ロブ・クロスを選ぶ。相手が二人とも前のときはストレートが有効とする記述もある。深く押されたら高い守備のロブを中央へ上げ、味方も一緒に下がる。このツールの味方前衛が下がるのは、相手が前や頭上で触れると計算した場合だけ。<br>
 〔14〕<a href="https://www.tennisserver.com/Mills-tip/Mills-tip_99_03.html" target="_blank">Tennis Server • レシーバーのパートナー</a> ／ <a href="https://tennis.com/news/articles/strategy-for-return-of-serve-in-doubles" target="_blank">Tennis.com • ダブルスのリターンの戦略</a> ／ <a href="https://www.tennis.com/news/articles/tip-face-off-in-doubles" target="_blank">Tennis.com • 相手前衛に向いて立つ</a> ／ <a href="https://www.lta.org.uk/advantage-home/content/doubles-tips-for-playing-with-your-friends/" target="_blank">LTA • ダブルスのこつ</a>　リターン側の前衛はサービスライン付近、センターラインとシングルスのサイドラインの中間に立ち、相手前衛のラケットを見る。相手前衛が打てば球は自分に来る。リターンが抜けてサーバーが後ろに残るなら、サービスラインとネットの中間まで前へ出る。味方がロブで返すなら、スマッシュに備えて下がる準備をする。二人とも後ろで受ける形は、強いファーストサーブを受けるときや、相手のサーブとボレーが優れているときに使う。出典はリターンが抜けなかったときに外へ寄ってアレーを守るとするが、このツールの前衛は〔2〕に合わせて中央へ寄る。</p>
+<p>〔15〕<a href="https://www.mdpi.com/2504-3900/49/1/89" target="_blank">球とラケット面の位置を調べた研究</a> ／ <a href="https://pubmed.ncbi.nlm.nih.gov/33354579/" target="_blank">守備のフォアハンドの股関節の動き</a>　前者はラケット面の中心を基準に打点を測定。後者では守備のオープンスタンスで股関節の角度や負荷が大きくなりました。この画面では打つ瞬間を見分けやすくするため、球とガットの中心を重ねます。踏み込む幅や傾きは球までの距離、移動速度、打点の余裕から決めた表示上の近似です。</p>
 <p><b>このツールの仮定（出典の無い数字）。</b></p>
 <ul>
 <li><b>自分のサーブの速さ</b>　ファーストは時速135km、セカンドは時速105km。</li>
@@ -669,6 +670,7 @@ function strokeMotion(i){
  const moving=phase==='flight',hitting=i===h&&(moving||phase==='ready')
  const duration=moving?travel.sec*travel.stop:0,elapsed=duration*flight
  const next=moving&&travel.receiver?.i===i?travel.receiver:null
+ const received=hitting&&prev?.receiver?.i===i
  const serve=hitting&&serving(),high=serve||(next?next.overhead:hitting&&heavy)
  const target=next?next.X:moving?travel.a:ball,base=next?next.at:p[i]
  const side=(next||hitting)&&!high&&(target[1]-base[1])*direction(i)<0?'back':'fore'
@@ -676,13 +678,35 @@ function strokeMotion(i){
  const volley=!high&&!lift&&(next?!next.bounced:hitting&&(prev?prev.stop<prev.bounce:fwd(i,base[0])>289))
  const returning=next?serving():hitting&&count===1
  const set=serve?0:volley?.5:.4,impact=high?.76:volley?.9:.6
- const wind=moving?windup:0
- const recovery=cl((elapsed-.19)/.25,0,1)
- const u=next?set*cl(1-(duration-elapsed)/.32,0,1):!hitting?0:
-   elapsed===0?set+(impact-set)*wind:impact+(1-impact)*Math.min(1,elapsed/.19)+recovery
- const strike=elapsed>0?1-elapsed/(volley?.21:.11):1-(impact-u)/(volley?.4:.14)
- return {u,side,serve,high,volley,lift,returning,target,height:next?next.height:serve?84:contact,
-   strike:hitting?cl(strike,0,1):0}
+ const remaining=duration-elapsed
+ let u=0
+ if(next){
+  const swing=Math.min(.16,duration*.5)
+  u=remaining>swing?set*cl(1-(remaining-swing)/.24,0,1):set+(impact-set)*(1-remaining/swing)
+ }else if(hitting){
+  if(elapsed>0)u=impact+(1-impact)*Math.min(1,elapsed/.19)+cl((elapsed-.19)/.25,0,1)
+  else u=received?impact:set+(impact-set)*(moving?windup:0)
+ }
+ const strike=hitting&&elapsed>0?1-elapsed/(volley?.21:.11):1-(impact-u)/(volley?.4:.14)
+ const speed=next?mag(next.body.v):mag(vel[i])
+ const gap=D(target,base)
+ const stretch=cl((gap-18)/14,0,1)
+ const rush=cl((speed-65)/85,0,1)
+ const strain=serve||!(next||hitting)?0:Math.max(stretch,rush*.85,cl(((next?next.stress:pressure)-.45)*2,0,1))
+ return {u,side,serve,high,volley,lift,returning,target,base,height:next?next.height:serve?84:contact,
+   strain, strike:cl(strike,0,1)}
+}
+// 打点に近すぎるときは振る空間を作り、遠いときは踏み出す。判定に使う選手の座標は動かさない。
+function reachPose(x,z,sign,high,low,load,push,strain){
+ const distance=Math.hypot(x,z)
+ const dx=x/(distance||1),dz=z/(distance||1)
+ const effort=strain*load
+ const room=high?0:load*.2+push*.8
+ const hipX=dx*effort*3-sign*room*Math.max(0,17-Math.abs(x))
+ const hipZ=dz*effort*3+room*cl(22+z,0,14)
+ const lean=effort*(high?4:8)
+ const sink=high?0:effort*(4+3*low)
+ return {dx,dz,effort,hipX,hipZ,lean,sink}
 }
 function footwork(q,i){
  const still={across:0,forward:0,step:0,bend:0,hop:0}
@@ -704,7 +728,7 @@ function footwork(q,i){
 // 選手から見て右、上、後方。簡易3DとWebGLで同じ関節位置を使う。
 function playerPose(q,i){
  const core=globalThis.Core,dir=direction(i),walk=footwork(q,i)
- const {u,side,serve,high,volley,lift,returning,target,height,strike}=strokeMotion(i)
+ const {u,side,serve,high,volley,lift,returning,target,base,height,strike,strain}=strokeMotion(i)
  const back=side==='back',sign=back?-1:1,rad=Math.PI/180
  const release=cl(2-u,0,1),load=Math.min(1,u/.4)*release
  const push=cl((u-(high||volley?.5:.4))/(high?.22:volley?.4:.14),0,1)*release
@@ -723,13 +747,14 @@ function playerPose(q,i){
  }
  const turn=-(pose?.trunk??(sign*(56*load-72*push)))*rad
  const low=cl((30-height)/20,0,1)*load
- const shift=sign*(4*load-7*push)+walk.across*3
- const advance=(volley?7:4)*push+walk.forward*3
+ const {dx,dz,effort,hipX,hipZ,lean,sink}=reachPose(dir*(target[1]-base[1]),dir*(base[0]-target[0]),sign,high,low,load,push,strain)
+ const shift=sign*(4*load-7*push)+walk.across*3+hipX
+ const advance=(volley?7:4)*push+walk.forward*3-hipZ
  const jump=high?cl(height-76,0,8)*strike:0
  const floor=walk.hop+jump
- const hip=[shift,23+floor-walk.bend-4*(load-push)-6*low+3*push,-advance]
- const shoulders=[shift,hip[1]+15-2*low,hip[2]-3-5*low]
- const head=[shift,shoulders[1]+8,shoulders[2]-2]
+ const hip=[shift,23+floor-walk.bend-4*(load-push)-6*low+3*push-sink,-advance]
+ const shoulders=[shift+dx*lean,hip[1]+Math.sqrt(225-lean*lean)-2*low,hip[2]-3-5*low+dz*lean]
+ const head=[shoulders[0]+dx*lean*.25,shoulders[1]+8,shoulders[2]-2+dz*lean*.25]
  const offset=(v,x,y,z)=>[v[0]+x,v[1]+y,v[2]+z]
  const around=(v,s,r,angle)=>offset(v,s*r*Math.cos(angle),0,-s*r*Math.sin(angle))
  const limbs=[-1,1].map(s=>{
@@ -738,6 +763,10 @@ function playerPose(q,i){
   const z=foot?(foot[1]-188)*.16:s*7*load
   const stride=s*walk.step
   const ankle=[x+stride*walk.across*6,2+floor+Math.max(0,stride)*5*Math.hypot(walk.across,walk.forward),z-stride*walk.forward*8]
+  const plant=s===(Math.abs(dx)>.25?Math.sign(dx):-sign)
+  ankle[0]+=hipX+s*effort*3
+  ankle[2]+=hipZ+(plant?1:-.4)*dz*effort*9
+  if(plant)ankle[1]=2+floor+(ankle[1]-2-floor)*(1-effort)
   const thigh=around(hip,s,4,turn*.45)
   const knee=offset(mix(thigh,ankle,.5),s*2,0,-5-2*low-walk.bend*.6+3*push)
   const shoulder=around(shoulders,s,7,turn)
@@ -762,18 +791,41 @@ function playerPose(q,i){
  }
  const unit=v=>v.map(n=>n/(Math.hypot(...v)||1))
  axis=unit(axis)
+ // ラケット長は固定。肩から打点までが腕とラケットの合計を超える分を、上体と踏み込みで補う。
  if(strike){
-  const point=[dir*(target[1]-p[i][1]),height,dir*(p[i][0]-target[0])]
+  const point=[dir*(target[1]-q[1]),height,dir*(q[0]-target[0])]
   const reach=point.map((n,j)=>n-right.shoulder[j])
   const distance=Math.hypot(...reach)
-  const aim=unit(offset(reach,sign*Math.max(0,24-distance),0,0))
+  const correction=Math.max(0,distance-36)*strike
+  if(correction){
+   const delta=unit(reach).map(n=>n*correction)
+   for(const v of [shoulders,head,left.shoulder,right.shoulder,hip,left.thigh,right.thigh,hand,free]){
+    for(let j=0;j<3;j++)v[j]+=delta[j]
+   }
+   for(const limb of limbs){
+    for(let j=0;j<3;j++){
+     const foot=j===1?Math.max(0,delta[j]):delta[j]*.5
+     limb.ankle[j]+=foot
+     limb.knee[j]+=(foot+delta[j])*.5
+    }
+   }
+  }
+  const toBall=point.map((n,j)=>n-right.shoulder[j])
+  const length=Math.hypot(...toBall)
+  // 腕をたたむときはグリップを内側に置き、面をボールへ向ける。
+  const along=unit(toBall)
+  const bend=unit([-sign*along[2],0,sign*along[0]])
+  const angle=cl((34-length)/20,0,1)*1.2
+  const aim=length<.001?[sign,0,0]:unit(along.map((n,j)=>n*Math.cos(angle)+bend[j]*Math.sin(angle)))
   const grip=point.map((n,j)=>n-aim[j]*15)
-  const span=Math.hypot(...grip.map((n,j)=>n-right.shoulder[j]))
-  hand=mix(hand,mix(right.shoulder,grip,Math.min(1,21/(span||1))),strike)
+  hand=mix(hand,grip,strike)
   axis=unit(mix(axis,aim,strike))
  }
+ const armSpan=Math.hypot(...hand.map((n,j)=>n-right.shoulder[j]))
+ if(armSpan>21)hand=mix(right.shoulder,hand,21/armSpan)
  const racket=hand.map((n,j)=>n+axis[j]*15)
- if(back&&!volley)free=mix(free,mix(hand,racket,.2),load)
+ if(back&&!volley&&!high)free=mix(free,mix(hand,racket,.2),load*(1-effort))
+ if(effort)free=mix(free,offset(left.shoulder,-8-9*dx,1,6-10*dz),effort)
  for(const [s,limb,wrist] of [[-1,left,free],[1,right,hand]]){
   limb.wrist=wrist
   const bend=Math.sqrt(Math.max(0,100-wrist.reduce((d,n,j)=>d+(n-limb.shoulder[j])**2,0)/4))
@@ -866,7 +918,8 @@ function sceneWebGL(players,x){
  const elapsed=moving?flight*travel.sec*travel.stop:0
  const {height,position}=displayBall(x)
  const {center:[cx,cy],radius}=engine.draw({
-  players,poses:players.map(playerPose),focus:dragFocus||players[role],position,height,moving,ready:phase==='ready',
+  players,poses:players.map(playerPose),focus:dragFocus||players[role],position,height,moving,
+  atContact:(moving&&flight===0&&windup===1)||(phase==='ready'&&prev?.receiver?.i===h),ready:phase==='ready',
   origin:moving?travel.a:x,elapsed,
   miss:(moving?travel:prev)?.miss
  },settings)
@@ -975,7 +1028,8 @@ function miss(z,context,stamp,rate){
   let arcHeight=Math.max(157*f.sec*f.sec,(41-z.height*(1-uNet))/Math.max(.001,uNet*(1-uNet)))
   f.z=u=>(1-u)*(z.height+arcHeight*u)
  }
- travel=f;flight=0;count++;$('go').disabled=true;$('state').textContent=names(h)+'の返球'
+ travel=f;flight=0;windup=toss=1;count++;$('go').disabled=true;$('state').textContent=names(h)+'の返球'
+ render(p,a)
  let begin=performance.now()
  function advance(now){
   if(version!==stamp)return
@@ -1076,17 +1130,26 @@ let route=p.map((q,i)=>{
  return team(i)===side?partnerCover(i,z,f,sec):outgoing.runs[i%2]
 })
 let dest=route.map(r=>r.q)
-f.route=route;f.receiver=z;f.lead=sv?.3:.16
+f.route=route;f.receiver=z;f.lead=sv?.3:prev?.receiver?.i===h?0:.16
 windup=0;toss=sv?0:1
 $('tempo').disabled=$('split').disabled=true
 $('readout').textContent=names(old)+' ／ '+describe(old)+'　'+sec.toFixed(2)+' 秒'
 if(old<2&&!f.fault){let yy=dest[role][1]-p[role][1];log.push('相手打点 '+(view?(end[1]<250?'左':'右'):(end[1]<250?'上':'下'))+'側 ／ 自分の横移動 '+(Math.abs(yy)/32).toFixed(1)+'m')}flight=0;let playRate=Number($('rate').value||1),stamp=++version,begin=performance.now();phase='flight';$('go').disabled=true;$('title').textContent=f.lob?'ロブ':describe(h);$('state').textContent=names(h)+'の打球';$('skip').hidden=true
+let shownContact=false
 function animate(now){
 if(stamp!==version)return
 let elapsed=(now-begin)*playRate
-windup=cl(elapsed/(f.lead*1000),0,1)
+windup=f.lead?cl(elapsed/(f.lead*1000),0,1):1
 toss=sv?windup:1
 if(windup<1){flight=0;$('state').textContent=sv?'トス':'踏み込み';render();return requestAnimationFrame(animate)}
+// 描画間隔が踏み込み終了をまたいでも、球が飛び出す前に必ず打点を見せる。
+if(!shownContact){
+ shownContact=true
+ flight=0
+ $('state').textContent='打点'
+ render(p,f.a)
+ return requestAnimationFrame(animate)
+}
 let u=cl((elapsed-f.lead*1000)/(sec*1000),0,1)
 flight=u;let remaining=sec*(1-u);$('state').textContent=(remaining<.14?'スプリット準備':u*sec<.14?'打球・踏ん張り':'移動・回復')+'　残り '+remaining.toFixed(2)+' 秒'
 render(route.map(r=>r.at(u)),f.xy?f.xy(u*f.stop):mix(ball,end,u))
