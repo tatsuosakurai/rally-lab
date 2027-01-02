@@ -203,17 +203,18 @@ function serveReady(){
  $('follow').className=auto?'on':'';$('stay').className=!auto&&D(goal,p[role])<1?'on':''
  render()
 }
+const guideStroke='stroke-width=".35" vector-effect="non-scaling-stroke"'
 function arc(f,to,three,old=false){
  if(!f)return ''
  let coords=u=>{let q=f.xy?f.xy(u):mix(f.a,f.b,u);return three?project(q,f.z(u)):q}
  // 真上からは高さが見えず、ロブが速い直線に見える。点の大きさで高さを、色で誰も届かない高さかどうかを表す。
  if(f.lob&&!three){
   let dots=''
-  for(let u=0;u<=to;u+=1/36){let ht=f.z(u);dots+='<circle cx="'+coords(u)[0]+'" cy="'+coords(u)[1]+'" r="'+(2.5+ht*.06)+'" fill="'+(old?'#fff':ht>ceiling?'#ff9c5a':'#fffa75')+'" opacity="'+(old?.4:.85)+'"/>'}
+  for(let u=0;u<=to;u+=1/36){let ht=f.z(u);dots+='<circle cx="'+coords(u)[0]+'" cy="'+coords(u)[1]+'" r="'+(1.5+ht*.025)+'" '+guideStroke+' fill="none" stroke="'+(old?'#fff':ht>ceiling?'#ff9c5a':'#fffa75')+'" opacity="'+(old?.4:.85)+'"/>'}
   return dots+(to>=f.bounce-.0001?ring(f.land,10,old?'#fff':'#fffa75'):'')
  }
  let pts=Array.from({length:45},(_,i)=>coords(to*i/44).join(',')).join(' '),ink=old?'#fff':'#fffa75'
- let out='<polyline points="'+pts+'" fill="none" stroke="'+ink+'" stroke-width="'+(old?2:3)+'" opacity="'+(old?.72:1)+'" stroke-linecap="round" '+(old?'stroke-dasharray="6 6"':'')+'/>'
+ let out='<polyline points="'+pts+'" fill="none" stroke="'+ink+'" '+guideStroke+' opacity="'+(old?.72:1)+'" stroke-linecap="round" '+(old?'stroke-dasharray="6 6"':'')+'/>'
  if(f.land&&to>=f.bounce-.0001)out+=three?oval(f.land,13,ink):ring(f.land,10,ink)
  return out
 }
@@ -522,7 +523,7 @@ function arrows(three){
  let out=''
  for(let i of [0,1]){
  let a=p[i],b=teamPlan[i],c='#fff361';out+=three?oval(ideal[i],29,'#76ff99'):ring(ideal[i],29,'#76ff99')
- for(let j=0;j<12;j++){let l=paths[i].at(j/12),r=paths[i].at((j+1)/12);out+=three?seg(l,r,c,2.25):line(l,r,c,2.25)}out+=three?oval(b,20,c):ring(b,20,c)}
+ for(let j=0;j<12;j++){let l=paths[i].at(j/12),r=paths[i].at((j+1)/12);out+=three?seg(l,r,c,'guide'):line(l,r,c,'guide')}out+=three?oval(b,20,c):ring(b,20,c)}
  return out}
 function speedOf(i){return i%2?722:605}
 function path(a,b,v){let sec=D(a,b)/v;return {a,b,v,sec}}
@@ -563,8 +564,8 @@ preview=future[role];predicted=T;cones=[];layer=''
 for(let k=0;k<(incoming?1:2);k++)for(let j=0;j<88;){
 let c=bands[j][k],n=j+1;while(n<88&&bands[n][k]===c)n++
 let x=k?830:70,o=k?ball:T,l=74+j*4,r=74+n*4
-cones.push([o,[x,l],[x,r],c,k]);layer+='<polygon points="'+o+' '+x+','+l+' '+x+','+r+'" fill="'+c+'" opacity="'+(k?.085:.18)+'"/>'+line([k?845:55,l],[k?845:55,r],c,8);j=n}
-layer+=line(T,[70,74],'#fff9',1.5)+line(T,[70,426],'#fff9',1.5)
+cones.push([o,[x,l],[x,r],c,k]);layer+='<polygon points="'+o+' '+x+','+l+' '+x+','+r+'" fill="'+c+'" opacity="'+(k?.085:.18)+'"/>'+line([k?845:55,l],[k?845:55,r],c,'guide');j=n}
+layer+=line(T,[70,74],'#fff9','guide')+line(T,[70,426],'#fff9','guide')
 if(!incoming)layer+=ring(T,14,'#ffbf91')
 $('coach').textContent=(incoming?(auto?'打球に反応して':'指定した動きで'):caught?'前衛に捕まる見込み。':'前衛を抜ける見込み。')+' 深い返球 '+safe+'/88 をカバー。'+(incoming?'': ' 相手打点まで約'+z.t.toFixed(2)+'秒。')
 if(!incoming)$('coach').textContent+=' '+followInfo();$('follow').textContent=incoming?'球を追う':'フォロー・ザ・ボール';$('title').textContent=h===role?'どこに打つ？':incoming?names(h)+'が打つ':'味方が打つ'
@@ -589,8 +590,8 @@ if(sample==='formation'&&count===2){
 if(sample==='receive'&&count===1&&h===0){$('title').textContent=role?'味方のリターン':'リターン';if(!role)$('go').textContent='打ち返す'}
 if(!incoming)$('brief').textContent=(caught?'前衛が届く予測':'前衛を抜ける予測')+' ・ '+z.t.toFixed(2)+' 秒'
 render()}
-function line(a,b,c,w=3,d=''){return '<path d="M'+a.join(' ')+'L'+b.join(' ')+'" stroke="'+c+'" stroke-width="'+w+'" stroke-dasharray="'+d+'"/>'}
-function ring(a,r,c,fill='none'){return '<circle cx="'+a[0]+'" cy="'+a[1]+'" r="'+r+'" stroke="'+c+'" stroke-width="2.25" fill="'+fill+'"/>'}
+function line(a,b,c,w=3,d=''){return '<path d="M'+a.join(' ')+'L'+b.join(' ')+'" stroke="'+c+'" '+(w==='guide'?guideStroke:'stroke-width="'+w+'"')+' stroke-dasharray="'+d+'"/>'}
+function ring(a,r,c,fill='none'){return '<circle cx="'+a[0]+'" cy="'+a[1]+'" r="'+r+'" stroke="'+c+'" '+(fill==='none'?guideStroke:'stroke-width="2.25"')+' fill="'+fill+'"/>'}
 let view=1,cam,cones=[],flight=0,frame=null,engine=null,windup=0,toss=1,dragFocus=null
 const settings={angle:0,pitch:20,zoom:1,follow:false}
 function initCourt(){
@@ -657,11 +658,11 @@ return line(project(a,a[2]),project(b,b[2]),c,w,d)}
 function oval(p,r,c){
 if(engine){
  let pts=Array.from({length:32},(_,i)=>project([p[0]+r*Math.cos(i*Math.PI/16),p[1]+r*Math.sin(i*Math.PI/16)]))
- return '<polygon points="'+pts.join(' ')+'" fill="none" stroke="'+c+'" stroke-width="2.25"/>'
+ return '<polygon points="'+pts.join(' ')+'" fill="none" stroke="'+c+'" '+guideStroke+'/>'
 }
 if(p[0]<cam[0]+75)return ''
 let [x,y]=project(p),k=cam[4]/(p[0]-cam[0])
-return '<ellipse cx="'+x+'" cy="'+y+'" rx="'+r*k+'" ry="'+Math.max(4,r*k*k*cam[2]/cam[4])+'" fill="none" stroke="'+c+'" stroke-width="2.25"/>'}
+return '<ellipse cx="'+x+'" cy="'+y+'" rx="'+r*k+'" ry="'+Math.max(4,r*k*k*cam[2]/cam[4])+'" fill="none" stroke="'+c+'" '+guideStroke+'/>'}
 // 練習の見本と同じ進行度。打点はストロークが .6、サーブとスマッシュが .76。
 function strokeMotion(i){
  const moving=phase==='flight',hitting=i===h&&(moving||phase==='ready')
@@ -815,12 +816,12 @@ function guides3(){
 let s=''
 if(phase==='ready'){
 if($('guide').checked){
-for(let [o,a,b,c,k] of cones)s+=poly([o,a,b],c,k?.08:.13)+seg(a,b,c,k?4.5:6)
+for(let [o,a,b,c,k] of cones)s+=poly([o,a,b],c,k?.08:.13)+seg(a,b,c,'guide')
 if(h<2)s+=oval(predicted,14,'#ffae81')}
-if(area)s+=poly(area,'#ffffff',.16)+area.map((a,k)=>seg(a,area[(k+1)%area.length],'#ffffffcc',1.5)).join('')
-s+=seg(p[role],goal,'white',2.25,'6 5')+oval(goal,17,'white')
-if(h<2&&!serving())s+=seg(ball,drop||aim,color(h),2.25,'8 5')+oval(drop||aim,15,color(h))}
-if(flexible()){let a=hittable();s+=a.map((q,k)=>seg(q,a[(k+1)%4],'#ffffffcc',1.5)).join('')}
+if(area)s+=poly(area,'#ffffff',.16)+area.map((a,k)=>seg(a,area[(k+1)%area.length],'#ffffffcc','guide')).join('')
+s+=seg(p[role],goal,'white','guide','6 5')+oval(goal,17,'white')
+if(h<2&&!serving())s+=seg(ball,drop||aim,color(h),'guide','8 5')+oval(drop||aim,15,color(h))}
+if(flexible()){let a=hittable();s+=a.map((q,k)=>seg(q,a[(k+1)%4],'#ffffffcc','guide')).join('')}
 return s+arrows(true)
 }
 function scene3(players,x){
@@ -913,10 +914,10 @@ function sceneTop(players,x){
 let s='<rect width="900" height="500" fill="#216453"/><rect x="70" y="74" width="760" height="352" fill="#186b87" stroke="white" stroke-width="4"/><path d="M70 118H830M70 382H830M245 118V382M655 118V382M245 250H655" stroke="#fff" stroke-width="3" fill="none"/>'
 if(phase==='ready'){
 if($('guide').checked)s+=layer
-if(area)s+='<polygon points="'+area.join(' ')+'" fill="#ffffff" fill-opacity=".16" stroke="#ffffffcc" stroke-width="1.5"/>'
-s+=line(p[role],goal,'white',2.25,'5 6')+ring(goal,19,'white')
-if(h<2&&!serving())s+=line(ball,drop||aim,color(h),3,'11 7')+ring(drop||aim,11,color(h))
-if(flexible())s+='<polygon points="'+hittable().join(' ')+'" fill="none" stroke="#ffffffcc" stroke-width="1.5"/>'}
+if(area)s+='<polygon points="'+area.join(' ')+'" fill="#ffffff" fill-opacity=".16" stroke="#ffffffcc" '+guideStroke+'/>'
+s+=line(p[role],goal,'white','guide','5 6')+ring(goal,19,'white')
+if(h<2&&!serving())s+=line(ball,drop||aim,color(h),'guide','11 7')+ring(drop||aim,11,color(h))
+if(flexible())s+='<polygon points="'+hittable().join(' ')+'" fill="none" stroke="#ffffffcc" '+guideStroke+'/>'}
 s+=arrows(false);s+=line([455,52],[455,448],'#0b3538aa',12)+line([450,52],[450,448],'white',5)
 players.forEach((q,i)=>{s+=ring(q,23,'#123e39',color(i))+'<text text-anchor="middle" font-size="22" font-weight="bold" fill="#143630" x="'+q[0]+'" y="'+(q[1]+8)+'">'+(i===role?'自':i<2?'味':i===2?'後':'前')+'</text>'})
 s+=trace(false);if(serving()&&phase==='ready'){s+=line(x,[x[0]+(h?-35:35),x[1]-24],'white',3);x=[x[0]+(h?-35:35),x[1]-24]}
@@ -1154,7 +1155,7 @@ function spot(three){
   }
   return (three?oval(q,26,c):ring(q,27,c))+'<text text-anchor="'+(place==='left'?'end':place==='right'?'start':'middle')+'" font-size="22" font-weight="700" stroke="#0c302c" stroke-width="4" paint-order="stroke" fill="'+c+'" x="'+(x+dx)+'" y="'+(y+(side?8:place==='up'?(three?-16:-36):three?38:54))+'">'+t+'</text>'}
  let high=to&&(three?project(to)[1]<project(from)[1]:to[1]<=from[1]+1)
- return tag(from,'#ffffff','立っていた位置',three?(to&&project(to)[0]<project(from)[0]-1?'right':'left'):to&&high?'down':to?'up':'down')+(to?(three?seg(from,to,ink,2.25,'6 5'):line(from,to,ink,2.25,'6 5'))+tag(to,ink,'次はここ',high?'up':'down'):'')
+ return tag(from,'#ffffff','立っていた位置',three?(to&&project(to)[0]<project(from)[0]-1?'right':'left'):to&&high?'down':to?'up':'down')+(to?(three?seg(from,to,ink,'guide','6 5'):line(from,to,ink,'guide','6 5'))+tag(to,ink,'次はここ',high?'up':'down'):'')
 }
 function drill(repeat=false){
  $('retry').textContent='同じ場面をやり直す';$('retry').hidden=sample==='match'
