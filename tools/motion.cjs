@@ -48,7 +48,19 @@ function measure(frames, from = 0, to = frames.length - 1) {
   const peak = steps.reduce((a, b) => a.angle >= b.angle ? a : b)
   const twist = steps.reduce((sum, step) => sum + step.twist, 0)
   const totalTwist = steps.reduce((sum, step) => sum + Math.abs(step.twist), 0)
-  return { from, to, peak, twist, totalTwist, steps, ok: peak.angle < 20 }
+  const report = { from, to, peak, twist, totalTwist, steps, ok: peak.angle < 20 }
+  // 打点で目線を止める区間など、短い抜粋では静止していても異常とは限らない。
+  if (frames.length === 251 && from === 0 && to === frames.length - 1) {
+    const range = values => Math.max(...values) - Math.min(...values)
+    const reach = range(frames.map(p => p.free.distanceTo(p.other)))
+    const height = range(frames.map(p => p.free.y - p.other.y))
+    const elbowStep = Math.max(...frames.slice(1).map((p,i) => p.freeElbow.distanceTo(frames[i].freeElbow)))
+    const headStep = degrees(Math.max(...frames.slice(1).map(({look},i) =>
+      Math.hypot(look.yaw - frames[i].look.yaw, look.pitch - frames[i].look.pitch))))
+    report.body = { reach, height, elbowStep, headStep }
+    report.ok &&= reach > 1 && height > 1 && elbowStep < 10 && headStep < 12
+  }
+  return report
 }
 
 module.exports = { variants, demo, measure, shaft, face }

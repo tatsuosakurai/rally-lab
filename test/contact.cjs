@@ -18,6 +18,11 @@ const distance = (a,b) => Math.hypot(...a.map((v,i) => v-b[i]))
 function checkHit(pose, origin, target, height) {
   const expected = [direction(h)*(target[1]-origin[1]),height,direction(h)*(origin[0]-target[0])]
   const arm = pose.limbs[1]
+  const support = pose.limbs[0]
+  assert.ok(distance(support.shoulder,support.wrist) <= 20.000001, '反対の腕も届く範囲に収まる')
+  assert.ok(distance(pose.focus,expected) < 1e-6, '打点で視線の目標も球に合う')
+  assert.equal(pose.action.squeeze,1)
+  assert.ok(pose.limbs.some(l => l.pitch < -.2), '打点までにかかとを上げる')
   assert.ok(distance(pose.racket,expected) < 1e-6, '球とラケット面の中心が一致する')
   assert.ok(distance(arm.wrist,arm.shoulder) <= 21.000001, '届かせるために腕を伸ばしすぎない')
   assert.ok(Math.abs(distance(arm.wrist,pose.racket)-15) < 1e-6, 'ラケットの長さが一定')

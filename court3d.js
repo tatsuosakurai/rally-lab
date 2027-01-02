@@ -1,4 +1,4 @@
-/* global THREE, frame, render, createRacketGrip */
+/* global THREE, frame, render, createRacketGrip, createFreeHand */
 'use strict'
 
 function tennisBallGeometry(T) {
@@ -122,6 +122,10 @@ function createCourt3D(canvas, svg) {
     mesh(head, sphere, navy, [5.3, 3.7, 5.5], [0, 3, .5])
     mesh(head, sphere, white, [5.6, 1.1, 6], [0, 2.3, -.3])
     mesh(head, sphere, kit, [5.3, .7, 4], [0, 2, -4])
+    const eyes = [-1,1].map(s => {
+      mesh(head, sphere, white, [.95,.85,.6], [s*1.9,0,-4.5])
+      return mesh(head, sphere, navy, [.55,.6,.4], [s*1.9,0,-5])
+    })
     const frame = part(racket, 0xe9fb44, [1, 1.32, 1], [0, 0, 0])
     const strings = part(sphere, new T.MeshBasicMaterial({ color: white, transparent: true, opacity: .44 }), [5.6, 7.4, .2], [0, 0, 0])
     function joint(radius, color) {
@@ -136,7 +140,9 @@ function createCourt3D(canvas, svg) {
     const handle = createRacketGrip(T, skin, true)
     handle.root.scale.setScalar(.33)
     body.add(handle.root)
-    const free = part(sphere, skin, [1.8,1.9,1.8], [0,0,0])
+    const free = createFreeHand(T,skin,true)
+    free.root.scale.setScalar(.33)
+    body.add(free.root)
     const throat = joint(.7,navy)
     const sides = [-1, 1].map(() => ({
       thigh: joint(3.5, navy), shin: joint(2.15, skin), sock: joint(2.4, white),
@@ -144,24 +150,30 @@ function createCourt3D(canvas, svg) {
       shoe: part(sphere, white, [3, 2, 5.4], [0, 0, 0])
     }))
     const V = point => new T.Vector3(...point)
-    return ({players,poses}) => {
-      const {hip:hips,shoulders,head:face,turn,limbs,racket,grip,two,high} = poses[i]
+    return ({players,poses,position,height}) => {
+      const {hip:hips,shoulders,head:face,turn,limbs,racket,grip,two,high,action,focus,strike} = poses[i]
       body.position.copy(world(players[i]))
       body.rotation.y = i < 2 ? 0 : Math.PI
       hip.position.fromArray(hips)
-      hip.rotation.y = turn * .45
+      hip.rotation.y = poses[i].hips
       chest.position.copy(V(hips).lerp(V(shoulders), .5))
       chest.quaternion.setFromUnitVectors(up,V(shoulders).sub(V(hips)).normalize())
       chest.rotateY(turn)
       head.position.fromArray(face)
-      head.rotation.y = turn * .3
+      const dir = i < 2 ? 1 : -1
+      const aim = V([dir*(position[1]-players[i][1]),height,dir*(players[i][0]-position[0])])
+        .lerp(V(focus),strike).sub(head.position)
+      const yaw = Math.atan2(-aim.x, Math.max(6,-aim.z))
+      const pitch = Math.atan2(aim.y, Math.max(5,Math.hypot(aim.x,aim.z)))
+      head.rotation.set(pitch*.76,yaw*.78,0,'YXZ')
+      eyes.forEach((eye,j) => eye.position.set((j ? 1.9 : -1.9)-.23*yaw,.26*pitch,-5))
       for (const [j, {thigh, shin, sock, shoe, sleeve, forearm}] of sides.entries()) {
-        const {thigh:start,knee,ankle,toe,shoulder,elbow,wrist} = limbs[j]
+        const {thigh:start,knee,ankle,toe,pitch:solePitch,shoulder,elbow,wrist} = limbs[j]
         thigh(V(start), V(knee))
         shin(V(knee), V(ankle))
         sock(V(ankle), V(ankle).lerp(V(knee), .38))
         shoe.position.fromArray(ankle)
-        shoe.rotation.y = toe
+        shoe.rotation.set(solePitch,toe,0,'YXZ')
         shoe.translateZ(-2)
         sleeve(V(shoulder), V(elbow))
         forearm(V(elbow), V(wrist))
@@ -178,9 +190,9 @@ function createCourt3D(canvas, svg) {
       }
       handle.root.quaternion.copy(frame.quaternion)
       handle.root.position.copy(hand)
-      handle.setGrip(grip,two)
-      free.visible = !two
-      free.position.fromArray(limbs[0].wrist)
+      handle.setGrip(grip,two,action?.squeeze)
+      free.root.visible = !two
+      if (!two) free.pose(V(limbs[0].wrist),V(limbs[0].elbow),action?.curl ?? .5)
       strings.position.copy(frame.position)
       strings.quaternion.copy(frame.quaternion)
     }

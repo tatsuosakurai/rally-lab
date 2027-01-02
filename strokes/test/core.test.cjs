@@ -85,7 +85,7 @@ test('全7種目でスプリット着地後に左右交互の2歩で移動し、
     assert.equal(frames.length, 251);
     assert.ok(measure(frames).ok, label);
     assert.ok(at(-.4).shoes.every(s => s.ankle.y > 12), label);
-    assert.ok(at(-.3).shoes.every(s => s.ankle.y < 8.01), label);
+    assert.ok(at(-.3).shoes.every(s => s.sole < .01 && s.pitch < -.1), label);
     assert.ok(at(-.3).hip.y < at(-.5).hip.y);
     const end = require('../core.js').approach(0, stroke, style).end;
     const first = stroke === 'backhand' || (stroke === 'return' && style === 'back') ? 0 : 1;
@@ -99,6 +99,41 @@ test('全7種目でスプリット着地後に左右交互の2歩で移動し、
     assert.ok(at(2).rotation.angleTo(at(-.5).rotation) < .00001, label);
     if (stroke === 'serve') assert.ok(at(-.05).shoes.every((s,i) => s.ankle.distanceTo(at(0).shoes[i].ankle) < .001));
   }
+});
+
+test('全身の見本で反対腕を曲げ伸ばしし、打点に目線を残してから構えに戻る', () => {
+  for (const { stroke, style, hand } of [...variants,
+    { stroke:'backhand', style:'loose', hand:'one' }, { stroke:'return', style:'back', hand:'one' }]) {
+    const frames = demo(stroke, style, hand, 'square', true);
+    const label = stroke + '/' + style + '/' + (hand || 'two');
+    const hit = Math.round(frames[0].action.hit * 100) + 50;
+    const p = frames[hit];
+    assert.ok(measure(frames).ok, label);
+    assert.ok(p.ball.distanceTo(p.racket) < 1e-6, label);
+    assert.equal(p.action.squeeze, 1);
+    assert.equal(frames.at(-1).action.squeeze, 0);
+    assert.ok(Math.hypot(p.look.eyesX,p.look.eyesY) > .01, label);
+    assert.deepEqual(p.look, frames[hit + 3].look, label);
+    assert.equal(frames.at(-1).look.yaw, 0);
+    for (const frame of frames) {
+      assert.ok(Math.abs(frame.freeElbow.distanceTo(frame.other) - 28) < 1e-5, label);
+      assert.ok(Math.abs(frame.freeElbow.distanceTo(frame.free) - 28) < 1e-5, label);
+      assert.ok(frame.shoes.every(s => s.sole >= 0 && Number.isFinite(s.yaw)), label);
+    }
+  }
+});
+
+test('フォアは支えた手を開き、腰が胸に先行し、打点では後ろ足のかかとを上げる', () => {
+  const frames = demo('forehand','loose','two','square',true);
+  const [ready, set, hit] = [50,90,110].map(i => frames[i]);
+  assert.ok(Math.abs(ready.wrist.distanceTo(ready.free) - 21) < 1e-6);
+  assert.ok(set.action.curl < ready.action.curl && frames[150].action.curl > set.action.curl);
+  assert.ok(set.free.x - set.other.x > 45 && hit.free.x - hit.other.x < 10);
+  assert.ok(hit.shoes[1].pitch < -.25 && hit.shoes[1].yaw !== set.shoes[1].yaw);
+  const peak = read => frames.map(read).indexOf(Math.max(...frames.map(read)));
+  assert.ok(peak(p => p.action.hips) < peak(p => p.turn));
+  const frozen = frames.map(p => ({...p, free:p.other.clone().addScalar(5)}));
+  assert.equal(measure(frozen).ok, false);
 });
 
 test('フォアは打点の後に面が逆戻りせず、スタンスに応じて右足が前へ出る', () => {

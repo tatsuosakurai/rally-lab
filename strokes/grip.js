@@ -32,7 +32,16 @@ function createRacketGrip(T, skin, compact = false, preview = false) {
   root.add(mark)
   part(mark,new T.BoxGeometry(),0xdcff42,[.14,22,1.35],[1.91,5,0])
   const up = V(0,1,0)
+  const knuckles = []
   function digit(parent, points, radius) {
+    const pivot = new T.Group()
+    pivot.position.set(...points[0])
+    parent.add(pivot)
+    const segments = new T.Group()
+    segments.position.copy(pivot.position).negate()
+    pivot.add(segments)
+    knuckles.push({ pivot, thumb: points.length === 4 })
+    parent = segments
     let prev
     for (const xyz of points) {
       const point = V(...xyz)
@@ -56,8 +65,12 @@ function createRacketGrip(T, skin, compact = false, preview = false) {
     part(palm,sphere,skin,[2.2,4.25,2.7],[2.8,-.25,-1.65]).rotation.y = .65
     part(palm,sphere,skin,[2.6,3.1,2.1],[1.45,-.85,-3.1])
     if (compact) {
-      part(palm,sphere,skin,[2.85,3.7,1.65],[.4,0,2.35])
-      part(palm,sphere,skin,[1.6,2.8,2.4],[-2.5,.25,-1])
+      for (let i=0; i<4; i++) {
+        const pivot = part(palm,sphere,skin,[3,1,1.42],[.4,3-2*i,2.35])
+        knuckles.push({pivot, thumb:false})
+      }
+      const thumb = part(palm,sphere,skin,[1.6,2.8,2.4],[-2.5,.25,-1])
+      knuckles.push({pivot:thumb, thumb:true})
     } else {
       if (preview) {
         const start = V(2,-1,-2.9), end = V(7,-4,-9)
@@ -80,11 +93,61 @@ function createRacketGrip(T, skin, compact = false, preview = false) {
     return palm
   }
   const main = hand(false), support = hand(true)
-  function setGrip(grip, two) {
+  function setGrip(grip, two, squeeze = 1) {
+    for (const {pivot, thumb} of knuckles)
+      pivot.rotation.y = (thumb ? -.08 : .063) * (1 - squeeze)
     const angle = ({back:0,continental:1,eastern:2,semi:3})[grip] * Math.PI/4
     main.rotation.y = mark.rotation.y = angle
     support.rotation.y = -Math.PI/2
     support.visible = two
   }
   return { root, setGrip }
+}
+
+// 反対の手は前腕に追従し、付け根から順に曲げる。親指だけ他の指と向かい合わせる。
+function createFreeHand(T, skin, compact = false) {
+  const root = new T.Group()
+  const material = new T.MeshStandardMaterial({color: skin, roughness: .8})
+  const shape = new T.SphereGeometry(1, compact ? 7 : 12, compact ? 5 : 8)
+  const up = new T.Vector3(0,1,0)
+  function pad(parent, x, y, z, w, h, d) {
+    const part = new T.Mesh(shape, material)
+    part.scale.set(w,h,d)
+    part.position.set(x,y,z)
+    parent.add(part)
+  }
+  pad(root,0,0,0,4.1,4.9,2.2)
+  const fingers = [6.6,7.2,6.7,5.4,5.2].map((length,i) => {
+    const thumb = i === 4
+    const base = new T.Group()
+    root.add(base)
+    base.position.set(thumb ? 3 : (1.5-i)*1.78,thumb ? -1.5 : 3,thumb ? .6 : 0)
+    const joints = []
+    let parent = base
+    for (const fraction of compact ? [1] : (thumb ? [.56,.44] : [.46,.31,.23])) {
+      const bone = new T.Group()
+      parent.add(bone)
+      if (joints.length) bone.position.y = joints.at(-1).length
+      const span = length * fraction, r = thumb ? 1.22 : .94 - .05 * joints.length
+      pad(bone,0,span/2,0,r,span/2+.52,r)
+      joints.push({bone, length:span})
+      parent = bone
+    }
+    return {base,joints}
+  })
+  function pose(hand, elbow, curl, point = 0) {
+    root.position.copy(hand)
+    root.quaternion.setFromUnitVectors(up, hand.clone().sub(elbow).normalize())
+    root.rotateY(.72 - .9 * curl)
+    fingers.forEach(({base,joints},i) => {
+      const thumb = i === 4
+      const bend = i === 0 ? curl * (1-point) : curl + point * .65
+      base.rotation.z = thumb ? -.87 + .48*bend : (i-1.5)*(.16 - .12*bend)
+      base.rotation.y = thumb ? -.45 : 0
+      joints.forEach(({bone},j) => {
+        bone.rotation.x = thumb ? .38 + bend*.65 : .08 + bend * (j === 1 ? 1.4 : 1)
+      })
+    })
+  }
+  return {root,pose}
 }

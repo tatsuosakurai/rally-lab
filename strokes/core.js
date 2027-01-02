@@ -1151,6 +1151,52 @@
       weight: hop > 0.2 ? 'air' : travel === 0 || travel === 1 ? 'both' : (travel < 0.5) === back ? 'right' : 'left' };
   }
 
+  // 反対側の肩を原点にした手の位置。右利きの右・上・後ろが正。両手打ちは柄を優先する。
+  const READY_HAND = [22, -14, -38];
+  const ARM_PATHS = {
+    forehand: [[0, READY_HAND], [.25, [36,-7,-34]], [.42, [50,3,-21]], [.59, [6,1,-43]], [.78, [-5,-12,-39]], [1, [5,-18,-36]]],
+    return: [[0, READY_HAND], [.37, [39,-5,-32]], [.6, [6,-5,-40]], [.83, [1,-13,-32]], [1, [5,-13,-31]]],
+    volley: [[0, READY_HAND], [.48, [31,-6,-33]], [.8, [9,-2,-40]], [1, [-6,-8,-33]]],
+    backhand: [[0, READY_HAND], [.4, [2,-14,27]], [.6, [-19,0,48]], [.92, [-37,7,40]], [1, [-36,4,40]]],
+    lob: [[0, READY_HAND], [.38, [41,-7,-34]], [.6, [12,-4,-44]], [.82, [-15,4,-40]], [1, [-27,0,-28]]],
+    serve: [[0, [4,-30,-32]], [.19, [0,-50,-14]], [.36, [1,22,-50]], [.53, [2,53,-13]], [.59, [3,52,-15]], [.7, [5,14,-42]], [.78, [12,-10,-28]], [1, [8,-20,-26]]],
+    smash: [[0, READY_HAND], [.32, [4,44,-29]], [.52, [2,51,-20]], [.63, [-1,37,-34]], [.76, [12,-10,-29]], [1, [8,-20,-26]]],
+  };
+  function bodyAction(u, stroke, style = 'loose', turn = 0) {
+    const back = stroke === 'backhand' || (stroke === 'return' && style === 'back');
+    const high = stroke === 'serve' || stroke === 'smash';
+    const volley = stroke === 'volley' && style !== 'tense';
+    const compact = stroke === 'return' && style !== 'tense';
+    const path = ARM_PATHS[back ? 'backhand' : high ? stroke : compact ? 'return' : volley ? 'volley' : stroke === 'lob' ? 'lob' : 'forehand'];
+    const phase = (a, b) => ease((u - a) / (b - a));
+    const hit = high ? .76 : volley ? .9 : .6;
+    const recovery = phase(1, 2);
+    const time = stroke === 'smash' && style === 'tense' && u < .63 ? .63 * phase(.34, .63) : u;
+    const i = path.findIndex(([t]) => t >= time);
+    const [a, start] = path[Math.max(0, i - 1)];
+    const [b, end] = path[Math.max(0, i)];
+    const arm = u > 1 ? path.at(-1)[1].map((v,j) => mix(v, path[0][1][j], recovery))
+      : start.map((v,j) => mix(v, end[j], b === a ? 0 : ease((time - a)/(b - a))));
+    if (back) {
+      // 片手バックの戻りで手が肩を突き抜けないよう、体の外を通す。
+      arm[0] -= 34 * Math.sin(Math.PI * recovery);
+    }
+    const reach = phase(back ? .4 : .04, back ? (compact ? .6 : .55) : .29) * (1 - phase(1.59, 1.97));
+    const height = high ? .5 : volley ? .55 : .39;
+    const drive = phase(height - .09, hit) * (1 - phase(hit, 1));
+    const loading = phase(0, height) * (1 - phase(height, hit + .06));
+    const side = back ? -1 : 1;
+    const effort = (compact || volley || style === 'tense') ? .5 : 1;
+    const hips = .55 * turn + side * .34 * drive * effort;
+    const tilt = high ? (-.34 * loading + .32 * phase(.56,.76) * (1 - phase(.76,1.12)))
+      : side * (.09 * phase(0,.32) - .21 * phase(.33,.56) + .23 * phase(.57,.95)) * (1 - recovery);
+    const heel = phase(hit - .13, hit + .02) * (1 - phase(hit + .02, hit + .25));
+    const squeeze = phase(hit - .11, hit) * (1 - phase(hit, hit + .18));
+    const curl = high ? (stroke === 'serve' ? .68 * (1 - phase(.28,.4)) : .5 * (1 - phase(.04,.28))) + .45 * phase(.64,.8)
+      : .68 * (1 - reach) + .32 * phase(hit, .98);
+    return { arm, reach, hit, hips, tilt, loading, heel, squeeze, curl: mix(curl, stroke === 'serve' ? .68 : .5, recovery) };
+  }
+
   function gripFor({ stroke, backhand, foreGrip }, style) {
     if (stroke === 'backhand' || (stroke === 'return' && style === 'back')) {
       return backhand === 'one' ? { grip: 'back', two: false, label: '片手バックのイースタン' }
@@ -1161,7 +1207,7 @@
     return foreGrip === 'semi' ? { grip: 'semi', two: false, label: 'セミウエスタン' }
       : { grip: 'eastern', two: false, label: 'フォアのイースタン' };
   }
-  const core = { approach, gripFor, sideSteps, joints, returnPose, returnFeet, RETURN_WALL, BODY, BACKHANDS, stageFor, backhandPose, backhandFeet, polar, servePose, serveFeet: FEET.serve, smashFeet: { ...FEET.serve, ready: FEET.ready }, PHASES, TESTS, PLAN_MONTHS, monthsSince, phaseAt, targetOf, latestTest, weakestStroke, menuFor, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt };
+  const core = { bodyAction, approach, gripFor, sideSteps, joints, returnPose, returnFeet, RETURN_WALL, BODY, BACKHANDS, stageFor, backhandPose, backhandFeet, polar, servePose, serveFeet: FEET.serve, smashFeet: { ...FEET.serve, ready: FEET.ready }, PHASES, TESTS, PLAN_MONTHS, monthsSince, phaseAt, targetOf, latestTest, weakestStroke, menuFor, STANCES, forehandFeet, volleyFeet, volleyDemoFeet, BASIS, SOURCES, STROKES, STAGES, RETIRED_STAGES, setsOf, SPOTS, SUCCESS, stageById, stagesOf, isGood, advise, feedback, progress, duration, positionAt, poseAt, volleyPose, volleyDemoPose, sideAt };
   if (typeof module !== 'undefined') module.exports = core;
   else root.Core = core;
 })(globalThis);

@@ -748,6 +748,9 @@ function playerPose(q,i){
  }
  const steps=high&&core?core.sideSteps(u,serve?'loose':'smash'):null
  const turn=-(pose?.trunk??(sign*(56*load-72*push)))*rad
+ const stroke=high?(serve?'serve':'smash'):volley?'volley':returning?'return':back?'backhand':lift?'lob':'forehand'
+ const action=core?.bodyAction(u,stroke,back?'back':'loose',turn)
+ const hips=action?.hips??turn*.45
  const low=cl((30-height)/20,0,1)*load
  const {dx,dz,effort,hipX,hipZ,lean,sink}=reachPose(dir*(target[1]-base[1]),dir*(base[0]-target[0]),sign,high,low,load,push,strain)
  const shift=sign*(4*load-7*push)+walk.across*3+hipX
@@ -775,21 +778,25 @@ function playerPose(q,i){
   }else if(feet?.lift){
    ankle[1]+=(feet.lift[s<0?'left':'right']||0)*.22
   }
-  const thigh=around(hip,s,4,turn*.45)
+  const drive=s===sign?(action?.heel||0):0
+  const pitch=-.04*walk.bend-.32*drive
+  ankle[1]+=Math.hypot(2*Math.cos(pitch),5.4*Math.sin(pitch))-2-2*Math.sin(pitch)
+  const thigh=around(hip,s,4,hips)
   const knee=offset(mix(thigh,ankle,.5),s*2,0,-5-2*low-walk.bend*.6+3*push)
   const shoulder=around(shoulders,s,7,turn)
-  return {thigh,knee,ankle,shoulder,toe:foot?-foot[2]*rad:turn*.6}
+  shoulder[1]+=s*7*Math.sin(action?.tilt||0)
+  const toe=(foot?-foot[2]*rad:turn*.6)+sign*drive*.23-s*.03*walk.bend
+  return {thigh,knee,ankle,shoulder,toe,pitch}
  })
  const [left,right]=limbs
  const arm=(pose?.arm??(20+sign*(90*load-140*push)))*rad
  const angle=(pose?.racket??(-20+sign*(160*load-200*push)))*rad
  let hand=offset(right.shoulder,Math.sin(arm)*14,-7-6*low+push*(lift?15:volley?0:8),-Math.cos(arm)*14)
  let axis=[Math.sin(angle),.85-.65*load-.65*low+(lift?push:0),-Math.cos(angle)]
- let free=offset(left.shoulder,-3,-6,-13)
+ let free=action?offset(left.shoulder,...action.arm.map(n=>n*.32)):offset(left.shoulder,-3,-6,-13)
  if(high){
   if(pose){
    hand=offset(right.shoulder,5,(pose.shoulder[1]-pose.hand[1])*.28,(pose.shoulder[0]-pose.hand[0])*.28)
-   free=offset(left.shoulder,-5,(pose.shoulder[1]-pose.tossHand[1])*.28,(pose.shoulder[0]-pose.tossHand[0])*.28)
    axis=[.15,Math.cos(angle),-Math.sin(angle)]
   }else{
    hand=offset(right.shoulder,5,10*load,6*load)
@@ -832,8 +839,14 @@ function playerPose(q,i){
  const armSpan=Math.hypot(...hand.map((n,j)=>n-right.shoulder[j]))
  if(armSpan>21)hand=mix(right.shoulder,hand,21/armSpan)
  const racket=hand.map((n,j)=>n+axis[j]*15)
- if(back&&!volley&&!high)free=mix(free,mix(hand,racket,.2),load*(1-effort))
+ if(!high&&action){
+  const both=back&&!volley
+  const hold=both?Math.max(load,1-action.reach):1-action.reach
+  free=mix(free,mix(hand,racket,both?.2:.45),hold*(1-effort))
+ }
  if(effort)free=mix(free,offset(left.shoulder,-8-9*dx,1,6-10*dz),effort)
+ const span=Math.hypot(...free.map((n,j)=>n-left.shoulder[j]))
+ if(span>20)free=mix(left.shoulder,free,20/span)
  for(const [s,limb,wrist] of [[-1,left,free],[1,right,hand]]){
   limb.wrist=wrist
   const bend=Math.sqrt(Math.max(0,100-wrist.reduce((d,n,j)=>d+(n-limb.shoulder[j])**2,0)/4))
@@ -841,7 +854,8 @@ function playerPose(q,i){
  }
  const grip=high||volley||back?'continental':'eastern'
  const two=back&&!volley&&!high&&Math.hypot(...free.map((n,j)=>n-hand[j]-axis[j]*3))<1.2
- return {hip,shoulders,head,turn,limbs,racket,grip,two,high}
+ const focus=[dir*(target[1]-q[1]),height,dir*(q[0]-target[0])]
+ return {hip,shoulders,head,turn,hips,limbs,racket,grip,two,high,action,focus,strike}
 }
 function athlete(players,i){
 let q=players[i]
@@ -853,7 +867,8 @@ const at=([a,b,c])=>project([q[0]-direction(i)*c,q[1]+direction(i)*a],b)
 const bone=(a,b,c,w)=>line(at(a),at(b),c,k*w)
 const [hx,hy]=at(head),[rx,ry]=at(racket)
 s+='<g stroke-linecap="round"><ellipse cx="'+x+'" cy="'+y+'" rx="'+16*k+'" ry="'+4*k+'" fill="#052635" opacity=".4"/>'
-for(const {thigh,knee,ankle} of limbs){
+for(const {thigh,knee,ankle,toe,pitch} of limbs){
+ s+=bone(ankle,[ankle[0]-6*Math.sin(toe),ankle[1]+6*Math.sin(pitch),ankle[2]-6*Math.cos(toe)],'white',4)
  s+=bone(thigh,knee,navy,6)+bone(knee,ankle,skin,4)+bone(ankle,mix(ankle,knee,.35),'white',4.5)
 }
 s+=bone(hip,shoulders,shirt,14)+bone(limbs[0].thigh,limbs[1].thigh,navy,8)

@@ -10,7 +10,7 @@ function main() {
   if (values.help) {
     console.log(`node tools/check-motion.cjs [--stroke 種目] [--style loose|tense|back]
   [--backhand one|two] [--stance square|semi|open] [--from 0] [--to 100] [--full] [--json]
---full はスプリットステップから復帰まで（-50〜200）を含む。
+--full はスプリットステップから復帰まで（-50〜200）を含む。全区間では反対の腕の固定とひじ・頭の急変も検出する。
 種目  ${[...new Set(variants.map(v => v.stroke))].join(' ')}
 角度は度数。1コマの姿勢変化が20度以上なら終了コード1。`)
     return
@@ -35,8 +35,9 @@ function main() {
   if (values.json) console.log(JSON.stringify(results))
   else {
     console.log(`コマ ${from}〜${to}  バック ${backhand}  スタンス ${stance}`)
-    for (const { stroke, style, peak, twist, totalTwist, ok } of results) {
-      console.log(`${ok ? 'OK' : 'NG'} ${(stroke + '/' + style).padEnd(16)} 最大 ${peak.angle.toFixed(2)}° (${peak.frame - 1}→${peak.frame})  ねじれ ${twist.toFixed(2)}°  累計 ${totalTwist.toFixed(2)}°`)
+    for (const { stroke, style, peak, twist, totalTwist, body, ok } of results) {
+      const arm = body ? `  反対手の伸縮 ${body.reach.toFixed(1)} 上下 ${body.height.toFixed(1)}  最大変化 ひじ ${body.elbowStep.toFixed(1)} 頭 ${body.headStep.toFixed(1)}°` : ''
+      console.log(`${ok ? 'OK' : 'NG'} ${(stroke + '/' + style).padEnd(16)} 最大 ${peak.angle.toFixed(2)}° (${peak.frame - 1}→${peak.frame})  ねじれ ${twist.toFixed(2)}°  累計 ${totalTwist.toFixed(2)}°${arm}`)
     }
   }
   if (results.some(row => !row.ok)) process.exitCode = 1

@@ -76,30 +76,32 @@
     for (let v = from; v <= u; v += 0.01) points.push(at(joints(poseOf(v)).tip));
     return `<polyline class="trail" points="${points.join(' ')}"/>`;
   }
-  const swingFigure = (u, style = 'loose') => figure(poseAt(u, style), forehandFeet(u, state.stance), u > 1 ? '' : trail((v) => poseAt(v, style), 0.4, u), 'フォアハンド');
+  const swingFigure = (u, style = 'loose') => figure(poseAt(u, style), forehandFeet(u, state.stance), u > 1 ? '' : trail((v) => poseAt(v, style), 0.4, u), 'フォアハンド', u, style);
   const backhandFigure = (u, style = 'loose') => {
     const pose = (v) => backhandPose(v, style, state.backhand);
-    return figure(pose(u), backhandFeet(u, state.backhand, style), u > 1 ? '' : trail(pose, 0.4, u), 'バックハンド');
+    return figure(pose(u), backhandFeet(u, state.backhand, style), u > 1 ? '' : trail(pose, 0.4, u), 'バックハンド', u, style);
   };
-  const volleyFigure = (u, style) => figure(volleyDemoPose(u, style), volleyDemoFeet(u, style), trail((v) => volleyDemoPose(v, style), 0, u), 'ボレー');
+  const volleyFigure = (u, style) => figure(volleyDemoPose(u, style), volleyDemoFeet(u, style), trail((v) => volleyDemoPose(v, style), 0, u), 'ボレー', u, style);
   function volleyPlayFigure(stage, { phase, ratio, rep }) {
     const hop = phase.hop ? Math.sin(Math.PI * ratio) : 0;
     const shadow = `<circle class="court-line" cx="${BODY[0]}" cy="${BODY[1]}" r="${(52 + hop * 22).toFixed(1)}" opacity="${phase.hop ? 1 : 0}"/>`;
     const side = sideAt(stage, rep);
-    return figure(volleyPose(phase.from, phase.to, ratio, side), volleyFeet(phase.from, phase.to, ratio, side), shadow, 'ボレー');
+    const time = {ready:0, set:.5, hit:.9};
+    const u = time[phase.from] + (time[phase.to] - time[phase.from]) * ratio;
+    return figure(volleyPose(phase.from, phase.to, ratio, side), volleyFeet(phase.from, phase.to, ratio, side), shadow, 'ボレー', u, side);
   }
   const backWall = `<path class="court-line" d="M-15 ${RETURN_WALL}H335"/><text x="160" y="${RETURN_WALL + 24}" text-anchor="middle" font-size="14" fill="#fff">背中側の壁</text>`;
   function returnFigure(u, style) {
     const side = style === 'back' ? 'back' : 'fore';
     const pose = (v) => (style === 'tense' ? poseAt(v) : returnPose(v, 'short', side, state.backhand));
-    return figure(pose(u), returnFeet(u, side, state.backhand), trail(pose, 0, u), 'リターン', backWall);
+    return figure(pose(u), returnFeet(u, side, state.backhand), trail(pose, 0, u), 'リターン', u, style, backWall);
   }
   function returnPlayFigure(stage, { phase, ratio, rep }) {
     const side = sideAt(stage, rep);
     const [from, to] = phase.u;
     const u = from + (to - from) * ratio;
     const hop = phase.hop ? `<circle class="court-line" cx="${BODY[0]}" cy="${BODY[1]}" r="${(52 + Math.sin(Math.PI * ratio) * 22).toFixed(1)}"/>` : '';
-    return figure(returnPose(u, stage.motion, side, state.backhand), returnFeet(u, side, state.backhand), hop, 'リターン', stage.wall ? backWall : '');
+    return figure(returnPose(u, stage.motion, side, state.backhand), returnFeet(u, side, state.backhand), hop, 'リターン', u, side, stage.wall ? backWall : '');
   }
   const mirror = () => (state.hand === 'left' ? 'transform="translate(320 0) scale(-1 1)"' : '');
   // 横から見た図は、左利きなら反対側から見た姿になるので反転しない。
@@ -123,6 +125,18 @@
       }
       pose.weight = {left:'front',right:'back'}[entry.weight] || entry.weight;
     }
+    if (!['toss','point'].includes(style)) {
+      const stroke = style.startsWith('lob') ? 'lob' : style.startsWith('smash') ? 'smash' : 'serve';
+      const { arm } = Core.bodyAction(u, stroke, style === 'smash-late' ? 'tense' : style);
+      const target = [pose.shoulder[0] - arm[2]/.86, pose.shoulder[1] - arm[1]/.86];
+      if (stroke === 'serve' && u < .5 && pose.ball) {
+        const release = Math.max(0,(u-.36)/.14);
+        pose.ball = target.map((x,i) => x + (pose.ball[i]-x)*release);
+      }
+      pose.tossHand = target;
+    }
+    const armBend = Math.sqrt(Math.max(0, 34 ** 2 - Math.hypot(pose.tossHand[0]-pose.shoulder[0],pose.tossHand[1]-pose.shoulder[1]) ** 2/4));
+    const otherElbow = [(pose.shoulder[0]+pose.tossHand[0])/2 - .5*armBend, (pose.shoulder[1]+pose.tossHand[1])/2 + .75*armBend];
     const foot = ([x,y], key, name) => {
       const loaded = pose.weight === key || pose.weight === 'both';
       return `<rect x="${x - 14}" y="${y + 2}" width="34" height="14" rx="7" fill="${loaded ? '#fff' : '#174a86'}" stroke="#fff" stroke-width="2"/><text x="${x + 3}" y="341" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">${name}</text>`;
@@ -133,7 +147,7 @@
       <polyline class="trail" points="${points.join(' ')}"/>
       ${limb(pose.hip, rear, '#6f9fd3', 15)}${limb(pose.hip, front, '#6f9fd3', 15)}
       ${foot(rear, 'back', '後ろ')}${foot(front, 'front', '前')}
-      ${limb(pose.shoulder, pose.tossHand, '#6f9fd3', 11)}
+      ${limb(pose.shoulder, otherElbow, '#6f9fd3', 11)}${limb(otherElbow, pose.tossHand, '#6f9fd3', 11)}
       ${limb(pose.hip, pose.shoulder, '#6f9fd3', 24)}
       <circle cx="${pose.shoulder[0].toFixed(1)}" cy="${pose.shoulder[1] - 34}" r="16" fill="#9fc4ec"/>
       ${limb(pose.hand, pose.throat, '#d8f036', 6)}
@@ -205,8 +219,14 @@
   }
   const stancePicker = () => `<fieldset><legend>足の置き方</legend>${radios('stance', Object.entries(STANCES).map(([key, { name }]) => [key, name]), state.stance)}</fieldset>`;
 
-  function figure(pose, feet, extra, name, fixed = '') {
+  function figure(pose, feet, extra, name, u, style, fixed = '') {
     const j = joints(pose);
+    const action = Core.bodyAction(u, state.stroke, style);
+    const held = j.support || polar(j.hand,pose.racket,24);
+    const balance = [j.other[0] + action.arm[0]/.81, j.other[1] + action.arm[2]/.81];
+    const release = j.support && state.backhand === 'two' ? 0 : action.reach;
+    const support = held.map((v,i) => v + (balance[i]-v)*release);
+    const elbow = [(j.other[0]+support[0])/2 - 8, (j.other[1]+support[1])/2 + 4];
     const flip = mirror();
     return `<svg viewBox="-15 0 350 350" role="img" aria-label="真上から見た${name}の動き。上がネット側">
       ${fixed}
@@ -217,7 +237,7 @@
         <g transform="translate(${pose.enterX || 0} ${(pose.enterY || 0) - (pose.step || 0)})">
         <line x1="${j.other[0]}" y1="${j.other[1]}" x2="${j.shoulder[0]}" y2="${j.shoulder[1]}" stroke="#6f9fd3" stroke-width="22" stroke-linecap="round"/>
         <circle cx="${BODY[0]}" cy="${BODY[1]}" r="15" fill="#0f3566"/>
-        ${j.support ? `<path d="M${at(j.other)}L${at(j.support)}" stroke="#6f9fd3" stroke-width="11" stroke-linecap="round"/>` : ''}
+        <path d="M${at(j.other)}L${at(elbow)}L${at(support)}" stroke="#6f9fd3" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
         <path d="M${at(j.shoulder)}L${at(j.hand)}" stroke="#9fc4ec" stroke-width="13" stroke-linecap="round"/>
         <path d="M${at(j.hand)}L${at(j.throat)}" stroke="#d8f036" stroke-width="6" stroke-linecap="round"/>
         <ellipse cx="${j.head[0]}" cy="${j.head[1]}" rx="6" ry="22" transform="rotate(${pose.racket} ${j.head[0]} ${j.head[1]})" fill="#d8f036"/>
@@ -879,7 +899,7 @@
       feet[key] = [start * (1-t) + x*t, (188 + step.startZ) * (1-t) + y*t - step.hop - 10*Math.sin(Math.PI*t), yaw*t];
     }
     return figure({ ...pose, enterX:step.x, enterY:step.z }, { ...feet, weight:step.weight }, '',
-      strokeName(stroke), stroke === 'return' ? backWall : '');
+      strokeName(stroke), u, style, stroke === 'return' ? backWall : '');
   }
 
   function learn() {
@@ -894,7 +914,7 @@
           ${['backhand', 'return'].includes(state.stroke) ? handsPicker() : ''}
           <div class="viewer">
             <div id="views" role="group" aria-label="見本の視点" hidden>
-              <button data-view="angle">斜め</button><button data-view="side">横</button>
+              <button data-view="angle">斜め</button><button data-view="front">正面</button><button data-view="side">横</button>
               <button data-view="rear">後ろ</button><button data-view="grip">握り</button><button data-view="diagram">図解</button>
             </div>
             <div class="figure" id="demo">
@@ -978,7 +998,7 @@
       $('#grip-info').hidden = !close;
       $('#replay').textContent = close ? '全身で再生' : '見本を再生';
       if (!flat) {
-        yaw = { angle: lesson.view ? 72 : 36, side: 90, rear: 180, grip: 42 }[view] * (state.hand === 'left' ? -1 : 1);
+        yaw = { angle: lesson.view ? 72 : 36, front: 0, side: 90, rear: 180, grip: 42 }[view] * (state.hand === 'left' ? -1 : 1);
         pitch = close ? -12 : view === 'angle' ? (lesson.view ? 9 : 19) : 8;
       }
       for (const button of views.querySelectorAll('button')) button.setAttribute('aria-pressed', button.dataset.view === view);
